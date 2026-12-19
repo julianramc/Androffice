@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.util.Log
 import lib.toolkit.base.BuildConfig
 import lib.toolkit.base.managers.utils.FileUtils
+import lib.toolkit.base.managers.utils.IncomingFile
 import lib.toolkit.base.managers.utils.StringUtils
 import java.io.File
 import java.io.FileInputStream
@@ -65,6 +66,23 @@ class LocalContentTools @Inject constructor(val context: Context) {
         private const val PREFS_NAME = "sample_prefs"
         private const val KEY_FIRST_LAUNCH = "first_launch"
 
+        // The folder's name in the first Androffice builds, before the app was renamed throughout
+        private const val FORMER_ROOT_FOLDER = "Euro-Office"
+
+        /** Moves the documents of the app's [former] folder to its [folder], also to another storage. */
+        internal fun moveDocuments(former: File, folder: File) {
+            if (former == folder || !former.isDirectory) return
+            folder.mkdirs()
+            former.listFiles()?.forEach { file ->
+                val target = IncomingFile.uniqueFile(folder, file.name)
+                if (!file.renameTo(target) && file.copyRecursively(target, onError = { _, _ -> OnErrorAction.TERMINATE })) {
+                    file.deleteRecursively()
+                }
+            }
+            // Only if everything could be moved: it deletes empty folders
+            former.delete()
+        }
+
         fun getDir(context: Context): String {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
                 "${context.filesDir.path}/${BuildConfig.ROOT_FOLDER}"
@@ -93,6 +111,15 @@ class LocalContentTools @Inject constructor(val context: Context) {
 
         if (!File(getDir(context)).exists()) {
             File(getDir(context)).mkdirs()
+        }
+
+        // Documents saved in the private folder, until the app was allowed to use the shared
+        // storage, aren't shown any more: they move. A "Euro-Office" folder in the shared storage
+        // stays, as it can be another app's
+        if (File(getDir(context)).canWrite()) {
+            listOf(FORMER_ROOT_FOLDER, BuildConfig.ROOT_FOLDER).forEach { name ->
+                moveDocuments(File(context.filesDir, name), File(getDir(context)))
+            }
         }
 
         if (!isFirstLaunch() && File(getDir(context)).exists()) {
