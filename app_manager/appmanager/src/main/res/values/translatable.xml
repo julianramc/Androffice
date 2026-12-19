@@ -1241,4 +1241,18 @@ In online mode, use real-time co-editing features of Euro-Office to work on docu
 
     <string name="share_popup_access_editing">Editing</string>
     <string name="share_popup_access_remove">Remove</string>
+
+    <!-- Files other apps open with or share to this one -->
+    <string name="incoming_private_file">This file can\'t be opened.</string>
+    <string name="incoming_unsupported">Androffice can\'t open this type of file.</string>
+    <string name="incoming_shared_text">Shared text</string>
+    <string name="incoming_documents">Open a document</string>
+    <string name="incoming_save_all">Save all</string>
+    <string name="incoming_saved_all">Documents saved in On device: %1$d of %2$d</string>
+    <string name="incoming_save_title">Save %1$s?</string>
+    <string name="incoming_save_message">Choose where to keep it, for example in Downloads, Google Drive or OneDrive.</string>
+    <string name="incoming_save_choose">Choose folder</string>
+    <string name="incoming_discard">Don\'t save</string>
+    <string name="incoming_saved">Saved</string>
+    <string name="incoming_save_failed">It couldn\'t be saved there. Choose another folder.</string>
 </resources>

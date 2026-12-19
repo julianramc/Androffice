@@ -1033,4 +1033,18 @@
     <string name="settings_dictionaries_remove">Retirar diccionario</string>
     <string name="placeholder_no_dictionaries">Diccionarios no descargados</string>
     <string name="placeholder_no_dictionaries_desc">El inglés viene con la aplicación. Los editores descargan otros idiomas cuando un documento los necesita.</string>
+
+    <!-- Files other apps open with or share to this one -->
+    <string name="incoming_private_file">No se puede abrir este archivo.</string>
+    <string name="incoming_unsupported">Androffice no puede abrir este tipo de archivo.</string>
+    <string name="incoming_shared_text">Texto compartido</string>
+    <string name="incoming_documents">Abrir un documento</string>
+    <string name="incoming_save_all">Guardar todos</string>
+    <string name="incoming_saved_all">Documentos guardados en el dispositivo: %1$d de %2$d</string>
+    <string name="incoming_save_title">¿Guardar %1$s?</string>
+    <string name="incoming_save_message">Elige dónde dejarlo, por ejemplo en Descargas, Google Drive u OneDrive.</string>
+    <string name="incoming_save_choose">Elegir carpeta</string>
+    <string name="incoming_discard">No guardar</string>
+    <string name="incoming_saved">Guardado</string>
+    <string name="incoming_save_failed">No se pudo guardar ahí. Elige otra carpeta.</string>
 </resources>

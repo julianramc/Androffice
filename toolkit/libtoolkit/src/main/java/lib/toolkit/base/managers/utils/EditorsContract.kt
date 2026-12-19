@@ -21,6 +21,11 @@ object EditorsContract {
     const val KEY_EDIT_TYPE = "KEY_EDIT_TYPE"
     const val KEY_EDIT_ACCESS = "KEY_EDIT_ACCESS"
     const val KEY_KEEP_SCREEN_ON = "KEY_KEEP_SCREEN_ON"
+    /**
+     * The document comes from another app, so there is no folder to add copies ([EXTRA_SAVED_FILES])
+     * to: the user chooses where to save them when the editor closes.
+     */
+    const val KEY_EXTERNAL_FILE = "KEY_EXTERNAL_FILE"
 
     const val EDITOR_DOCUMENTS = "lib.editors.gdocs.ui.activities.DocsActivity"
     const val EDITOR_CELLS = "lib.editors.gcells.ui.activities.CellsActivity"
