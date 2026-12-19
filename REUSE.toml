@@ -126,6 +126,7 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_language.xml",
     "libresources/src/main/res/drawable/ic_editor_link.xml",
     "libresources/src/main/res/drawable/ic_editor_assistant.xml",
+    "libresources/src/main/res/drawable/ic_editor_ocr.xml",
     "libresources/src/main/res/drawable/ic_editor_lock_open.xml",
     "libresources/src/main/res/drawable/ic_editor_lock.xml",
     "libresources/src/main/res/drawable/ic_editor_more.xml",

@@ -81,6 +81,7 @@ import lib.editors.base.engine.TouchAction
 import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
 import lib.editors.gbase.reader.AssistantText
+import lib.editors.gbase.reader.OcrSource
 import lib.editors.gbase.reader.PageColors
 import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.views.BadgeButton
@@ -2185,6 +2186,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     menu.add(label).setIcon(icon).setOnMenuItemClickListener { action(); true }
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { searchBar?.show() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
+                if (ocrIntent != null) {
+                    if (scannedPdf != null) item(Resources.string.editors_ocr_pdf, Resources.drawable.ic_editor_ocr) { showOcr() }
+                    else if (canInsertOcr) item(Resources.string.editors_ocr_photo, Resources.drawable.ic_editor_ocr) { showOcr() }
+                }
                 if (canSave()) item(Resources.string.editors_save, Resources.drawable.ic_editor_save) { saveNow() }.isEnabled = modified
                 if (canSave() && !isPdfEditor && extension in ENCRYPTABLE_FORMATS) {
                     val label = if (documentPassword.isEmpty()) Resources.string.editors_password_protect else Resources.string.editors_password_change
@@ -2267,6 +2272,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             assistantSelection = selection
             val text = selection.ifBlank { documentText() }.trim()
             if (text.isEmpty()) {
+                // A scanned PDF: its text is read from its pages first, and the AI is asked from there
+                if (scannedPdf != null && ocrIntent != null) {
+                    toast(getString(Resources.string.editors_assistant_scanned), long = true)
+                    showOcr()
+                    return@launch
+                }
                 toast(getString(if (isSpreadsheet) Resources.string.editors_assistant_select_cells else Resources.string.editors_assistant_no_text), long = true)
                 return@launch
             }
@@ -2278,6 +2289,37 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     .putExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, editing && !isSpreadsheet && !isPdfEditor)
             )
         }
+    }
+
+    // Text from photos and scanned PDFs (the app's OcrActivity), if the app has it
+    private val ocrIntent by lazy {
+        Intent().setClassName(packageName, EditorsContract.OCR_CLASSNAME).takeIf { it.resolveActivity(packageManager) != null }
+    }
+
+    private val ocrFile get() = File(cacheDir, "ocr.txt")
+
+    private val ocr = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = if (result.resultCode == RESULT_OK) runCatching { ocrFile.readText() }.getOrNull() else null
+        ocrFile.delete()
+        if (!text.isNullOrEmpty() && editing) edit { paste(text) }
+    }
+
+    // The PDF as it was opened or last saved: what is drawn on it and not saved yet isn't read
+    private val scannedPdf get() = OcrSource.pdf(viewed = pdfFile, edited = textFile, isPdfEditor = isPdfEditor)
+
+    private val canInsertOcr get() = editing && document != null && !isSpreadsheet && !isPdfEditor
+
+    // A PDF's text, read from the pictures of its pages; or, while writing, the text of a photo to insert
+    private fun showOcr() {
+        val intent = Intent(ocrIntent ?: return)
+        val pdf = scannedPdf
+        if (pdf != null) {
+            intent.putExtra(EditorsContract.KEY_OCR_FILE, pdf.path)
+        } else {
+            ocrFile.delete()
+            intent.putExtra(EditorsContract.KEY_OCR_RESULT_FILE, ocrFile.path)
+        }
+        ocr.launch(intent)
     }
 
     // Page by page, so that a long document doesn't hold up the engine
