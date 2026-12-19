@@ -12,10 +12,16 @@ Actualiza la sección "Estado" al terminar cada paso.
   - [x] 4a: Herramientas PDF (unir, elegir páginas, fotos a PDF): módulo `feature_pdf_tools`, en el botón + de "En dispositivo".
   - [x] 4b: OCR sin internet: módulo `feature_ocr`, en el botón + de "En dispositivo", en Compartir de otras apps y en el menú ⋮ del editor.
     Hecha en la nube sin compilar (ver "Fase 4b: cómo quedó"): falta compilar, probar en el celular y la confirmación del usuario.
-  - [ ] 4c: tema negro AMOLED. 4d: funciones de ONLYOFFICE 9.4/10.0 viables.
+  - [x] 4c: tema negro AMOLED: el modo oscuro de la app y de los editores es negro puro (hecho en la fase 5, sin compilar).
+  - [x] 4d: revisado el changelog de ONLYOFFICE 9.4 y 10.0: ninguna función es viable sin cambiar `core`/`sdkjs` (regla 2);
+    por ejemplo "guardar como XLS" (10.0) no está en el `core` fijado (no tiene escritor de XLS). Ver "Fase 5: cómo quedó".
+- [ ] Fase 5: escanear con la cámara a PDF buscable, buscar dentro de todos los documentos, firmar PDF, quitar la contraseña
+  de un PDF (la que el usuario conoce) y convertir archivos. Hecha en la nube sin compilar (ver "Fase 5: cómo quedó"):
+  falta compilar, probar en el celular y la confirmación del usuario.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
+La fase 5 (encima de la 4b) está en las ramas `fase-5`, `fase-5-app` y `fase-5-editores`.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
 
@@ -48,7 +54,7 @@ Trato: español sencillo, pasos exactos, sin preguntas obvias.
 
 ```sh
 build/scripts/local-prepare.sh     # solo si falta build/out (en el PC del usuario ya está hecho)
-build/scripts/local-gradle.sh :core:testDebugUnitTest :libtoolkit:testDebugUnitTest :libgeditors:testDebugUnitTest :libeditors:testDebugUnitTest :appmanager:testDebugUnitTest :feature_local_ai:testDebugUnitTest :feature_pdf_tools:testDebugUnitTest :feature_ocr:testDebugUnitTest :appmanager:assembleDebug
+build/scripts/local-gradle.sh :core:testDebugUnitTest :libtoolkit:testDebugUnitTest :libgeditors:testDebugUnitTest :libeditors:testDebugUnitTest :appmanager:testDebugUnitTest :feature_local_ai:testDebugUnitTest :feature_pdf_tools:testDebugUnitTest :feature_ocr:testDebugUnitTest :feature_search:testDebugUnitTest :feature_convert:testDebugUnitTest :appmanager:assembleDebug
 ```
 
 - APK para el celular: `documents-app-android/app_manager/appmanager/build/outputs/apk/debug/androffice-*-arm64-v8a-debug.apk`.
@@ -108,7 +114,7 @@ No usar `litertlm-android` 0.21.0: depende de Kotlin 2.4 y el proyecto compila c
    No fiarse de la lista de `PLAN_DESARROLLO.md`.
 2. Ver qué comandos `eoEngine.*` ya existen en `editors-engine` y proponer al usuario una lista corta.
 3. OCR sin internet: hecho en la fase 4b (abajo).
-4. Tema AMOLED: los colores están en `values-night/colors.xml` (XML) y en `libcompose` (`ManagerNightColors`); hay que cambiar ambos. El bloqueo con código y huella ya existe en la app: revisarlo antes de rehacerlo.
+4. Tema AMOLED: hecho en la fase 5. Los colores están en `values-night/colors.xml` (XML) y en `libcompose` (`ManagerNightColors`). El bloqueo con código y huella ya existe en la app: revisarlo antes de rehacerlo.
 
 ## Fase 4b: cómo quedó
 
@@ -132,3 +138,45 @@ ML Kit sí puede enviar a Google estadísticas anónimas de uso cuando hay inter
 
 **Límites:** PDF con contraseña no (`PdfRenderer` no las abre). Se lee el PDF como se abrió o guardó, sin lo dibujado sin guardar.
 Solo letras latinas (para otras haría falta otro modelo de ML Kit).
+
+## Fase 5: cómo quedó
+
+Todo sin internet, en el botón + de "En dispositivo". Sin librerías nuevas: PDFBox-Android, ML Kit (de la 4b), SQLite y
+`androidx.documentfile`, que ya estaban.
+
+1. **Escanear documentos** (`feature_ocr`, `lib.ocr.scan`): foto con la cámara del sistema (pide el permiso de cámara, que la
+   app ya declara) o de la galería. `EdgeFinder` encuentra la hoja (umbral de Otsu y la mayor parte clara, en una copia de
+   320 px); `CornersScreen` deja arrastrar las esquinas; `ScanPictures` endereza con `Matrix.setPolyToPoly` y aplica el
+   aspecto (Documento, Gris, Color). `ScanPdf` guarda cada página como JPEG de hasta 2500 px y escribe encima, invisible
+   (`RenderingMode.NEITHER`, Helvetica, `WinAnsi` cambia por "?" lo que no puede escribir), cada línea leída por ML Kit en su
+   lugar (`TextLayer`): el PDF se puede buscar y copiar. `OfflineText` es la entrada pública al OCR para otros módulos.
+2. **Buscar en documentos** (`feature_search`): índice FTS4 de SQLite en la memoria privada de la app (`SearchIndex`).
+   Lee docx, xlsx, pptx y OpenDocument desde su XML (`OfficeText`, sin los editores), PDF con PDFBox y txt/csv/md.
+   Mayúsculas y tildes no importan (`Folding`). Solo relee lo nuevo o cambiado (`IndexPlan`). Recorre la carpeta de la app,
+   o todo el almacenamiento si la app tiene permiso de todos los archivos, sin carpetas ocultas ni `Android`. Con la casilla
+   "Leer también fotos y páginas escaneadas" usa el OCR; las fotos solo de Documentos, Descargas y la carpeta de la app.
+3. **Firmar PDF** (`feature_pdf_tools`, `lib.pdftools.sign`, desde "Herramientas PDF"): la firma se dibuja una vez y queda en
+   `filesDir/signature.png`. Se arrastra y se cambia de tamaño sobre la página (dibujada con `PdfRenderer`), en varias
+   páginas. `SignatureBox.placement` calcula la matriz para páginas giradas (`/Rotate`) y con caja de recorte. Es una firma
+   dibujada, no un certificado digital.
+4. **Quitar la contraseña de un PDF** (`lib.pdftools.unlock`, desde "Herramientas PDF"): solo con la contraseña que el
+   usuario conoce; no adivina. Con la del autor quita todo; con la de abrir, la copia abre sin contraseña y conserva los
+   límites del autor (imprimir, copiar), con una contraseña de autor al azar; si abre sin contraseña pero tiene límites, pide
+   la del autor (`UnlockPlan`). Las pruebas de `PdfUnlocker` usan PDFBox-Android de verdad.
+5. **Convertir un archivo** (`feature_convert`): documentos, hojas y presentaciones con los editores: la app abre el editor
+   con `EditorsContract.KEY_CONVERT_TO` y `KEY_CONVERT_RESULT_FILE`; el editor (`BaseEditorActivity.convertAndClose`) lo
+   guarda como en "Guardar como" y se cierra. PDF a Word (solo el texto, `DocxWriter`, con OCR de las páginas escaneadas), a
+   texto y a imágenes JPG (una por página, en la carpeta que el usuario elige).
+6. **AMOLED**: el modo oscuro es negro puro (fondo `#000000`, superficies `#161616`) en la app, en Compose y en los editores.
+
+**4d (ONLYOFFICE 9.4/10.0):** revisado `CHANGELOG.md` de ONLYOFFICE/DocumentServer el 19 dic 2026. Lo nuevo de 10.0 es de
+`sdkjs`/`core` o de la interfaz web (gráficos con tabla de datos, modos de vista de presentaciones, redactar PDF, formularios
+por roles...), y "guardar en XLS" necesita un escritor de XLS que el `core` fijado no tiene. Nada se pudo hacer sin la regla 2.
+
+**Pruebas:** hay 65 pruebas nuevas (escáner 20, búsqueda 18, firma y contraseña 13 + 5 de `PdfUnlocker`,
+conversión 9), que pasaron en la nube con Kotlin 2.0 en JVM. `ScanPdf`, `PdfUnlocker` y `PdfSigner` también se probaron
+con Apache PDFBox de escritorio (misma API). No se pudo compilar el APK ni correr las pruebas de Android: la red de la nube
+bloquea `dl.google.com`.
+
+**Límites:** el escáner encuentra mal la hoja si el fondo es tan claro como el papel (se ajustan las esquinas a mano). PDF
+a Word lleva solo el texto. Un CSV guarda una sola hoja. Firmar un PDF con contraseña pide quitarla antes.
