@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">AI on the device</string>
+    <string name="ai_assistant">AI assistant</string>
+    <string name="ai_models_description">Summarizes, answers questions, corrects and translates without the Internet. Your documents never leave the device. It only needs one of these models, downloaded once.</string>
+    <string name="ai_model_light">Light</string>
+    <string name="ai_model_light_info">Fast, for short texts. It makes more mistakes.</string>
+    <string name="ai_model_standard">Recommended</string>
+    <string name="ai_model_standard_info">Writes better and takes in longer texts. Slower.</string>
+    <string name="ai_model_needs">Download: %1$s. For devices with %2$d GB of memory or more.</string>
+    <string name="ai_model_ready">Ready to use</string>
+    <string name="ai_download">Download</string>
+    <string name="ai_download_title">AI model</string>
+    <string name="ai_download_progress">%1$s of %2$s. It goes on if you leave the app.</string>
+    <string name="ai_download_waiting">Waiting for the connection…</string>
+    <string name="ai_download_checking">Checking the download…</string>
+    <string name="ai_download_failed">The download failed. Try again.</string>
+    <string name="ai_download_damaged">The download was damaged, so it was deleted. Try again.</string>
+    <string name="ai_no_room">There is not enough free space.</string>
+    <string name="ai_metered_question">You are not on Wi-Fi. Download %1$s with mobile data?</string>
+    <string name="ai_delete">Delete</string>
+    <string name="ai_delete_question">Delete this model? To use it again you have to download it.</string>
+    <string name="ai_cancel">Cancel</string>
+    <string name="ai_about_document">About the whole document</string>
+    <string name="ai_about_selection">About the selected text</string>
+    <string name="ai_summarize">Summarize</string>
+    <string name="ai_correct">Correct</string>
+    <string name="ai_translate">Translate</string>
+    <string name="ai_ask">Ask</string>
+    <string name="ai_question_hint">Ask about the text</string>
+    <string name="ai_working">Working…</string>
+    <string name="ai_working_part">Working on part %1$d of %2$d…</string>
+    <string name="ai_stop">Stop</string>
+    <string name="ai_copy">Copy</string>
+    <string name="ai_insert">Insert</string>
+    <string name="ai_replace">Replace selection</string>
+    <string name="ai_check_result">The AI can be wrong. Check the result.</string>
+    <string name="ai_error">The assistant could not finish. Try a shorter text or the light model.</string>
+</resources>

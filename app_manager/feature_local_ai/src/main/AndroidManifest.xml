@@ -1,2 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- In its own process: a model that takes too much memory doesn't close the editor -->
+        <activity
+            android:name="lib.localai.ui.AssistantActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:process=":ai"
+            android:theme="@style/AssistantTheme"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+        <activity
+            android:name="lib.localai.ui.ModelsActivity"
+            android:exported="false"
+            android:theme="@style/NoActionBarTheme" />
+    </application>
+</manifest>

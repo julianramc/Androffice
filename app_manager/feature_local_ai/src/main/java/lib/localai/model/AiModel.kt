@@ -57,5 +57,12 @@ enum class AiModel(
             }.onFailure { return false }
             return digest.digest().joinToString("") { "%02x".format(it) } == sha256
         }
+
+        /** Makes the download [part] the model's file [target] if it's intact, deletes it otherwise. */
+        fun accept(part: File, target: File, size: Long, sha256: String): Boolean {
+            if (isIntact(part, size, sha256) && part.renameTo(target)) return true
+            part.delete()
+            return false
+        }
     }
 }

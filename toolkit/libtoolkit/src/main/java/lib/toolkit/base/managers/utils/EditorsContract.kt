@@ -27,6 +27,15 @@ object EditorsContract {
      */
     const val KEY_EXTERNAL_FILE = "KEY_EXTERNAL_FILE"
 
+    /**
+     * The AI on the device: gets the text of a document, or of the selection, in a file, and puts
+     * what to insert into the same file (RESULT_OK). RESULT_CANCELED: it crashed.
+     */
+    const val ASSISTANT_CLASSNAME = "lib.localai.ui.AssistantActivity"
+    const val KEY_ASSISTANT_FILE = "KEY_ASSISTANT_FILE"
+    const val KEY_ASSISTANT_IS_SELECTION = "KEY_ASSISTANT_IS_SELECTION"
+    const val KEY_ASSISTANT_CAN_INSERT = "KEY_ASSISTANT_CAN_INSERT"
+
     const val EDITOR_DOCUMENTS = "lib.editors.gdocs.ui.activities.DocsActivity"
     const val EDITOR_CELLS = "lib.editors.gcells.ui.activities.CellsActivity"
     const val EDITOR_SLIDES = "lib.editors.gslides.ui.activities.SlidesActivity"
@@ -49,6 +58,7 @@ object EditorsContract {
 
     const val RESULT_FAILED_OPEN = 4000
     const val RESULT_START_FILLING_COMPLETE = 4001
+    const val RESULT_ASSISTANT_CLOSED = 4002
 
     const val INTERNAL_EDIT_ACCESS_EDIT = 0
     const val INTERNAL_EDIT_ACCESS_READ = 1

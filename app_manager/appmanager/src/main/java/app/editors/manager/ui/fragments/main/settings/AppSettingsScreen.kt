@@ -36,6 +36,7 @@ import lib.compose.ui.views.AppDivider
 import lib.compose.ui.views.AppHeaderItem
 import lib.compose.ui.views.AppScaffold
 import lib.compose.ui.views.AppSwitchItem
+import lib.localai.ui.ModelsActivity
 import lib.toolkit.base.managers.utils.ActivitiesUtils
 import lib.toolkit.base.managers.utils.StringUtils
 import lib.toolkit.base.managers.utils.UiUtils
@@ -263,6 +264,13 @@ private fun AppSettingsScreen(
                     dividerVisible = false,
                     onClick = onDictionariesClick,
                     option = settingsState.dictionaries.size.toString()
+                )
+            }
+            if (BuildConfig.WITH_EDITORS) {
+                AppArrowItem(
+                    title = lib.localai.R.string.ai_title,
+                    dividerVisible = false,
+                    onClick = { ModelsActivity.show(context) }
                 )
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

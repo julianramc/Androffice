@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class AiModelTest {
 
@@ -28,6 +29,21 @@ class AiModelTest {
         assertTrue(AiModel.isIntact(file, 3, sha256))
         assertFalse(AiModel.isIntact(file, 4, sha256))
         assertFalse(AiModel.isIntact(file, 3, "0".repeat(64)))
-        assertFalse(AiModel.isIntact(java.io.File(folder.root, "missing"), 3, sha256))
+        assertFalse(AiModel.isIntact(File(folder.root, "missing"), 3, sha256))
+    }
+
+    @Test
+    fun `an intact download is kept, a damaged one deleted`() {
+        val sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val part = File(folder.root, "model.part").apply { writeText("abc") }
+        val target = File(folder.root, "model")
+        assertTrue(AiModel.accept(part, target, 3, sha256))
+        assertEquals("abc", target.readText())
+        assertFalse(part.exists())
+
+        target.delete()
+        part.writeText("abd")
+        assertFalse(AiModel.accept(part, target, 3, sha256))
+        assertFalse(part.exists() || target.exists())
     }
 }

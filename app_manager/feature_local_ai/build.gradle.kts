@@ -43,6 +43,7 @@ dependencies {
 
     implementation(libs.ktx)
     implementation(libs.appcompat)
+    implementation(libs.fragmentKtx)
     implementation(libs.lifecycle.runtime)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.kotlin.coroutines.android)

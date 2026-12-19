@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">IA en el dispositivo</string>
+    <string name="ai_assistant">Asistente IA</string>
+    <string name="ai_models_description">Resume, responde preguntas, corrige y traduce sin internet. Tus documentos nunca salen del dispositivo. Solo necesita uno de estos modelos, que se descarga una vez.</string>
+    <string name="ai_model_light">Ligero</string>
+    <string name="ai_model_light_info">Rápido, para textos cortos. Se equivoca más.</string>
+    <string name="ai_model_standard">Recomendado</string>
+    <string name="ai_model_standard_info">Escribe mejor y abarca textos más largos. Más lento.</string>
+    <string name="ai_model_needs">Descarga: %1$s. Para dispositivos con %2$d GB de RAM o más.</string>
+    <string name="ai_model_ready">Listo para usar</string>
+    <string name="ai_download">Descargar</string>
+    <string name="ai_download_title">Modelo de IA</string>
+    <string name="ai_download_progress">%1$s de %2$s. Sigue aunque salgas de la app.</string>
+    <string name="ai_download_waiting">Esperando la conexión…</string>
+    <string name="ai_download_checking">Comprobando la descarga…</string>
+    <string name="ai_download_failed">La descarga falló. Inténtalo de nuevo.</string>
+    <string name="ai_download_damaged">La descarga llegó dañada y se borró. Inténtalo de nuevo.</string>
+    <string name="ai_no_room">No hay suficiente espacio libre.</string>
+    <string name="ai_metered_question">No estás en Wi-Fi. ¿Descargar %1$s con datos móviles?</string>
+    <string name="ai_delete">Eliminar</string>
+    <string name="ai_delete_question">¿Eliminar este modelo? Para volver a usarlo tendrás que descargarlo.</string>
+    <string name="ai_cancel">Cancelar</string>
+    <string name="ai_about_document">Sobre todo el documento</string>
+    <string name="ai_about_selection">Sobre el texto seleccionado</string>
+    <string name="ai_summarize">Resumir</string>
+    <string name="ai_correct">Corregir</string>
+    <string name="ai_translate">Traducir</string>
+    <string name="ai_ask">Preguntar</string>
+    <string name="ai_question_hint">Pregunta sobre el texto</string>
+    <string name="ai_working">Trabajando…</string>
+    <string name="ai_working_part">Trabajando en la parte %1$d de %2$d…</string>
+    <string name="ai_stop">Detener</string>
+    <string name="ai_copy">Copiar</string>
+    <string name="ai_insert">Insertar</string>
+    <string name="ai_replace">Reemplazar selección</string>
+    <string name="ai_check_result">La IA puede equivocarse. Revisa el resultado.</string>
+    <string name="ai_error">El asistente no pudo terminar. Prueba con un texto más corto o con el modelo ligero.</string>
+</resources>

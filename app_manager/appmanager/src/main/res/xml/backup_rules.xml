@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI models (feature_local_ai) are larger than a backup may be, and can be downloaded again -->
+<full-backup-content>
+    <exclude domain="external" path="models/" />
+</full-backup-content>
