@@ -64,6 +64,8 @@ docker buildx bake --allow=fs.read=.. unit-tests     # editors' unit tests and L
 docker buildx bake --allow=fs.read=.. engine-tests   # engine tests on the host
 ```
 
+Without Docker (Linux or Git Bash), `build/scripts/local-prepare.sh` downloads the prebuilt core and builds sdkjs and the dictionaries once; then `build/scripts/local-gradle.sh :appmanager:assembleDebug` builds the app with the editors in minutes.
+
 See `build/README.md` for all targets, the engine's development loop and building in Android Studio. A first build of core for Android takes hours (V8): build `core-android-arm64` and `core-android-x64` one after the other. Their build trees stay in BuildKit cache mounts, which `docker builder prune` deletes.
 
 The app's release secrets (`*.gpg`: keystore, auth strings) are not needed for debug builds. The app uses no Firebase: crash reports stay on the device (`CrashLog` in libtoolkit) until the user sends them. Release builds can take the signing key from `EO_KEYSTORE_FILE`, `EO_KEYSTORE_PASSWORD`, `EO_KEY_ALIAS` and `EO_KEY_PASSWORD`.

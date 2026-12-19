@@ -5,6 +5,15 @@ SPDX-License-Identifier: AGPL
 
 [![License](https://img.shields.io/badge/License-GNU%20AGPL%20V3-green.svg?style=flat)](https://www.gnu.org/licenses/agpl-3.0.en.html)
 
+# Androffice
+
+A personal fork of [Euro-Office Mobile](https://github.com/Euro-Office/MobileEditors) for Android, not affiliated with Euro-Office or ONLYOFFICE. It adds:
+- An AI assistant that works without the Internet: summarizes, answers questions, corrects and translates.
+- Opening documents from other apps (Share and Open with), and reading PDFs at night.
+- PDF tools: join PDFs, take some of their pages, and turn photos into a PDF.
+
+Get it with `git clone --recurse-submodules https://github.com/julianramc/Androffice.git`, and build it as [AGENTS.md](AGENTS.md#build) says. The rest of this page is Euro-Office's.
+
 # Euro-Office Mobile
 **Your sovereign office, on your phone**
 
