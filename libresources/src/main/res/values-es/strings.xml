@@ -1049,5 +1049,9 @@
     <string name="editors_page_colors_original">Original</string>
     <string name="editors_page_colors_night">Noche</string>
     <string name="editors_page_colors_sepia">Sepia</string>
+    <string name="editors_assistant">Asistente IA</string>
+    <string name="editors_assistant_no_text">El documento no tiene texto para leer.</string>
+    <string name="editors_assistant_select_cells">Primero selecciona las celdas con el texto.</string>
+    <string name="editors_assistant_failed">El asistente se cerró. Puede que falte memoria: prueba con el modelo ligero.</string>
     <string name="editors_keep_screen_on">Mantener la pantalla encendida</string>
 </resources>

@@ -79,6 +79,7 @@ import lib.editors.base.engine.TextOptions
 import lib.editors.base.engine.TouchAction
 import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
+import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.PageColors
 import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.views.BadgeButton
@@ -2182,6 +2183,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 fun item(label: Int, icon: Int, action: () -> Unit) =
                     menu.add(label).setIcon(icon).setOnMenuItemClickListener { action(); true }
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { searchBar?.show() }
+                if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
                 if (canSave()) item(Resources.string.editors_save, Resources.drawable.ic_editor_save) { saveNow() }.isEnabled = modified
                 if (canSave() && !isPdfEditor && extension in ENCRYPTABLE_FORMATS) {
                     val label = if (documentPassword.isEmpty()) Resources.string.editors_password_protect else Resources.string.editors_password_change
@@ -2238,6 +2240,44 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             Log.i(TAG, "render page ${page + 1} ${width}x$height: ${SystemClock.elapsedRealtime() - start} ms")
             if (rendered) bitmap else null
         }
+
+    // The AI on the device (the app's AssistantActivity), if the app has it
+    private val assistantIntent by lazy {
+        Intent().setClassName(packageName, EditorsContract.ASSISTANT_CLASSNAME).takeIf { it.resolveActivity(packageManager) != null }
+    }
+
+    private val assistantFile get() = File(cacheDir, "assistant.txt")
+
+    private val assistant = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_CANCELED) toast(getString(Resources.string.editors_assistant_failed), long = true)
+        val text = if (result.resultCode == RESULT_OK) runCatching { assistantFile.readText() }.getOrNull() else null
+        assistantFile.delete()
+        if (!text.isNullOrEmpty() && editing) edit { paste(text) }
+    }
+
+    // About the selection, or the whole document without one. A spreadsheet has no pages to read:
+    // there it's always the selected cells
+    private fun showAssistant() {
+        val intent = assistantIntent ?: return
+        lifecycleScope.launch {
+            val selection = withContext(EditorEngine.dispatcher) { document?.let { runCatching { it.copy().text }.getOrNull() } }.orEmpty().trim()
+            val text = selection.ifEmpty {
+                val pages = if (isSpreadsheet) 0 else withContext(EditorEngine.dispatcher) { (document ?: drawingDocument)?.pageCount } ?: 0
+                AssistantText.join((0 until pages).map { page -> textBlocks(page).map { it.text } })
+            }
+            if (text.isEmpty()) {
+                toast(getString(if (isSpreadsheet) Resources.string.editors_assistant_select_cells else Resources.string.editors_assistant_no_text), long = true)
+                return@launch
+            }
+            withContext(Dispatchers.IO) { assistantFile.writeText(text) }
+            assistant.launch(
+                Intent(intent)
+                    .putExtra(EditorsContract.KEY_ASSISTANT_FILE, assistantFile.path)
+                    .putExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, selection.isNotEmpty())
+                    .putExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, editing && !isSpreadsheet && !isPdfEditor)
+            )
+        }
+    }
 
     // Screen readers: the text of a page
     private suspend fun textBlocks(page: Int): List<TextBlock> = withContext(EditorEngine.dispatcher) {

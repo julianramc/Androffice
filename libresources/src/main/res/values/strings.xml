@@ -1071,5 +1071,9 @@
     <string name="editors_page_colors_original">Original</string>
     <string name="editors_page_colors_night">Night</string>
     <string name="editors_page_colors_sepia">Sepia</string>
+    <string name="editors_assistant">AI assistant</string>
+    <string name="editors_assistant_no_text">The document has no text to read.</string>
+    <string name="editors_assistant_select_cells">Select the cells with the text first.</string>
+    <string name="editors_assistant_failed">The assistant closed. The device may not have enough memory: try the light model.</string>
     <string name="editors_keep_screen_on">Keep screen on</string>
 </resources>

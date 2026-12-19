@@ -1,0 +1,22 @@
+package lib.editors.gbase.reader
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AssistantTextTest {
+
+    @Test
+    fun `pages are joined in order`() {
+        assertEquals("a\nb\nc", AssistantText.join(listOf(listOf("a", "b"), emptyList(), listOf("c"))))
+    }
+
+    @Test
+    fun `a paragraph on two pages is there once`() {
+        assertEquals("a\nlong\nb", AssistantText.join(listOf(listOf("a", "long"), listOf("long", "b"))))
+    }
+
+    @Test
+    fun `equal paragraphs of a page stay`() {
+        assertEquals("a\na", AssistantText.join(listOf(listOf("a", "a", " "))))
+    }
+}
