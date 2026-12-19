@@ -11,6 +11,7 @@ A personal fork of [Euro-Office Mobile](https://github.com/Euro-Office/MobileEdi
 - An AI assistant that works without the Internet: summarizes, answers questions, corrects and translates.
 - Opening documents from other apps (Share and Open with), and reading PDFs at night.
 - PDF tools: join PDFs, take some of their pages, and turn photos into a PDF.
+- Reading the text of photos and scanned PDFs on the phone, without the Internet.
 
 Get it with `git clone --recurse-submodules https://github.com/julianramc/Androffice.git`, and build it as [AGENTS.md](AGENTS.md#build) says. The rest of this page is Euro-Office's.
 

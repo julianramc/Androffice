@@ -10,9 +10,12 @@ Actualiza la sección "Estado" al terminar cada paso.
 - [x] Fase 3: IA local sin internet. Terminada y probada en el emulador en modo avión. El usuario pidió avanzar sin reportar fallos.
 - [ ] Fase 4, en partes:
   - [x] 4a: Herramientas PDF (unir, elegir páginas, fotos a PDF): módulo `feature_pdf_tools`, en el botón + de "En dispositivo".
-  - [ ] 4b: OCR sin internet. 4c: tema negro AMOLED. 4d: funciones de ONLYOFFICE 9.4/10.0 viables.
+  - [x] 4b: OCR sin internet: módulo `feature_ocr`, en el botón + de "En dispositivo", en Compartir de otras apps y en el menú ⋮ del editor.
+    Hecha en la nube sin compilar (ver "Fase 4b: cómo quedó"): falta compilar, probar en el celular y la confirmación del usuario.
+  - [ ] 4c: tema negro AMOLED. 4d: funciones de ONLYOFFICE 9.4/10.0 viables.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
+La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
 
@@ -45,7 +48,7 @@ Trato: español sencillo, pasos exactos, sin preguntas obvias.
 
 ```sh
 build/scripts/local-prepare.sh     # solo si falta build/out (en el PC del usuario ya está hecho)
-build/scripts/local-gradle.sh :core:testDebugUnitTest :libtoolkit:testDebugUnitTest :libgeditors:testDebugUnitTest :libeditors:testDebugUnitTest :appmanager:testDebugUnitTest :feature_local_ai:testDebugUnitTest :feature_pdf_tools:testDebugUnitTest :appmanager:assembleDebug
+build/scripts/local-gradle.sh :core:testDebugUnitTest :libtoolkit:testDebugUnitTest :libgeditors:testDebugUnitTest :libeditors:testDebugUnitTest :appmanager:testDebugUnitTest :feature_local_ai:testDebugUnitTest :feature_pdf_tools:testDebugUnitTest :feature_ocr:testDebugUnitTest :appmanager:assembleDebug
 ```
 
 - APK para el celular: `documents-app-android/app_manager/appmanager/build/outputs/apk/debug/androffice-*-arm64-v8a-debug.apk`.
@@ -104,5 +107,28 @@ No usar `litertlm-android` 0.21.0: depende de Kotlin 2.4 y el proyecto compila c
 1. Verificar en el changelog oficial de ONLYOFFICE (github.com/ONLYOFFICE/DocumentServer, `CHANGELOG.md`) qué trae 9.4 y 10.0.
    No fiarse de la lista de `PLAN_DESARROLLO.md`.
 2. Ver qué comandos `eoEngine.*` ya existen en `editors-engine` y proponer al usuario una lista corta.
-3. OCR sin internet: `com.google.mlkit:text-recognition:16.0.1` (modelo incluido en la app). Es software propietario: avisar al usuario.
+3. OCR sin internet: hecho en la fase 4b (abajo).
 4. Tema AMOLED: los colores están en `values-night/colors.xml` (XML) y en `libcompose` (`ManagerNightColors`); hay que cambiar ambos. El bloqueo con código y huella ya existe en la app: revisarlo antes de rehacerlo.
+
+## Fase 4b: cómo quedó
+
+**Librería:** `com.google.mlkit:text-recognition:16.0.1`, con el modelo de letras latinas dentro de la app (unos 4 MB por ABI),
+sin Google Play services. No es software libre (ML Kit Terms of Service): está en `licenses.html`. El texto no sale del celular;
+ML Kit sí puede enviar a Google estadísticas anónimas de uso cuando hay internet.
+
+**Arquitectura:** módulo Gradle `:feature_ocr` en `documents-app-android/app_manager/feature_ocr`.
+
+1. Lógica pura con pruebas en `lib.ocr.text`: `ReadingOrder` ordena las líneas como se leen (columnas una tras otra, filas de
+   arriba abajo, párrafos por el espacio, une palabras cortadas con guion; un precio lejos a la derecha no es una columna),
+   `Pages` (qué página de un PDF se lee de su imagen: menos de 20 letras o números; unir páginas; reconocer un PDF por `%PDF-`)
+   y `PictureSize` (páginas a 300 dpi, máximo 4000 px por lado y 12 Mpx; fotos grandes con `inSampleSize`).
+2. `lib.ocr.engine` (necesita un dispositivo, fuera de la cobertura del CI): `TextReader` (ML Kit), `PdfPages` (texto con
+   PDFBox, imagen de la página con `PdfRenderer`) y `Pictures` (fotos al derecho según el EXIF).
+3. `OcrActivity`: no exportada. El alias exportado `OcrShareActivity` la pone en Compartir para fotos y PDF; solo los intents de
+   la propia app pueden pasar rutas (`KEY_OCR_FILE`, `KEY_OCR_RESULT_FILE` de `EditorsContract`). Copiar, compartir como .txt,
+   guardar como .txt, "Preguntar a la IA" (abre `AssistantActivity` con el texto) e "Insertar" si la abrió el editor.
+4. Editor (`BaseEditorActivity`): en el menú ⋮, "Leer texto de páginas escaneadas" en un PDF (`OcrSource.pdf`) e "Insertar
+   texto de una foto" al escribir un documento o presentación. Si el Asistente IA no encuentra texto en un PDF, abre el OCR.
+
+**Límites:** PDF con contraseña no (`PdfRenderer` no las abre). Se lee el PDF como se abrió o guardó, sin lo dibujado sin guardar.
+Solo letras latinas (para otras haría falta otro modelo de ML Kit).
