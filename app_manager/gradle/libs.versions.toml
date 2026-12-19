@@ -23,6 +23,7 @@ fragmentKtx = "1.8.9"
 biometric = "1.1.0"
 androidWorkManager = "2.11.0"
 mediapipeGenai = "0.10.35"
+pdfbox = "2.0.27.0"
 androidDocumentFile = "1.1.0"
 
 #compose
@@ -91,6 +92,7 @@ constraint = { module = "androidx.constraintlayout:constraintlayout", version.re
 ktx = { module = "androidx.core:core-ktx", version.ref = "ktx" }
 fragmentKtx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragmentKtx" }
 biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 mediapipe-genai = { module = "com.google.mediapipe:tasks-genai", version.ref = "mediapipeGenai" }
 androidWorkManager = { module = "androidx.work:work-runtime-ktx", version.ref = "androidWorkManager" }
 androidDocumentFile = { module = "androidx.documentfile:documentfile", version.ref = "androidDocumentFile" }

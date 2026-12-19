@@ -33,6 +33,7 @@ import app.editors.manager.ui.dialogs.explorer.ExplorerContextItem
 import app.editors.manager.ui.views.custom.PlaceholderViews
 import lib.toolkit.base.managers.tools.FileExtensions
 import lib.toolkit.base.managers.tools.LocalContentTools
+import lib.pdftools.ui.PdfToolsActivity
 import lib.toolkit.base.managers.utils.ActivitiesUtils
 import lib.toolkit.base.managers.utils.ContentResolverUtils
 import lib.toolkit.base.managers.utils.EditType
@@ -157,6 +158,8 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
             ActionBottomDialog.Buttons.IMPORT -> {
                 importFile.launch(arrayOf(ActivitiesUtils.PICKER_NO_FILTER))
             }
+
+            ActionBottomDialog.Buttons.PDF_TOOLS -> PdfToolsActivity.show(requireContext())
 
             else -> {
                 super.onActionButtonClick(buttons)

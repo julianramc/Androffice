@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pdf_tools_title">Herramientas PDF</string>
+    <string name="pdf_tools_description">Agrega PDF y fotos, ponlos en orden y elige páginas si no las quieres todas. Se convierten en un PDF nuevo; los originales no cambian.</string>
+    <string name="pdf_add_files">Agregar PDF o fotos</string>
+    <string name="pdf_picture">Foto, en su propia página</string>
+    <string name="pdf_pages_hint">Páginas, p. ej. 1-3, 5 (vacío: las %1$d)</string>
+    <string name="pdf_pages_wrong">Escribe páginas del 1 al %1$d, p. ej. 1-3, 5</string>
+    <string name="pdf_move_up">Subir</string>
+    <string name="pdf_remove">Quitar</string>
+    <string name="pdf_create">Crear PDF</string>
+    <string name="pdf_new_name">Documento nuevo</string>
+    <string name="pdf_saved">El PDF se guardó.</string>
+    <string name="pdf_open">Abrir</string>
+    <string name="pdf_error_open">No se pudo leer %1$s.</string>
+    <string name="pdf_error_protected">%1$s está protegido por su autor o con contraseña, así que no se puede usar.</string>
+    <string name="pdf_error_memory">No hay suficiente memoria. Usa menos archivos o más pequeños.</string>
+    <string name="pdf_error_save">No se pudo crear el PDF.</string>
+    <plurals name="pdf_pages">
+        <item quantity="one">%1$d página</item>
+        <item quantity="many">%1$d páginas</item>
+        <item quantity="other">%1$d páginas</item>
+    </plurals>
+</resources>

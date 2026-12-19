@@ -16,7 +16,7 @@ import lib.toolkit.base.ui.dialogs.base.BaseBottomDialog
 class ActionBottomDialog : BaseBottomDialog() {
 
     enum class Buttons {
-        NONE, SHEET, PRESENTATION, DOC, FOLDER, CREATE_FROM_PHOTO, PHOTO, UPLOAD, STORAGE, IMPORT, ROOM
+        NONE, SHEET, PRESENTATION, DOC, FOLDER, CREATE_FROM_PHOTO, PHOTO, UPLOAD, STORAGE, IMPORT, ROOM, PDF_TOOLS
     }
 
     interface OnClickListener {
@@ -76,6 +76,7 @@ class ActionBottomDialog : BaseBottomDialog() {
             it.listExplorerActionSheet.setOnClickListener(Buttons.SHEET)
             it.listExplorerActionPresentation.setOnClickListener(Buttons.PRESENTATION)
             it.listExplorerActionImport.setOnClickListener(Buttons.IMPORT)
+            it.listExplorerActionPdfTools.setOnClickListener(Buttons.PDF_TOOLS)
             it.listExplorerActionDocsFromPhoto.setOnClickListener(Buttons.CREATE_FROM_PHOTO)
         }
     }
@@ -119,6 +120,7 @@ class ActionBottomDialog : BaseBottomDialog() {
             it.listExplorerActionSheet.isVisible = isDocs || isLocal
 
             it.listExplorerActionImport.isVisible = isLocal && !isWebDav
+            it.listExplorerActionPdfTools.isVisible = isLocal && !isWebDav
             it.listExplorerActionUpload.isVisible = !isLocal || isWebDav
 
             if (!isLocal && !isWebDav) {

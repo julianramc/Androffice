@@ -158,6 +158,24 @@
                     android:text="@string/list_action_import" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/list_explorer_action_pdf_tools"
+                style="@style/ContextListItemLayout"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageView
+                    style="@style/Widget.Common.ImageView.Context"
+                    app:srcCompat="@drawable/ic_list_action_pdf_tools"
+                    tools:ignore="ContentDescription" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    style="@style/Widget.Common.TextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/pdf_tools_title" />
+            </LinearLayout>
+
             <include
                 android:id="@+id/view_line_separator_storage"
                 layout="@layout/view_line_separator"
