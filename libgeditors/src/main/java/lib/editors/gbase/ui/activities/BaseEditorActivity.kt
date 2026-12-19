@@ -311,6 +311,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             extension = file.extension.lowercase()
             baseName = file.nameWithoutExtension
             documentPassword = password
+            // The app only wants the document in another format (EditorsContract.KEY_CONVERT_TO)
+            if (convertTo != null) {
+                convertAndClose(opened.first)
+                return@launch
+            }
             progress.isVisible = false
             if (isSpreadsheet) {
                 val sheetView = findViewById<SheetView>(R.id.sheetView)
@@ -662,6 +667,26 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private val startFillingResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             setResult(EditorsContract.RESULT_START_FILLING_COMPLETE, Intent().setData(documentUri))
+            finish()
+        }
+    }
+
+    private val convertTo get() = intent.getStringExtra(EditorsContract.KEY_CONVERT_TO)
+
+    /**
+     * Saves the document just opened in the format the app asked for, into the file it gave
+     * (EditorsContract.KEY_CONVERT_RESULT_FILE), as "Save as" does, and closes: RESULT_OK if it was
+     * saved, RESULT_CANCELED if not.
+     */
+    private fun convertAndClose(opened: EditorDocument) {
+        val format = convertTo ?: return
+        val target = intent.getStringExtra(EditorsContract.KEY_CONVERT_RESULT_FILE)?.let(::File)
+        lifecycleScope.launch {
+            val error = if (target == null) -1 else withContext(EditorEngine.dispatcher) {
+                target.delete()
+                runCatching { opened.save(target.path, format) }.getOrDefault(-1)
+            }
+            setResult(if (error == 0 && target?.exists() == true) RESULT_OK else RESULT_CANCELED)
             finish()
         }
     }
