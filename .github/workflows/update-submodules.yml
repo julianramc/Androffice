@@ -7,6 +7,8 @@ on:
 
 jobs:
   update-submodules:
+    # Forks keep the versions they chose
+    if: github.repository == 'Euro-Office/MobileEditors'
     permissions:
       contents: write
       pull-requests: write

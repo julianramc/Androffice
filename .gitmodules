@@ -12,10 +12,12 @@
 	url = https://github.com/Euro-Office/core-fonts.git
 [submodule "editors-android"]
 	path = editors-android
-	url = https://github.com/Euro-Office/editors-android.git
+	url = https://github.com/julianramc/Androffice.git
+	branch = editors-android
 [submodule "documents-app-android"]
 	path = documents-app-android
-	url = https://github.com/Euro-Office/documents-app-android.git
+	url = https://github.com/julianramc/Androffice.git
+	branch = documents-app-android
 [submodule "dictionaries"]
 	path = dictionaries
 	url = https://github.com/Euro-Office/dictionaries.git
