@@ -19,4 +19,11 @@ class AssistantTextTest {
     fun `equal paragraphs of a page stay`() {
         assertEquals("a\na", AssistantText.join(listOf(listOf("a", "a", " "))))
     }
+
+    @Test
+    fun `the space around a replaced selection stays`() {
+        assertEquals("millions ", AssistantText.inPlaceOf("millones ", "millions"))
+        assertEquals("\tb\n", AssistantText.inPlaceOf("\ta\n", " b "))
+        assertEquals("b", AssistantText.inPlaceOf("", "b"))
+    }
 }

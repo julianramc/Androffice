@@ -12,4 +12,10 @@ internal object AssistantText {
         }
         return blocks.joinToString("\n")
     }
+
+    /** [result] to put in the place of [selection], whose space around the text stays. */
+    fun inPlaceOf(selection: String, result: String): String {
+        if (selection.isBlank()) return result
+        return selection.takeWhile { it.isWhitespace() } + result.trim() + selection.takeLastWhile { it.isWhitespace() }
+    }
 }

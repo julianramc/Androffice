@@ -50,6 +50,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.editors.base.convert.DocumentConverter
@@ -2252,19 +2253,19 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         if (result.resultCode == RESULT_CANCELED) toast(getString(Resources.string.editors_assistant_failed), long = true)
         val text = if (result.resultCode == RESULT_OK) runCatching { assistantFile.readText() }.getOrNull() else null
         assistantFile.delete()
-        if (!text.isNullOrEmpty() && editing) edit { paste(text) }
+        if (!text.isNullOrEmpty() && editing) edit { paste(AssistantText.inPlaceOf(assistantSelection, text)) }
     }
+
+    private var assistantSelection = ""
 
     // About the selection, or the whole document without one. A spreadsheet has no pages to read:
     // there it's always the selected cells
     private fun showAssistant() {
         val intent = assistantIntent ?: return
         lifecycleScope.launch {
-            val selection = withContext(EditorEngine.dispatcher) { document?.let { runCatching { it.copy().text }.getOrNull() } }.orEmpty().trim()
-            val text = selection.ifEmpty {
-                val pages = if (isSpreadsheet) 0 else withContext(EditorEngine.dispatcher) { (document ?: drawingDocument)?.pageCount } ?: 0
-                AssistantText.join((0 until pages).map { page -> textBlocks(page).map { it.text } })
-            }
+            val selection = withContext(EditorEngine.dispatcher) { document?.let { runCatching { it.copy().text }.getOrNull() } }.orEmpty()
+            assistantSelection = selection
+            val text = selection.ifBlank { documentText() }.trim()
             if (text.isEmpty()) {
                 toast(getString(if (isSpreadsheet) Resources.string.editors_assistant_select_cells else Resources.string.editors_assistant_no_text), long = true)
                 return@launch
@@ -2273,9 +2274,29 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             assistant.launch(
                 Intent(intent)
                     .putExtra(EditorsContract.KEY_ASSISTANT_FILE, assistantFile.path)
-                    .putExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, selection.isNotEmpty())
+                    .putExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, selection.isNotBlank())
                     .putExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, editing && !isSpreadsheet && !isPdfEditor)
             )
+        }
+    }
+
+    // Page by page, so that a long document doesn't hold up the engine
+    private suspend fun documentText(): String {
+        if (isSpreadsheet) return ""
+        // The PDF editor has no text of its pages: it's read from the file, as it was opened
+        val pdf = if (isPdfEditor) textFile?.let { file ->
+            withContext(EditorEngine.dispatcher) {
+                (EditorEngine.openDrawingFile(this@BaseEditorActivity, file, documentPassword) as? DrawingFileResult.Opened)?.document
+            }
+        } else null
+        try {
+            val pages = withContext(EditorEngine.dispatcher) { (pdf ?: document ?: drawingDocument)?.pageCount } ?: 0
+            return AssistantText.join((0 until pages).map { page ->
+                val blocks = if (pdf == null) textBlocks(page) else withContext(EditorEngine.dispatcher) { pdf.textBlocks(page) }
+                blocks.map { it.text }
+            })
+        } finally {
+            withContext(NonCancellable + EditorEngine.dispatcher) { pdf?.close() }
         }
     }
 
