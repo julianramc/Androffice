@@ -18,10 +18,15 @@ Actualiza la sección "Estado" al terminar cada paso.
 - [ ] Fase 5: escanear con la cámara a PDF buscable, buscar dentro de todos los documentos, firmar PDF, quitar la contraseña
   de un PDF (la que el usuario conoce) y convertir archivos. Hecha en la nube sin compilar (ver "Fase 5: cómo quedó"):
   falta compilar, probar en el celular y la confirmación del usuario.
+- [ ] Fase 6: abrir y guardar en Google Drive, OneDrive y otras apps con el selector de archivos de Android, sin llaves
+  ni registros (ver "Fase 6: cómo quedó"). Hecha en la nube: falta probar en el celular y la confirmación del usuario.
+  La conexión dentro de la app (ver las carpetas de Drive y OneDrive) necesita llaves propias registradas por el usuario
+  en Google Cloud y Microsoft Azure: queda para después.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
 La fase 5 (encima de la 4b) está en las ramas `fase-5`, `fase-5-app` y `fase-5-editores`.
+La fase 6 (encima de la 5) está en las ramas `fase-6`, `fase-6-app` y `fase-6-editores` (esta última igual a la de la fase 5).
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
 
@@ -180,3 +185,31 @@ bloquea `dl.google.com`.
 
 **Límites:** el escáner encuentra mal la hoja si el fondo es tan claro como el papel (se ajustan las esquinas a mano). PDF
 a Word lleva solo el texto. Un CSV guarda una sola hoja. Firmar un PDF con contraseña pide quitarla antes.
+
+## Fase 6: cómo quedó
+
+Google Drive y OneDrive sin llaves: el código heredado de ONLYOFFICE para conectarlos dentro de la app necesita las llaves
+OAuth de `eurooffice-keystore.properties`, que esta versión no tiene. No se tocó. En su lugar se usa el selector de
+archivos de Android (Storage Access Framework): las apps de Drive y OneDrive instaladas muestran ahí sus archivos.
+
+1. **Abrir** (`CloudFilePicker`, `appmanager/.../ui/fragments/main`): en el botón + de "En dispositivo", "Abrir desde
+   Google Drive o OneDrive" (y en la pestaña de nubes, como antes). Si ya se abrieron documentos, primero muestra la lista
+   de recientes con su nube ("Informe.docx · Google Drive"); "Elegir archivo" abre el selector. El documento se abre con
+   `IncomingFileActivity` (la de Compartir / Abrir con, fase 2): si la nube deja escribir, el editor guarda en el mismo
+   archivo de Drive/OneDrive; si no, al cerrar pregunta dónde guardar.
+2. **Recientes** (`CloudRecents`): la app conserva el permiso de cada documento elegido (`takePersistableUriPermission`,
+   lectura y escritura si la nube lo permite) mientras está en la lista (máximo 20) y lo devuelve al salir de ella, porque
+   Android limita cuántos guarda una app. Lista en `SharedPreferences` `cloud_documents`. La lógica pura (orden, máximo,
+   guardar y leer la lista, qué nube es por la `authority`) está en `RecentCloudFiles` y `CloudDocuments` (libtoolkit),
+   con 13 pruebas en `CloudDocumentsTest`.
+3. **Documentos propios de Google** (Docs, Sheets, Slides): no tienen archivo; el selector los da como "virtuales".
+   `IncomingFileActivity` los pide en otro formato (`CloudDocuments.exportType`: Word, Excel, PowerPoint, OpenDocument, PDF...)
+   y los abre como copia: al guardar pregunta dónde, porque no se puede escribir encima de un Google Doc.
+4. **Guardar una copia** (`ExplorerContextItem.SaveCopy`): en el menú de un archivo de "En dispositivo", "Guardar una copia
+   en Drive u otra app" abre el selector para crear el archivo (`ACTION_CREATE_DOCUMENT`) y la copia queda en recientes.
+   Desde el editor, "Guardar como" de un documento abierto desde la nube ya preguntaba dónde guardar (fase 2).
+
+**Límites:** hace falta la app de Google Drive o de OneDrive instalada y con la cuenta abierta. No se ven las carpetas de la
+nube dentro de Androffice (eso es la conexión con llaves). Sin internet, Drive y OneDrive solo dan lo que tengan guardado
+sin conexión. Si la nube no deja escribir en un archivo, se guarda como archivo nuevo.
+
