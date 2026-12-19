@@ -191,6 +191,11 @@ sealed class ExplorerContextItem(
         title = R.string.list_context_upload_to_cloud
     ), ExplorerContextBlockOrder.Common
 
+    object SaveCopy : ExplorerContextItem(
+        icon = R.drawable.ic_list_action_upload,
+        title = R.string.list_context_save_copy
+    ), ExplorerContextBlockOrder.Common
+
     object Rename : ExplorerContextItem(
         icon = R.drawable.ic_list_context_rename,
         title = R.string.list_context_rename

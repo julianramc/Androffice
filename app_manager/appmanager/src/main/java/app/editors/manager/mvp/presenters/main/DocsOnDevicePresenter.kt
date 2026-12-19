@@ -329,6 +329,9 @@ class DocsOnDevicePresenter : DocsBasePresenter<DocsOnDeviceView, LocalFileProvi
         }
     }
 
+    /** The file the user opened the menu of, if it is one on this device. */
+    fun clickedFile(): File? = (itemClicked as? CloudFile)?.let { File(it.id) }?.takeIf { it.isFile }
+
     fun upload() {
         itemClicked?.let { item ->
             context.accountOnline?.let {

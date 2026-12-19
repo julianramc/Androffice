@@ -159,6 +159,25 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/list_explorer_action_cloud_file"
+                style="@style/ContextListItemLayout"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageView
+                    style="@style/Widget.Common.ImageView.Context"
+                    app:srcCompat="@drawable/ic_cloud"
+                    tools:ignore="ContentDescription" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/list_explorer_action_cloud_file_text"
+                    style="@style/Widget.Common.TextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/cloud_open_from_drive" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/list_explorer_action_pdf_tools"
                 style="@style/ContextListItemLayout"
                 android:visibility="gone"

@@ -1027,6 +1027,14 @@
     <string name="cloud_open_from_drive">Abrir desde Google Drive o OneDrive</string>
     <string name="cloud_connect_other">Conectar otra nube</string>
     <string name="cloud_picker_hint">Abre el menú ☰ y elige Google Drive o OneDrive. Su app debe estar instalada.</string>
+    <string name="cloud_recent_title">Drive, OneDrive y otras apps</string>
+    <string name="cloud_recent_pick">Elegir archivo</string>
+    <string name="cloud_recent_clear">Borrar lista</string>
+    <string name="cloud_recent_cleared">Se borró la lista</string>
+    <string name="cloud_recent_gone">Ese documento ya no se puede abrir. Elígelo de nuevo.</string>
+    <string name="cloud_save_hint">Abre el menú ☰ y elige Google Drive o OneDrive para guardarlo ahí.</string>
+    <string name="cloud_save_done">Copia guardada</string>
+    <string name="list_context_save_copy">Guardar una copia en Drive u otra app</string>
     <string name="dialogs_question_delete_dictionary">¿Quitar el diccionario para %1$s?</string>
     <string name="dialogs_question_delete_dictionary_message">Se descargará de nuevo cuando edites un documento en este idioma.</string>
     <string name="settings_dictionaries">Diccionario de deletreo</string>

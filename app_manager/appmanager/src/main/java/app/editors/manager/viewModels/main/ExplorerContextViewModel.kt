@@ -82,6 +82,7 @@ class ExplorerContextViewModel : ViewModel() {
                 ExplorerContextItem.Send,
                 ExplorerContextItem.Move,
                 ExplorerContextItem.Copy,
+                ExplorerContextItem.SaveCopy,
                 ExplorerContextItem.Upload,
                 ExplorerContextItem.Rename,
                 ExplorerContextItem.Delete(state)

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Process
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.Gravity
@@ -26,11 +27,13 @@ import app.editors.manager.app.App
 import app.editors.manager.app.appComponent
 import app.editors.manager.managers.utils.EditorsUtils
 import app.editors.manager.ui.activities.base.BaseAppActivity
+import app.editors.manager.ui.fragments.main.CloudRecents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.toolkit.base.managers.tools.FileExtensions
 import lib.toolkit.base.managers.tools.LocalContentTools
+import lib.toolkit.base.managers.utils.CloudDocuments
 import lib.toolkit.base.managers.utils.ContentResolverUtils
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.EditorsContract
@@ -47,7 +50,8 @@ import java.io.IOException
  */
 class IncomingFileActivity : BaseAppActivity() {
 
-    private class Incoming(val file: File, val extension: FileExtensions)
+    // isExport: a cloud's own document (a Google Doc) that came as a file of another format
+    private class Incoming(val file: File, val extension: FileExtensions, val isExport: Boolean = false)
 
     // The editor was started, or the user is asked something: not again after a recreation
     private var started = false
@@ -143,7 +147,8 @@ class IncomingFileActivity : BaseAppActivity() {
                 runCatching { receive(uri) }.onFailure { Log.e(TAG, "can't read the file", it) }.getOrNull()
             } ?: return@launch fail(R.string.errors_open_document)
 
-            val isWritable = isWritable(uri)
+            // An exported document can't take the file back: the user chooses where to save it
+            val isWritable = isWritable(uri) && !incoming.isExport
             if (isWritable && withContext(Dispatchers.IO) { displayName(uri) } == incoming.file.name) {
                 // The editor reads the format from the name, so the original is used only if it tells
                 incoming.file.delete()
@@ -276,6 +281,8 @@ class IncomingFileActivity : BaseAppActivity() {
         val document = unsaved.firstOrNull() ?: return finish()
         lifecycleScope.launch {
             if (write(document, target)) {
+                // Listed to open again, like the documents picked from clouds
+                CloudRecents(this@IncomingFileActivity).add(target)
                 toast(getString(R.string.incoming_saved))
                 unsaved.remove(document)
             } else {
@@ -309,16 +316,34 @@ class IncomingFileActivity : BaseAppActivity() {
     private fun receive(uri: Uri): Incoming {
         val folder = IncomingFile.newFolder(inbox())
         val received = File(folder, "received")
-        val input = contentResolver.openInputStream(uri) ?: throw IOException("no input")
+        val exportType = if (isVirtual(uri)) {
+            CloudDocuments.exportType(contentResolver.getStreamTypes(uri, "*/*")?.toList()) ?: throw IOException("no format")
+        } else {
+            null
+        }
+        val input = if (exportType != null) {
+            contentResolver.openTypedAssetFileDescriptor(uri, exportType, null)?.createInputStream()
+        } else {
+            contentResolver.openInputStream(uri)
+        } ?: throw IOException("no input")
         input.use { received.outputStream().use { output -> input.copyTo(output) } }
         val name = displayName(uri)
-        val types = listOf(contentResolver.getType(uri), intent.type)
+        val types = listOf(exportType, contentResolver.getType(uri), intent.type)
         val type = types.firstOrNull { FileExtensions.fromMime(it.orEmpty()) != FileExtensions.UNKNOWN }
-        val extension = IncomingFile.extension(name, type, received)
+        // An export is in the format asked for, whatever its name says
+        val extension = exportType?.let { FileExtensions.fromMime(it) }?.takeIf { it != FileExtensions.UNKNOWN }
+            ?: IncomingFile.extension(name, type, received)
         val file = File(folder, if (extension == FileExtensions.UNKNOWN) IncomingFile.safeName(name) else IncomingFile.fileName(name, extension))
         if (!received.renameTo(file)) throw IOException("can't rename")
-        return Incoming(file, extension)
+        return Incoming(file, extension, isExport = exportType != null)
     }
+
+    // A document with no file of its own, like a Google Doc: the cloud app gives it in other formats
+    private fun isVirtual(uri: Uri): Boolean = DocumentsContract.isDocumentUri(this, uri) && runCatching {
+        contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { cursor ->
+            cursor.moveToFirst() && (cursor.getInt(0) and DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT) != 0
+        }
+    }.getOrNull() == true
 
     private fun displayName(uri: Uri): String = runCatching {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->

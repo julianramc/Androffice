@@ -56,6 +56,8 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
     private var activity: IMainActivity? = null
     private var preferenceTool: PreferenceTool? = null
 
+    private val cloudFiles = CloudFilePicker(this) { message -> showSnackBar(message) }
+
     private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { data: Uri? ->
         data?.let { presenter.import(it) }
     }
@@ -163,6 +165,8 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
                 importFile.launch(arrayOf(ActivitiesUtils.PICKER_NO_FILTER))
             }
 
+            ActionBottomDialog.Buttons.CLOUD_FILE -> cloudFiles.open()
+
             ActionBottomDialog.Buttons.PDF_TOOLS -> PdfToolsActivity.show(requireContext())
 
             ActionBottomDialog.Buttons.OCR -> OcrActivity.show(requireContext())
@@ -225,6 +229,7 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
     override fun onContextButtonClick(contextItem: ExplorerContextItem) {
         when (contextItem) {
             ExplorerContextItem.Upload -> presenter.upload()
+            ExplorerContextItem.SaveCopy -> presenter.clickedFile()?.let { cloudFiles.saveCopyOf(it) }
             ExplorerContextItem.Copy -> showFolderChooser(OperationsState.OperationType.COPY)
             ExplorerContextItem.Move -> showFolderChooser(OperationsState.OperationType.MOVE)
             is ExplorerContextItem.Delete -> showDeleteDialog(tag = DocsBasePresenter.TAG_DIALOG_DELETE_CONTEXT)

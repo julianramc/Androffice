@@ -744,6 +744,14 @@ In online mode, use real-time co-editing features of Euro-Office to work on docu
     <string name="cloud_open_from_drive">Open from Google Drive or OneDrive</string>
     <string name="cloud_connect_other">Connect another cloud</string>
     <string name="cloud_picker_hint">Open the ☰ menu and choose Google Drive or OneDrive. Their app must be installed.</string>
+    <string name="cloud_recent_title">Drive, OneDrive and other apps</string>
+    <string name="cloud_recent_pick">Choose a file</string>
+    <string name="cloud_recent_clear">Clear list</string>
+    <string name="cloud_recent_cleared">The list was cleared</string>
+    <string name="cloud_recent_gone">That document can\'t be opened anymore. Choose it again.</string>
+    <string name="cloud_save_hint">Open the ☰ menu and choose Google Drive or OneDrive to save it there.</string>
+    <string name="cloud_save_done">Copy saved</string>
+    <string name="list_context_save_copy">Save a copy in Drive or another app</string>
     <string name="cloud_eurooffice_description">Store documents in the cloud and collaborate on them</string>
     <string name="cloud_vpn_warning">For the best experience, try turning off VPN. Some server features may not work properly.</string>
     <string name="cloud_accounts_title">Accounts</string>
