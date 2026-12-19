@@ -17,7 +17,9 @@ include(
     ":libshared",
     ":feature_local_ai",
     ":feature_pdf_tools",
-    ":feature_ocr"
+    ":feature_ocr",
+    ":feature_search",
+    ":feature_convert"
 )
 
 //  Check the existence of editor modules before connecting

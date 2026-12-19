@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="convert_title">Convertir un archivo</string>
+    <string name="convert_description">Convierte en el celular, sin internet: documentos, hojas de cálculo y presentaciones a PDF, Word, OpenDocument y más, con los editores de la app; y PDF a Word, texto o imágenes.</string>
+    <string name="convert_choose">Elegir archivo</string>
+    <string name="convert_to">Convertir a</string>
+    <string name="convert_action">Convertir</string>
+    <string name="convert_working">Convirtiendo…</string>
+    <string name="convert_page_progress">Página %1$d de %2$d</string>
+    <string name="convert_pdf_word">Word (DOCX), su texto</string>
+    <string name="convert_pdf_text">Texto (TXT)</string>
+    <string name="convert_pdf_pictures">Imágenes (JPG), una por página</string>
+    <string name="convert_pdf_word_note">Solo pasa el texto, sin el diseño ni las imágenes del PDF. Las páginas escaneadas se leen en el celular.</string>
+    <string name="convert_pdf_pictures_note">Tú eliges la carpeta donde se guardan.</string>
+    <string name="convert_csv_note">Un CSV guarda una sola hoja.</string>
+    <string name="convert_ready">%1$s está listo.</string>
+    <string name="convert_save">Guardar</string>
+    <string name="convert_saved">Se guardó.</string>
+    <string name="convert_open">Abrir</string>
+    <plurals name="convert_pictures_saved">
+        <item quantity="one">Se guardó %1$d imagen.</item>
+        <item quantity="many">Se guardaron %1$d imágenes.</item>
+        <item quantity="other">Se guardaron %1$d imágenes.</item>
+    </plurals>
+    <string name="convert_page">página</string>
+    <string name="convert_unknown">Ese tipo de archivo no se puede convertir aquí.</string>
+    <string name="convert_error">No se pudo convertir. Si el archivo tiene contraseña, ábrelo primero.</string>
+    <string name="convert_error_memory">No hay suficiente memoria para convertirlo.</string>
+    <string name="convert_no_editors">Esta compilación de la app no tiene editores para convertir.</string>
+</resources>

@@ -255,6 +255,8 @@ dependencies {
     implementation(project(":feature_local_ai"))
     implementation(project(":feature_pdf_tools"))
     implementation(project(":feature_ocr"))
+    implementation(project(":feature_search"))
+    implementation(project(":feature_convert"))
     // Dynamic connection of editors
     if (withEditors) {
         val editorModules = listOf(

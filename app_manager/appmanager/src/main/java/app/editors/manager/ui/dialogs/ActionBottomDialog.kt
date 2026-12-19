@@ -16,7 +16,7 @@ import lib.toolkit.base.ui.dialogs.base.BaseBottomDialog
 class ActionBottomDialog : BaseBottomDialog() {
 
     enum class Buttons {
-        NONE, SHEET, PRESENTATION, DOC, FOLDER, CREATE_FROM_PHOTO, PHOTO, UPLOAD, STORAGE, IMPORT, ROOM, PDF_TOOLS, OCR
+        NONE, SHEET, PRESENTATION, DOC, FOLDER, CREATE_FROM_PHOTO, PHOTO, UPLOAD, STORAGE, IMPORT, ROOM, PDF_TOOLS, OCR, SCAN, SEARCH, CONVERT
     }
 
     interface OnClickListener {
@@ -78,6 +78,9 @@ class ActionBottomDialog : BaseBottomDialog() {
             it.listExplorerActionImport.setOnClickListener(Buttons.IMPORT)
             it.listExplorerActionPdfTools.setOnClickListener(Buttons.PDF_TOOLS)
             it.listExplorerActionOcr.setOnClickListener(Buttons.OCR)
+            it.listExplorerActionScan.setOnClickListener(Buttons.SCAN)
+            it.listExplorerActionSearch.setOnClickListener(Buttons.SEARCH)
+            it.listExplorerActionConvert.setOnClickListener(Buttons.CONVERT)
             it.listExplorerActionDocsFromPhoto.setOnClickListener(Buttons.CREATE_FROM_PHOTO)
         }
     }
@@ -123,6 +126,9 @@ class ActionBottomDialog : BaseBottomDialog() {
             it.listExplorerActionImport.isVisible = isLocal && !isWebDav
             it.listExplorerActionPdfTools.isVisible = isLocal && !isWebDav
             it.listExplorerActionOcr.isVisible = isLocal && !isWebDav
+            it.listExplorerActionScan.isVisible = isLocal && !isWebDav
+            it.listExplorerActionSearch.isVisible = isLocal && !isWebDav
+            it.listExplorerActionConvert.isVisible = isLocal && !isWebDav
             it.listExplorerActionUpload.isVisible = !isLocal || isWebDav
 
             if (!isLocal && !isWebDav) {

@@ -194,6 +194,60 @@
                     android:text="@string/ocr_title" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/list_explorer_action_scan"
+                style="@style/ContextListItemLayout"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageView
+                    style="@style/Widget.Common.ImageView.Context"
+                    app:srcCompat="@drawable/ic_list_action_scan"
+                    tools:ignore="ContentDescription" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    style="@style/Widget.Common.TextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/scan_title" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/list_explorer_action_search"
+                style="@style/ContextListItemLayout"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageView
+                    style="@style/Widget.Common.ImageView.Context"
+                    app:srcCompat="@drawable/ic_list_action_search"
+                    tools:ignore="ContentDescription" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    style="@style/Widget.Common.TextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/search_title" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/list_explorer_action_convert"
+                style="@style/ContextListItemLayout"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageView
+                    style="@style/Widget.Common.ImageView.Context"
+                    app:srcCompat="@drawable/ic_list_action_convert"
+                    tools:ignore="ContentDescription" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    style="@style/Widget.Common.TextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/convert_title" />
+            </LinearLayout>
+
             <include
                 android:id="@+id/view_line_separator_storage"
                 layout="@layout/view_line_separator"

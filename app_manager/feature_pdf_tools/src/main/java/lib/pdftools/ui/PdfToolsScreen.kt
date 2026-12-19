@@ -28,11 +28,24 @@ import lib.compose.ui.views.AppTextButton
 import lib.pdftools.R
 
 @Composable
-internal fun PdfToolsScreen(viewModel: PdfToolsViewModel, onAdd: () -> Unit, onCreate: () -> Unit, onOpen: (Uri) -> Unit) {
+internal fun PdfToolsScreen(
+    viewModel: PdfToolsViewModel,
+    onAdd: () -> Unit,
+    onCreate: () -> Unit,
+    onOpen: (Uri) -> Unit,
+    onSign: () -> Unit,
+    onUnlock: () -> Unit
+) {
     val state by viewModel.state.collectAsState()
     val items = state.items
 
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        // The other tools, each on its own screen
+        Row {
+            AppTextButton(title = R.string.pdf_sign_open, enabled = !state.working, onClick = onSign)
+            AppTextButton(title = R.string.pdf_unlock_open, enabled = !state.working, onClick = onUnlock)
+        }
+        AppDivider()
         Text(
             stringResource(R.string.pdf_tools_description),
             style = MaterialTheme.typography.body2,

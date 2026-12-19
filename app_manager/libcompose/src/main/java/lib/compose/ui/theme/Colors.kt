@@ -20,9 +20,10 @@ val NightColorPrimary = Color(0xFF00A2F5)
 val NightColorOnPrimary = Color.White
 val NightColorSecondary = Color(0xFFFFB05C)
 val NightColorOnSecondary = Color.White
-val NightColorBackground = Color(0xFF232323)
+// Pure black (AMOLED): its pixels are off, which saves battery; surfaces stand out a little
+val NightColorBackground = Color(0xFF000000)
 val NightColorOnBackground = Color(0xDEFFFFFF)
-val NightColorSurface = Color(0xFF333333)
+val NightColorSurface = Color(0xFF161616)
 val NightColorOnSurface = Color(0xDEFFFFFF)
 val NightColorError = Color(0xFFEA5353)
 val NightColorOnError = Color.Black

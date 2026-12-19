@@ -9,6 +9,11 @@
             android:label="@string/ocr_title"
             android:theme="@style/NoActionBarTheme"
             android:windowSoftInputMode="adjustResize|stateHidden" />
+        <activity
+            android:name="lib.ocr.scan.ui.ScanActivity"
+            android:exported="false"
+            android:label="@string/scan_title"
+            android:theme="@style/NoActionBarTheme" />
         <!-- In Share of other apps: photos and PDFs, nothing else -->
         <activity-alias
             android:name="lib.ocr.ui.OcrShareActivity"

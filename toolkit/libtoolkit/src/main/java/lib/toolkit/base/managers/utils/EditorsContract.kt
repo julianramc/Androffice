@@ -45,6 +45,15 @@ object EditorsContract {
     const val KEY_OCR_FILE = "KEY_OCR_FILE"
     const val KEY_OCR_RESULT_FILE = "KEY_OCR_RESULT_FILE"
 
+    /**
+     * Converting a file: the editor opens it (the intent's data), saves it in the format
+     * [KEY_CONVERT_TO] ("pdf", "docx", "odt"...: the formats of "Save as") into the file
+     * [KEY_CONVERT_RESULT_FILE] and closes as soon as it is open: RESULT_OK if it was saved,
+     * RESULT_CANCELED or RESULT_FAILED_OPEN if not.
+     */
+    const val KEY_CONVERT_TO = "KEY_CONVERT_TO"
+    const val KEY_CONVERT_RESULT_FILE = "KEY_CONVERT_RESULT_FILE"
+
     const val EDITOR_DOCUMENTS = "lib.editors.gdocs.ui.activities.DocsActivity"
     const val EDITOR_CELLS = "lib.editors.gcells.ui.activities.CellsActivity"
     const val EDITOR_SLIDES = "lib.editors.gslides.ui.activities.SlidesActivity"

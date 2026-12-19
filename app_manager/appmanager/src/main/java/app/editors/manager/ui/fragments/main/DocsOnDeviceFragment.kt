@@ -33,8 +33,11 @@ import app.editors.manager.ui.dialogs.explorer.ExplorerContextItem
 import app.editors.manager.ui.views.custom.PlaceholderViews
 import lib.toolkit.base.managers.tools.FileExtensions
 import lib.toolkit.base.managers.tools.LocalContentTools
+import lib.convert.ui.ConvertActivity
+import lib.ocr.scan.ui.ScanActivity
 import lib.ocr.ui.OcrActivity
 import lib.pdftools.ui.PdfToolsActivity
+import lib.search.ui.SearchActivity
 import lib.toolkit.base.managers.utils.ActivitiesUtils
 import lib.toolkit.base.managers.utils.ContentResolverUtils
 import lib.toolkit.base.managers.utils.EditType
@@ -163,6 +166,12 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
             ActionBottomDialog.Buttons.PDF_TOOLS -> PdfToolsActivity.show(requireContext())
 
             ActionBottomDialog.Buttons.OCR -> OcrActivity.show(requireContext())
+
+            ActionBottomDialog.Buttons.SCAN -> ScanActivity.show(requireContext())
+
+            ActionBottomDialog.Buttons.SEARCH -> SearchActivity.show(requireContext())
+
+            ActionBottomDialog.Buttons.CONVERT -> ConvertActivity.show(requireContext())
 
             else -> {
                 super.onActionButtonClick(buttons)

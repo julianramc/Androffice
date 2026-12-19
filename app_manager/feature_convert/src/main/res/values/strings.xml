@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="convert_title">Convert a file</string>
+    <string name="convert_description">Converts on the phone, without the Internet: documents, spreadsheets and presentations to PDF, Word, OpenDocument and more, with the app\'s editors; and PDFs to Word, text or pictures.</string>
+    <string name="convert_choose">Choose a file</string>
+    <string name="convert_to">Convert to</string>
+    <string name="convert_action">Convert</string>
+    <string name="convert_working">Converting…</string>
+    <string name="convert_page_progress">Page %1$d of %2$d</string>
+    <string name="convert_pdf_word">Word (DOCX), its text</string>
+    <string name="convert_pdf_text">Text (TXT)</string>
+    <string name="convert_pdf_pictures">Pictures (JPG), one for each page</string>
+    <string name="convert_pdf_word_note">Only the text goes, without the PDF\'s layout or pictures. Scanned pages are read on the phone.</string>
+    <string name="convert_pdf_pictures_note">You choose the folder where they are saved.</string>
+    <string name="convert_csv_note">A CSV file holds only one sheet.</string>
+    <string name="convert_ready">%1$s is ready.</string>
+    <string name="convert_save">Save</string>
+    <string name="convert_saved">It was saved.</string>
+    <string name="convert_open">Open</string>
+    <plurals name="convert_pictures_saved">
+        <item quantity="one">%1$d picture was saved.</item>
+        <item quantity="other">%1$d pictures were saved.</item>
+    </plurals>
+    <string name="convert_page">page</string>
+    <string name="convert_unknown">That kind of file can\'t be converted here.</string>
+    <string name="convert_error">It couldn\'t be converted. If the file has a password, open it first.</string>
+    <string name="convert_error_memory">There isn\'t enough memory to convert it.</string>
+    <string name="convert_no_editors">This build of the app has no editors to convert with.</string>
+</resources>

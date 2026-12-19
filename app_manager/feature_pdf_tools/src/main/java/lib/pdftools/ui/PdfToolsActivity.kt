@@ -39,7 +39,9 @@ class PdfToolsActivity : AppCompatActivity() {
                             viewModel = viewModel,
                             onAdd = { files.launch(arrayOf(PDF, "image/*")) },
                             onCreate = { target.launch(getString(R.string.pdf_new_name) + ".pdf") },
-                            onOpen = ::open
+                            onOpen = ::open,
+                            onSign = { SignPdfActivity.show(this@PdfToolsActivity) },
+                            onUnlock = { UnlockPdfActivity.show(this@PdfToolsActivity) }
                         )
                     }
                 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">Buscar en documentos</string>
+    <string name="search_hint">Palabras para buscar</string>
+    <string name="search_description">Busca palabras dentro de tus documentos del celular: Word, Excel, PowerPoint, OpenDocument, PDF y texto, también PDF escaneados que tengan su texto. Sin internet: el índice se queda en el celular. No importan mayúsculas ni tildes.</string>
+    <string name="search_read_scans">Leer también fotos y páginas escaneadas (más lento). Las fotos solo de Documentos, Descargas y la carpeta de la app.</string>
+    <string name="search_indexing">Leyendo documentos: %1$d de %2$d</string>
+    <plurals name="search_indexed">
+        <item quantity="one">%1$d documento leído</item>
+        <item quantity="many">%1$d documentos leídos</item>
+        <item quantity="other">%1$d documentos leídos</item>
+    </plurals>
+    <string name="search_nothing">Ningún documento tiene esas palabras.</string>
+    <string name="search_gone">Ese archivo ya no está.</string>
+</resources>

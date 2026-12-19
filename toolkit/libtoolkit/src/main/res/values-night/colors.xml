@@ -9,9 +9,10 @@
     <color name="colorOnSecondary">@color/colorWhite</color>
     <color name="colorError">#EA5353</color>
     <color name="colorOnError">@color/colorBlack</color>
-    <color name="colorBackground">#232323</color>
+    <!-- Pure black (AMOLED): its pixels are off, which saves battery; surfaces stand out a little -->
+    <color name="colorBackground">#000000</color>
     <color name="colorOnBackground">@color/colorWhite87</color>
-    <color name="colorSurface">#333333</color>
+    <color name="colorSurface">#161616</color>
     <color name="colorOnSurface">@color/colorWhite87</color>
 
     <!-- Text -->
@@ -20,7 +21,7 @@
     <color name="colorTextTertiary">@color/colorWhite40</color>
 
     <!-- Custom -->
-    <color name="colorBackdrop">#131313</color>
+    <color name="colorBackdrop">#000000</color>
     <color name="colorAppBar">@color/colorSurface</color>
     <color name="colorBottomBar">@color/colorSurface</color>
     <color name="colorOutline">#66545458</color>

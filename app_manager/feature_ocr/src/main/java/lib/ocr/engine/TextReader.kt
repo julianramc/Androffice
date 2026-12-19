@@ -21,17 +21,19 @@ internal class TextReader : Closeable {
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     /** [bitmap] the right way up. */
-    suspend fun read(bitmap: Bitmap): String {
+    suspend fun read(bitmap: Bitmap): String = ReadingOrder.text(readLines(bitmap))
+
+    /** The lines of [bitmap] (the right way up) and where they are, as ML Kit finds them. */
+    suspend fun readLines(bitmap: Bitmap): List<OcrLine> {
         val image = InputImage.fromBitmap(bitmap, 0)
         val text = suspendCancellableCoroutine { continuation ->
             recognizer.process(image)
                 .addOnSuccessListener { continuation.resume(it) }
                 .addOnFailureListener { continuation.resumeWithException(it) }
         }
-        val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+        return text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
             line.boundingBox?.let { OcrLine(line.text, Box(it.left, it.top, it.right, it.bottom)) }
         }
-        return ReadingOrder.text(lines)
     }
 
     override fun close() = recognizer.close()
