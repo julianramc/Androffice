@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import lib.toolkit.base.BuildConfig
 import lib.toolkit.base.managers.tools.LocalContentTools
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.FileUtils
@@ -436,7 +437,7 @@ class GoogleDriveFileProvider(
         when (StringUtils.getExtension(file.fileExst)) {
             StringUtils.Extension.UNKNOWN, StringUtils.Extension.EBOOK, StringUtils.Extension.ARCH, StringUtils.Extension.VIDEO, StringUtils.Extension.HTML -> {
                 val parent =
-                    File(Environment.getExternalStorageDirectory().absolutePath + "/Euro-Office")
+                    File(Environment.getExternalStorageDirectory().absolutePath + "/${BuildConfig.ROOT_FOLDER}")
                 return FileUtils.createFile(parent, file.title)
             }
             else -> {

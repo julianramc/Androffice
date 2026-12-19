@@ -7,8 +7,6 @@
     <string name="about_title">Informazioni su</string>
     <string name="about_website">Euro-Office website</string>
     <string name="actionbar_title_main">Documenti</string>
-    <string name="app_name">Documenti</string>
-    <string name="app_name_full">Euro-Office Documents</string>
     <string name="app_versions_actual_release_accept">Apri l\’app ufficiale</string>
     <string name="app_versions_actual_release_info">Grazie per il test della versione beta! Euro-Office Documents 3.0 è ora disponibile e la versione beta non è più supportata. Passa all’app ufficiale.</string>
     <string name="app_versions_cancel">In seguito</string>

@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import lib.toolkit.base.BuildConfig
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.FileUtils
 import lib.toolkit.base.managers.utils.FileUtils.createCacheFile
@@ -465,7 +466,7 @@ class OneDriveFileProvider(
         when (getExtension(file.fileExst)) {
             StringUtils.Extension.UNKNOWN, StringUtils.Extension.EBOOK, StringUtils.Extension.ARCH,
             StringUtils.Extension.VIDEO, StringUtils.Extension.HTML -> {
-                val parent = File(Environment.getExternalStorageDirectory().absolutePath + "/Euro-Office")
+                val parent = File(Environment.getExternalStorageDirectory().absolutePath + "/${BuildConfig.ROOT_FOLDER}")
                 return createFile(parent, file.title)
             }
             else -> {

@@ -29,6 +29,7 @@ class CloudStartFragment : BaseAppFragment(), CloudStartView {
     private var viewBinding: FragmentCloudLayoutBinding? = null
     private var mainActivity: IMainActivity? = null
     private var isAccounts = false
+    private val filePicker = CloudFilePicker(this) { message -> showSnackBar(message) }
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -77,7 +78,7 @@ class CloudStartFragment : BaseAppFragment(), CloudStartView {
             R.string.cloud_accounts_title else R.string.fragment_clouds_title))
         mainActivity?.showNavigationButton(false)
         mainActivity?.showActionButton(false)
-        if (AppConfig.isNextcloudOnly) initNextcloud()
+        if (AppConfig.isNextcloudOnly) initNextcloud() else if (!AppConfig.isPortalEnabled) initOptionalClouds()
         initListeners()
     }
 
@@ -94,11 +95,23 @@ class CloudStartFragment : BaseAppFragment(), CloudStartView {
         presenter.checkHasAccounts()
     }
 
+    private fun initOptionalClouds() {
+        viewBinding?.let { binding ->
+            binding.titleTextView.setText(R.string.cloud_optional_title)
+            binding.titleTextView.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+            binding.descriptionTextView.setText(R.string.cloud_optional_description)
+            binding.startButton.setText(R.string.cloud_open_from_drive)
+            binding.otherStorageButton.setText(R.string.cloud_connect_other)
+        }
+    }
+
     private fun initListeners() {
         viewBinding?.let {
             it.startButton.setOnClickListener {
                 if (AppConfig.isNextcloudOnly) {
                     WebDavLoginActivity.show(requireActivity(), WebdavProvider.NextCloud, null)
+                } else if (!AppConfig.isPortalEnabled) {
+                    filePicker.open()
                 } else {
                     SignInActivity.showPortalCreate(requireContext())
                 }

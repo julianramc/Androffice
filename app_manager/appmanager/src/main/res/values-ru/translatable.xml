@@ -7,8 +7,6 @@
     <string name="about_title">О приложении</string>
     <string name="about_website">Сайт Euro-Office</string>
     <string name="actionbar_title_main">Документы</string>
-    <string name="app_name">Документы</string>
-    <string name="app_name_full">Euro-Office Документы</string>
     <string name="app_versions_actual_release_accept">Открыть</string>
     <string name="app_versions_actual_release_info">
         Спасибо за участие! Бета-тестирование Euro-Office Документы 3.0 завершено. Новые функции и багфиксы будут доступны только в официальной версии приложения.

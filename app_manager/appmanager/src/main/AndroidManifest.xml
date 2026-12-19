@@ -86,7 +86,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="oauth2social" android:host="onlyoffice.app.manager"/>
+                <data android:scheme="oauth2social" android:host="${applicationId}.oauth"/>
             </intent-filter>
         </activity>
         <activity
@@ -133,7 +133,7 @@
 
                 <data
                     android:host="openfile"
-                    android:scheme="oodocuments" />
+                    android:scheme="${appScheme}" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -1,2 +1,2 @@
 json_key_file("app_manager/google_api.json") #put secret .json
-package_name("eu.eurooffice.documents")
+package_name("app.androffice.documents")

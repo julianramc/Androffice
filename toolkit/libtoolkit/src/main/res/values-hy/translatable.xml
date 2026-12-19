@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_title" translatable="false">Euro-Office</string>
     <string name="dialogs_edit_forbidden_symbols">Մի օգտագործեք այս նշանները\u0020</string>
     <string name="dialogs_edit_forbidden_name">Անվավեր անվանում</string>
 

@@ -12,6 +12,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import java.io.File
+import lib.toolkit.base.BuildConfig
 
 
 object PathUtils {
@@ -55,7 +56,7 @@ object PathUtils {
                                     return path
                                 }
                             }
-                            (Environment.getExternalStorageDirectory().toString() + "/Euro-Office/" + name)?.let { path ->
+                            (Environment.getExternalStorageDirectory().toString() + "/${BuildConfig.ROOT_FOLDER}/" + name)?.let { path ->
                                 if (File(path).exists()) {
                                     return path
                                 }

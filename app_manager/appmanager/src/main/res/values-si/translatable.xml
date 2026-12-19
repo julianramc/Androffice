@@ -139,8 +139,6 @@
     <string name="app_internal_error">අභ්‍යන්තර දෝෂය</string>
     <string name="app_manage_files_description">දේශීයව ලේඛන සංස්කරණය කිරීමට සහ නිර්මාණය කිරීමට, ඔබගේ උපාංගයේ ගොනු වෙත ප්‍රවේශ වීමට යෙදුමට ඉඩ දිය යුතුය.</string>
     <string name="app_manage_files_title">ගොනු කළමනාකරණයට ප්‍රවේශය</string>
-    <string name="app_name">ලේඛන</string>
-    <string name="app_name_full">Euro-Office ලේඛන</string>
     <string name="app_settings_analytic">යෙදුම් විශ්ලේෂණ බෙදා ගන්න</string>
     <string name="app_settings_analytic_title">නිෂ්පාදනය වැඩිදියුණු කිරීමට උදව් කරන්න</string>
     <string name="app_settings_color_theme">තේමාව</string>

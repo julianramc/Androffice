@@ -144,6 +144,11 @@ class PortalsActivity : BaseAppActivity(), View.OnClickListener {
             finish()
             return
         }
+        if (!AppConfig.isPortalEnabled) {
+            // No portal login either: adding an account offers the clouds
+            initPortals()
+            return
+        }
         if (savedInstanceState == null) {
             showFragment(EnterprisePortalFragment.newInstance(), null)
         }

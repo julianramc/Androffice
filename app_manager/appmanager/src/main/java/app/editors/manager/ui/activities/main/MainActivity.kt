@@ -28,6 +28,7 @@ import app.editors.manager.managers.receivers.AppLocaleReceiver
 import app.editors.manager.managers.receivers.DownloadReceiver
 import app.editors.manager.managers.receivers.RoomDuplicateReceiver
 import app.editors.manager.managers.receivers.UploadReceiver
+import app.editors.manager.managers.utils.AppConfig
 import app.editors.manager.managers.utils.EditorsUtils
 import app.editors.manager.mvp.models.models.OpenDataModel
 import app.editors.manager.mvp.presenters.main.MainActivityPresenter
@@ -285,16 +286,15 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
             return
         }
 
-        if (intent?.extras?.contains("create_type") == true) {
-            viewBinding.bottomNavigation.selectedItemId = R.id.menu_item_on_device
-        } else {
-            accountOnline?.let {
-                viewBinding.appBarToolbar.bind()
-                viewBinding.bottomNavigation.selectedItemId = R.id.menu_item_cloud
-            } ?: run {
-                viewBinding.bottomNavigation.selectedItemId = R.id.menu_item_on_device
-            }
-        }
+        val hasAccount = accountOnline != null
+        if (hasAccount) viewBinding.appBarToolbar.bind()
+        val isCloudStart = AppConfig.isCloudStart(
+            hasAccount = hasAccount,
+            isShortcut = intent?.extras?.contains("create_type") == true,
+            isAfterLogin = intent?.getBooleanExtra(STARTED_FROM_SHOW_KEY, false) == true
+        )
+        viewBinding.bottomNavigation.selectedItemId =
+            if (isCloudStart) R.id.menu_item_cloud else R.id.menu_item_on_device
 
         checkNotification()
     }

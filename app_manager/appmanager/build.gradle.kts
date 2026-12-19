@@ -18,9 +18,11 @@ plugins {
 val withEditors: Boolean = project.findProperty("withEditors")?.toString()?.toBoolean() ?: true
 val isBuildingBundle = gradle.startParameter.taskNames.any { it.lowercase().contains("bundle") }
 
-val appId = "eu.eurooffice.documents"
+val appId: String = providers.gradleProperty("brandAppId").get()
 // Names the APK files
-val appName = "euro-office-documents"
+val appName: String = providers.gradleProperty("brandApkName").get()
+// The scheme of the links that open the app
+val appScheme: String = providers.gradleProperty("brandScheme").get()
 
 /*
 * Create a variable called keystorePropertiesFile, and initialize it to your
@@ -69,7 +71,7 @@ android {
         versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 707
         versionName = providers.gradleProperty("appVersionName").orNull ?: "9.3.1"
         multiDexEnabled = true
-        applicationId = "eu.eurooffice.documents"
+        applicationId = appId
 
         vectorDrawables {
             useSupportLibrary = true
@@ -77,6 +79,7 @@ android {
 
         val keystoreProperties = getKeystore("eurooffice-keystore.properties")
 
+        manifestPlaceholders["appScheme"] = appScheme
         manifestPlaceholders["facebookId"] = keystoreProperties["FACEBOOK_APP_ID"] as String? ?: ""
         manifestPlaceholders["dropboxKey"] = keystoreProperties["DROP_BOX_COM_CLIENT_ID"] as? String ?: ""
 
@@ -110,7 +113,7 @@ android {
         //Tasks
         manifestPlaceholders["tasks"] = keystoreProperties["CUSTOM_TASKS"] as String? ?: ""
 
-        buildConfigField("String", "PUSH_SCHEME", "\"" + "oodocuments" + "\"")
+        buildConfigField("String", "PUSH_SCHEME", "\"" + appScheme + "\"")
     }
 
     splits {

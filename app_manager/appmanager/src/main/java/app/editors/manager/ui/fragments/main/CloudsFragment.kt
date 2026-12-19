@@ -6,8 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import app.documents.core.model.cloud.WebdavProvider
 import app.documents.core.network.common.utils.DropboxUtils
-import app.documents.core.network.common.utils.GoogleDriveUtils
-import app.documents.core.network.common.utils.OneDriveUtils
 import app.editors.manager.R
 import app.editors.manager.databinding.FragmentChooseCloudsBinding
 import app.editors.manager.managers.utils.AppConfig
@@ -34,6 +32,7 @@ class CloudsFragment : BaseAppFragment() {
 
     private var isBack = false
     private var viewBinding: FragmentChooseCloudsBinding? = null
+    private val filePicker = CloudFilePicker(this) { message -> showSnackBar(message) }
 
     override fun onDestroyView() {
         super.onDestroyView()
@@ -92,11 +91,7 @@ class CloudsFragment : BaseAppFragment() {
             R.drawable.ic_storage_onedrive,
             R.string.storage_select_one_drive
         ) {
-            showFragment(
-                StorageLoginFragment.newInstance(OneDriveUtils.storage),
-                StorageLoginFragment.TAG,
-                false
-            )
+            filePicker.open()
         }
 
         viewBinding?.cloudsItemDropbox?.bind(
@@ -114,11 +109,7 @@ class CloudsFragment : BaseAppFragment() {
             R.drawable.ic_storage_google,
             R.string.storage_select_google_drive
         ) {
-            showFragment(
-                StorageLoginFragment.newInstance(GoogleDriveUtils.storage),
-                StorageLoginFragment.TAG,
-                false
-            )
+            filePicker.open()
         }
 
         viewBinding?.cloudsItemYandex?.isVisible = false
@@ -136,7 +127,8 @@ class CloudsFragment : BaseAppFragment() {
             WebDavLoginActivity.show(requireActivity(), WebdavProvider.WebDav, null)
         }
 
-        viewBinding?.cloudsItemGoogleDrive?.isVisible = AppConfig.isGoogleDriveEnabled
+        viewBinding?.cloudsItemPortal?.isVisible = AppConfig.isPortalEnabled
+        viewBinding?.cloudsItemDropbox?.isVisible = AppConfig.isStorageConfigured(DropboxUtils.storage)
 
         if (AppConfig.isNextcloudOnly) {
             viewBinding?.let { binding ->

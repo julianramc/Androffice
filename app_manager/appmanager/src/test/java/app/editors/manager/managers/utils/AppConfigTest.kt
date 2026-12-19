@@ -2,6 +2,7 @@ package app.editors.manager.managers.utils
 
 import android.content.Context
 import android.content.res.AssetManager
+import app.documents.core.network.common.models.Storage
 import app.editors.manager.R
 import io.mockk.every
 import io.mockk.mockk
@@ -49,5 +50,33 @@ class AppConfigTest {
             every { getString(R.string.app_url_policy) } returns "policy"
         }
         assertArrayEquals(arrayOf("terms", "policy"), AppConfig.servicesUrls(context))
+    }
+
+    @Test
+    fun `offers the optional clouds without the portals`() {
+        assertFalse(AppConfig.isNextcloudOnly)
+        assertFalse(AppConfig.isPortalEnabled)
+    }
+
+    @Test
+    fun `starts with the files on the device even with an account`() {
+        assertFalse(AppConfig.isCloudStart(hasAccount = true, isShortcut = false, isAfterLogin = false))
+        assertFalse(AppConfig.isCloudStart(hasAccount = false, isShortcut = false, isAfterLogin = false))
+    }
+
+    @Test
+    fun `shows the cloud right after signing in`() {
+        assertTrue(AppConfig.isCloudStart(hasAccount = true, isShortcut = false, isAfterLogin = true))
+        assertFalse(AppConfig.isCloudStart(hasAccount = false, isShortcut = false, isAfterLogin = true))
+        assertFalse(AppConfig.isCloudStart(hasAccount = true, isShortcut = true, isAfterLogin = true))
+    }
+
+    @Test
+    fun `a storage needs its OAuth client`() {
+        assertTrue(AppConfig.isStorageConfigured(Storage("Dropbox", "id", "https://localhost")))
+        listOf(null, "", "null", "<YOUR_ID>").forEach { key ->
+            assertFalse(AppConfig.isStorageConfigured(Storage("Dropbox", key, "https://localhost")))
+            assertFalse(AppConfig.isStorageConfigured(Storage("Dropbox", "id", key)))
+        }
     }
 }

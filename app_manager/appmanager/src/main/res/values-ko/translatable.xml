@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Translations added in version 9.3.0 - 2026-02-12 -->
-    <string name="app_name">문서</string>
-    <string name="app_name_full">Euro-Office Documents</string>
     <string name="app_versions_title">버전 3.0 출시</string>
     <string name="app_versions_cancel">나중에</string>
     <string name="app_versions_without_release_accept">공식 앱 설치</string>

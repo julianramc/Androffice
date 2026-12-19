@@ -6,8 +6,6 @@
     <string name="about_title">Относно</string>
     <string name="about_website">Уебсайт Euro-Office</string>
     <string name="actionbar_title_main">Документи</string>
-    <string name="app_name">Документи</string>
-    <string name="app_name_full">Документи по Euro-Office</string>
     <string name="app_versions_actual_release_accept">Отворете официалното приложение</string>
     <string name="app_versions_actual_release_info"> Благодаря за бета тестване! Документи Euro-Office 3.0 вече са пуснати и бета версия вече не се поддържа. Моля, преминете към официалното приложение.</string>
     <string name="app_versions_cancel">По късно</string>

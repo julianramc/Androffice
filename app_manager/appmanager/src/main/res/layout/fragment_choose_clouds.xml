@@ -11,9 +11,14 @@
         android:orientation="vertical">
 
         <app.editors.manager.ui.views.custom.ConnectCloudView
-            android:id="@+id/cloudsItemPortal"
+            android:id="@+id/cloudsItemGoogleDrive"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="@dimen/item_two_line_height" />
+
+        <app.editors.manager.ui.views.custom.ConnectCloudView
+            android:id="@+id/cloudsItemOneDrive"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/item_two_line_height" />
 
         <app.editors.manager.ui.views.custom.ConnectCloudView
             android:id="@+id/cloudsItemNextCloud"
@@ -31,28 +36,22 @@
             android:layout_height="wrap_content" />
 
         <app.editors.manager.ui.views.custom.ConnectCloudView
-            android:id="@+id/cloudsItemYandex"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <app.editors.manager.ui.views.custom.ConnectCloudView
-            android:id="@+id/cloudsItemOneDrive"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/item_two_line_height" />
-
-        <app.editors.manager.ui.views.custom.ConnectCloudView
             android:id="@+id/cloudsItemDropbox"
             android:layout_width="match_parent"
             android:layout_height="@dimen/item_two_line_height" />
 
         <app.editors.manager.ui.views.custom.ConnectCloudView
-            android:id="@+id/cloudsItemGoogleDrive"
+            android:id="@+id/cloudsItemYandex"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/item_two_line_height"
-            android:visibility="gone" />
+            android:layout_height="wrap_content" />
 
         <app.editors.manager.ui.views.custom.ConnectCloudView
             android:id="@+id/cloudsItemWebDav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <app.editors.manager.ui.views.custom.ConnectCloudView
+            android:id="@+id/cloudsItemPortal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 

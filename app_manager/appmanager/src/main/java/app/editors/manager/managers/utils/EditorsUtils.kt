@@ -13,6 +13,12 @@ import lib.toolkit.base.managers.utils.StringUtils
 
 object EditorsUtils {
 
+    /** The extension of a document another app gives: from its [name], else from its [mimeType]. */
+    fun getExtension(name: String, mimeType: String?): String {
+        val byName = FileExtensions.fromPath(name)
+        return (if (byName != FileExtensions.UNKNOWN) byName else FileExtensions.fromMime(mimeType.orEmpty())).extension
+    }
+
     /** [editorConfig]: the copy at [uri] is co-edited through a Document Server (EditorsContract.KEY_DOC_SERVER). */
     fun getLocalEditorIntent(
         context: Context,

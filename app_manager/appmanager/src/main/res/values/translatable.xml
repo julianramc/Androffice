@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Documents</string>
-    <string name="app_name_full">Euro-Office Documents</string>
+    <string name="app_name" translatable="false">Androffice</string>
+    <string name="app_name_full" translatable="false">Androffice</string>
 
     <!-- ======================================================================================= -->
     <!-- Permissions -->
@@ -215,7 +215,7 @@
     <string name="dialogs_question_personal_confirm_link_title">Confirm email</string>
     <string name="dialogs_question_personal_confirm_cancel">TRY AGAIN</string>
     <string name="dialogs_question_personal_confirm_accept">CONTINUE</string>
-    <string name="dialogs_question_rate_first_info">Do you enjoy using Euro-Office Documents?</string>
+    <string name="dialogs_question_rate_first_info">Do you enjoy using Androffice?</string>
     <string name="dialogs_question_rate_second_info">Would you mind rating the app on Google Play?</string>
     <string name="dialogs_question_delete_all_title">Delete all items?</string>
     <string name="dialogs_question_delete_all_fonts">Delete all fonts?</string>
@@ -613,7 +613,7 @@
 
     <!-- ======================================================================================= -->
     <!-- Managers load -->
-    <string name="download_manager_title">Euro-Office downloads</string>
+    <string name="download_manager_title">Androffice downloads</string>
     <string name="download_manager_progress_title">Download in progress</string>
     <string name="download_manager_archiving_progress">Creating archive</string>
     <string name="download_manager_complete">Download complete</string>
@@ -673,7 +673,7 @@
 
     <string name="on_boarding_welcome_header">Getting started</string>
     <string name="on_boarding_welcome_info">
-        Welcome to Euro-Office mobile editing suite! Swipe to learn more about the app.
+        Welcome to the Androffice mobile editing suite! Swipe to learn more about the app.
     </string>
 
     <string name="on_boarding_edit_header">Work with office files</string>
@@ -739,6 +739,11 @@ In online mode, use real-time co-editing features of Euro-Office to work on docu
     <string name="cloud_create_account">Create free account</string>
     <string name="cloud_nextcloud_description">Open, edit and co-edit the documents in your Nextcloud</string>
     <string name="cloud_connect_nextcloud">Connect Nextcloud</string>
+    <string name="cloud_optional_title">Cloud storage (optional)</string>
+    <string name="cloud_optional_description">Your files stay on this device. Open a document from Google Drive or OneDrive, or connect another cloud.</string>
+    <string name="cloud_open_from_drive">Open from Google Drive or OneDrive</string>
+    <string name="cloud_connect_other">Connect another cloud</string>
+    <string name="cloud_picker_hint">Open the ☰ menu and choose Google Drive or OneDrive. Their app must be installed.</string>
     <string name="cloud_eurooffice_description">Store documents in the cloud and collaborate on them</string>
     <string name="cloud_vpn_warning">For the best experience, try turning off VPN. Some server features may not work properly.</string>
     <string name="cloud_accounts_title">Accounts</string>

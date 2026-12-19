@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="filter_type_documents">Dokumen</string>
-    <string name="app_name_full">Euro-Office Documents</string>
     <string name="app_versions_title">Versi 3.0 telah dirilis</string>
     <string name="app_versions_cancel">Nanti</string>
     <string name="app_versions_without_release_accept">Instal aplikasi resmi</string>
@@ -990,5 +989,4 @@
     <string name="rooms_info_fill_form_desc">Ruang ini tersedia bagi siapa saja yang memiliki tautan. Pengguna eksternal akan memiliki izin Pengisi formulir untuk semua file.</string>
     <string name="share_popup_access_editing">Pengeditan</string>
     <string name="share_popup_access_remove">Keluarkan</string>
-    <string name="app_name">Dokumen</string>
 </resources>

@@ -7,8 +7,6 @@
     <string name="about_title">Acerca de</string>
     <string name="about_website">Sitio web Euro-Office</string>
     <string name="actionbar_title_main">Documentos</string>
-    <string name="app_name">Documentos</string>
-    <string name="app_name_full">Euro-Office Documentos</string>
     <string name="app_versions_actual_release_accept">Abrir aplicación oficial</string>
     <string name="app_versions_actual_release_info">¡Gracias por realizar pruebas beta! Hemos lanzado Euro-Office Documentos 3.0, la versión beta ya no es soportada. Por favor, pase a la aplicación oficial.</string>
     <string name="app_versions_cancel">Más tarde</string>
@@ -67,7 +65,7 @@
     <string name="dialogs_question_personal_confirm_accept">CONTINUAR</string>
     <string name="dialogs_question_personal_confirm_cancel">INTENTAR DE NUEVO</string>
     <string name="dialogs_question_personal_confirm_link_title">Confirmar email</string>
-    <string name="dialogs_question_rate_first_info">¿Disfruta Usted de usar Euro-Office Documentos?</string>
+    <string name="dialogs_question_rate_first_info">¿Disfruta Usted de usar Androffice?</string>
     <string name="dialogs_question_rate_second_info">¿Podría Usted calificar la aplicación en Google Play?</string>
     <string name="dialogs_question_remove_account_info">Cuenta con email %1$s de portal %2$s se cerrará y se eliminará de la lista</string>
     <string name="dialogs_question_remove_account_title">¿Eliminar cuenta?</string>
@@ -87,7 +85,7 @@
     <string name="download_manager_progress_title">Descarga en progreso</string>
     <string name="download_manager_repeat">El archivo ya se está descargando</string>
     <string name="download_manager_select_files">Seleccionar archivos</string>
-    <string name="download_manager_title">descargas de Euro-Office</string>
+    <string name="download_manager_title">Descargas de Androffice</string>
     <string name="error_recent_account">Se ha eliminado el archivo o no está disponible en esta cuenta.</string>
     <string name="error_recent_enter_account">Por favor, introduzca su cuenta.</string>
     <string name="errors_client_error">Error desconocido de cliente con código:\u0020</string>
@@ -890,7 +888,7 @@
     <string name="on_boarding_third_party_header">Almacenamiento de terceros</string>
     <string name="on_boarding_third_party_info">Conecte el almacenamiento de terceros como Nextcloud, ownCloud, Dropbox y otros que utilizan el protocolo WebDAV.</string>
     <string name="on_boarding_welcome_header">Primeros pasos</string>
-    <string name="on_boarding_welcome_info">Bienvenido/a al paquete de edición móvil de Euro-Office. Deslice el dedo para obtener más información sobre la aplicación.</string>
+    <string name="on_boarding_welcome_info">Bienvenido/a al paquete de edición móvil de Androffice. Deslice el dedo para obtener más información sobre la aplicación.</string>
     <string name="operation_disable_custom_filter">Filtro personalizado para el archivo seleccionado desactivado</string>
     <string name="operation_enable_custom_filter">Filtro personalizado para el archivo seleccionado activado</string>
     <string name="placeholder_connection_button">Recargar</string>
@@ -1024,6 +1022,11 @@
     <string name="room_placeholder_custom_room_creator_title">Bienvenido/a a la Sala personalizada</string>
     <string name="cloud_nextcloud_description">Abra, edite y co‐edite los documentos en su Nextcloud</string>
     <string name="cloud_connect_nextcloud">Conectar a Nextcloud</string>
+    <string name="cloud_optional_title">Almacenamiento en la nube (opcional)</string>
+    <string name="cloud_optional_description">Tus archivos se quedan en este dispositivo. Abre un documento de Google Drive o OneDrive, o conecta otra nube.</string>
+    <string name="cloud_open_from_drive">Abrir desde Google Drive o OneDrive</string>
+    <string name="cloud_connect_other">Conectar otra nube</string>
+    <string name="cloud_picker_hint">Abre el menú ☰ y elige Google Drive o OneDrive. Su app debe estar instalada.</string>
     <string name="dialogs_question_delete_dictionary">¿Quitar el diccionario para %1$s?</string>
     <string name="dialogs_question_delete_dictionary_message">Se descargará de nuevo cuando edites un documento en este idioma.</string>
     <string name="settings_dictionaries">Diccionario de deletreo</string>

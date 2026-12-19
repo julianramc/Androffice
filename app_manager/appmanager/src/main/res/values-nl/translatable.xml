@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Newly added translations (v9.1.0 - 2025-10-10) -->
-    <string name="app_name">Documents</string>
-    <string name="app_name_full">Euro-Office Documents</string>
     <string name="app_versions_title">Versie 3.0 uitgegeven</string>
     <string name="app_versions_cancel">Later</string>
     <string name="app_versions_without_release_accept">Installeer officiële app</string>

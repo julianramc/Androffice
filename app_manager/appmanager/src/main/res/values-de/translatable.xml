@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Dokumente</string>
-    <string name="app_name_full">Euro-Office Dokumente</string>
     <string name="app_versions_title">Version 3.0 veröffentlicht</string>
     <string name="app_versions_cancel">Später</string>
     <string name="app_versions_without_release_accept">Offizielle App installieren</string>
