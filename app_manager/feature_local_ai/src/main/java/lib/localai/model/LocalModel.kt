@@ -8,6 +8,7 @@ import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession.LlmInfe
 import com.google.mediapipe.tasks.genai.llminference.PromptTemplates
 import kotlinx.coroutines.suspendCancellableCoroutine
 import lib.localai.text.TextGenerator
+import lib.localai.text.TokenizerLetters
 import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -26,6 +27,8 @@ internal class LocalModel(context: Context, file: File, override val maxTokens: 
             .build()
     )
 
+    private val letters = TokenizerLetters(::countTokens)
+
     override fun countTokens(text: String): Int = if (text.isEmpty()) 0 else inference.sizeInTokens(text)
 
     override suspend fun generate(system: String, prompt: String, onText: (String) -> Unit): String {
@@ -36,13 +39,13 @@ internal class LocalModel(context: Context, file: File, override val maxTokens: 
             .build()
         val session = LlmInferenceSession.createFromOptions(inference, options)
         try {
-            session.addQueryChunk(prompt.replace(MARKS, " "))
+            session.addQueryChunk(letters.encode(prompt.replace(MARKS, " ")))
             val answer = StringBuilder()
             suspendCancellableCoroutine { continuation ->
                 val future = session.generateResponseAsync { text, done ->
                     answer.append(text)
                     if (continuation.isActive) {
-                        onText(answer.toString())
+                        onText(letters.decode(answer.toString()))
                         if (done) continuation.resume(Unit)
                     }
                 }
@@ -52,7 +55,7 @@ internal class LocalModel(context: Context, file: File, override val maxTokens: 
                 }, Runnable::run)
                 continuation.invokeOnCancellation { runCatching { session.cancelGenerateResponseAsync() } }
             }
-            return answer.toString().trim()
+            return letters.decode(answer.toString()).trim()
         } finally {
             session.close()
         }

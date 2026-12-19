@@ -44,28 +44,37 @@ class Assistant(private val generator: TextGenerator, private val language: Stri
         return generator.generate(system, "Text:\n${parts.joinToString("\n")}\n\nQuestion: $asked\nAnswer in $language.") { onProgress(it, 1, 1) }
     }
 
-    suspend fun correct(text: String, onProgress: OnProgress): String = inParts(
-        split(text, REWRITING_SHARE),
-        "You correct spelling, grammar and punctuation. Keep the language, the meaning and the line breaks. Reply only with the corrected text.",
-        { "Correct this text without translating it:\n\n$it" },
-        onProgress
-    )
+    suspend fun correct(text: String, onProgress: OnProgress): String {
+        val own = TextLanguage.of(text) ?: "the language of the text"
+        return inParts(
+            splitToRewrite(text),
+            "You are a proofreader. You correct spelling, grammar and punctuation, and change nothing else. You never translate.",
+            { "Text:\n$it\n\nWrite the text above without its mistakes, in $own. Write only the corrected text." },
+            onProgress
+        )
+    }
 
     /** [target]: the English name of the language. */
     suspend fun translate(text: String, target: String, onProgress: OnProgress): String = inParts(
-        split(text, REWRITING_SHARE),
-        "You are a translator. Reply only with the translation into $target.",
-        { "Translate this text into $target:\n\n$it" },
+        splitToRewrite(text),
+        "You are a professional translator into $target. You always write in $target.",
+        // Small models follow what comes last
+        { "Text:\n$it\n\nTranslate the text above into $target. Write only the $target translation." },
         onProgress
     )
 
     private fun split(text: String, share: Double) =
         TextParts.split(text, (generator.maxTokens * share).toInt(), generator::countTokens)
 
+    // Short parts: small models copy or shorten long ones instead
+    private fun splitToRewrite(text: String) =
+        TextParts.split(text, minOf((generator.maxTokens * REWRITING_SHARE).toInt(), MAX_REWRITTEN_TOKENS), generator::countTokens)
+
     private suspend fun inParts(parts: List<String>, system: String, prompt: (String) -> String, onProgress: OnProgress): String {
         val results = mutableListOf<String>()
         parts.forEachIndexed { index, part ->
-            results += generator.generate(system, prompt(part)) { text ->
+            // Small models answer anything to numbers or marks alone
+            results += if (part.none { it.isLetter() }) part else generator.generate(system, prompt(part)) { text ->
                 onProgress((results + text).joinToString("\n"), index + 1, parts.size)
             }.trim()
         }
@@ -77,6 +86,7 @@ class Assistant(private val generator: TextGenerator, private val language: Stri
         // as long as the text when it's rewritten, and can be longer in another language
         const val READING_SHARE = 0.6
         const val REWRITING_SHARE = 0.35
+        const val MAX_REWRITTEN_TOKENS = 100
         const val PARTS_PER_ANSWER = 4
         const val MAX_ROUNDS = 4
         const val MIN_SHORTENING = 0.8

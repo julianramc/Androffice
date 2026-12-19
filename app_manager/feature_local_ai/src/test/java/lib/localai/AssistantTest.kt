@@ -64,4 +64,18 @@ class AssistantTest {
         Assistant(translator, "Spanish").translate(long, "English") { _, _, _ -> }
         assertTrue(translator.prompts.all { "English" in it })
     }
+
+    @Test
+    fun `a correction stays in the language of the text`() = runTest {
+        val generator = Generator { "ok" }
+        Assistant(generator, "English").correct("Ayer fuimos a la reunion y el pago no estaba.") { _, _, _ -> }
+        assertTrue(generator.prompts.single().substringAfter("estaba.").contains("Spanish"))
+    }
+
+    @Test
+    fun `there is nothing to correct or translate without letters`() = runTest {
+        val generator = Generator { "nonsense" }
+        assertEquals(",", Assistant(generator, "Spanish").translate(",", "English") { _, _, _ -> })
+        assertEquals("850", Assistant(generator, "Spanish").correct("850") { _, _, _ -> })
+    }
 }
