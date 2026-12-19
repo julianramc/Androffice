@@ -1,0 +1,33 @@
+package lib.localai
+
+import lib.localai.model.AiModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class AiModelTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    @Test
+    fun `models are downloaded over https at a fixed version`() {
+        AiModel.entries.forEach {
+            assertTrue(it.url, Regex("https://huggingface\\.co/litert-community/[^/]+/resolve/[0-9a-f]{40}/[^/]+\\.task").matches(it.url))
+            assertEquals(64, it.sha256.length)
+        }
+    }
+
+    @Test
+    fun `only the file with the expected content is accepted`() {
+        val file = folder.newFile().apply { writeText("abc") }
+        val sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        assertTrue(AiModel.isIntact(file, 3, sha256))
+        assertFalse(AiModel.isIntact(file, 4, sha256))
+        assertFalse(AiModel.isIntact(file, 3, "0".repeat(64)))
+        assertFalse(AiModel.isIntact(java.io.File(folder.root, "missing"), 3, sha256))
+    }
+}

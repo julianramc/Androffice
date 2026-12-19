@@ -1,0 +1,67 @@
+package lib.localai
+
+import kotlinx.coroutines.test.runTest
+import lib.localai.text.Assistant
+import lib.localai.text.TextGenerator
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AssistantTest {
+
+    private class Generator(override val maxTokens: Int = 1000, val answer: (String) -> String) : TextGenerator {
+        val prompts = mutableListOf<String>()
+        override fun countTokens(text: String) = text.split(Regex("\\s+")).count { it.isNotEmpty() }
+        override suspend fun generate(system: String, prompt: String, onText: (String) -> Unit): String {
+            assertTrue("too long: ${countTokens(system + prompt)}", countTokens("$system $prompt") < maxTokens)
+            prompts += prompt
+            return answer(prompt).also(onText)
+        }
+    }
+
+    private val long = (1..3000).joinToString(" ") { if (it % 10 == 0) "word$it." else "word$it" }
+
+    @Test
+    fun `a short text is summarized at once`() = runTest {
+        val generator = Generator { "short" }
+        assertEquals("short", Assistant(generator, "Spanish").summarize("Some text.") { _, _, _ -> })
+        assertEquals(1, generator.prompts.size)
+        assertTrue("Some text." in generator.prompts.single())
+    }
+
+    @Test
+    fun `a long text is summarized in parts and then as a whole`() = runTest {
+        val generator = Generator { if ("word" in it) "part" else "all" }
+        assertEquals("all", Assistant(generator, "Spanish").summarize(long) { _, _, _ -> })
+        assertTrue(generator.prompts.size > 2)
+        assertTrue("word3000" in generator.prompts[generator.prompts.size - 2])
+    }
+
+    @Test
+    fun `summaries that don't get shorter end too`() = runTest {
+        val generator = Generator { prompt -> prompt.split(" ").take(300).joinToString(" ") }
+        assertTrue(Assistant(generator, "Spanish").summarize(long) { _, _, _ -> }.isNotEmpty())
+    }
+
+    @Test
+    fun `an answer gets the parts about the question`() = runTest {
+        val generator = Generator { "42" }
+        val text = "$long\nThe password is elephant."
+        assertEquals("42", Assistant(generator, "Spanish").answer(text, "Which password?") { _, _, _ -> })
+        assertTrue("elephant" in generator.prompts.single() && "Which password?" in generator.prompts.single())
+    }
+
+    @Test
+    fun `all of a text is corrected and translated, with the progress`() = runTest {
+        val generator = Generator { "ok" }
+        val progress = mutableListOf<Triple<String, Int, Int>>()
+        val result = Assistant(generator, "Spanish").correct(long) { text, part, parts -> progress += Triple(text, part, parts) }
+        assertEquals(List(generator.prompts.size) { "ok" }.joinToString("\n"), result)
+        assertEquals(Triple("ok", 1, generator.prompts.size), progress.first())
+        assertEquals(Triple(result, generator.prompts.size, generator.prompts.size), progress.last())
+
+        val translator = Generator { "si" }
+        Assistant(translator, "Spanish").translate(long, "English") { _, _, _ -> }
+        assertTrue(translator.prompts.all { "English" in it })
+    }
+}

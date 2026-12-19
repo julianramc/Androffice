@@ -252,6 +252,7 @@ dependencies {
     implementation(project(":libcompose"))
     implementation(project(":libtoolkit"))
     implementation(project(":libshared"))
+    implementation(project(":feature_local_ai"))
     // Dynamic connection of editors
     if (withEditors) {
         val editorModules = listOf(

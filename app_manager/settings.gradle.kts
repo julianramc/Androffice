@@ -14,7 +14,8 @@ include(
     ":libtoolkit",
     ":core:model",
     ":core:database",
-    ":libshared"
+    ":libshared",
+    ":feature_local_ai"
 )
 
 //  Check the existence of editor modules before connecting
