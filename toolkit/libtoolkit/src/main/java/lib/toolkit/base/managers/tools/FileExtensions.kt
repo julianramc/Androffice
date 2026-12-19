@@ -84,20 +84,37 @@ sealed class FileExtensions(
     object UNKNOWN : FileExtensions("", "", FileGroup.UNKNOWN)
 
     companion object {
-        private val values = listOf(
-            DOCX, DOC, DOTX, ODT, OTT, TXT, RTF, HTML, MHT, HTM, EPUB, MOBI, DJVU, MD, HWP, HWPX, PAGES,
-            PPTX, PPSX, POTX, PPT, ODP, ODG, OTP, KEY,
-            XLSX, XLTX, XLS, ODS, OTS, CSV, NUMBERS,
-            PDF, PDFA,
-            PNG, JPEG, JPG, ICO, BMP, HEIC, WEBP, GIF,
-            MP4, TS, WEBM, MKV, THREEGP,
-            THREEG2, THREEGPP, AVI, MOV, MPG, MPEG,
-            ZIP, RAR, SEVENZ, TAR, GZ,
-            UNKNOWN
-        )
+        // Lazy: the first use of one of them initializes this class before it, which would list a null
+        private val values by lazy {
+            listOf(
+                DOCX, DOC, DOTX, ODT, OTT, TXT, RTF, HTML, MHT, HTM, EPUB, MOBI, DJVU, MD, HWP, HWPX, PAGES,
+                PPTX, PPSX, POTX, PPT, ODP, ODG, OTP, KEY,
+                XLSX, XLTX, XLS, ODS, OTS, CSV, NUMBERS,
+                PDF, PDFA,
+                PNG, JPEG, JPG, ICO, BMP, HEIC, WEBP, GIF,
+                MP4, TS, WEBM, MKV, THREEGP,
+                THREEG2, THREEGPP, AVI, MOV, MPG, MPEG,
+                ZIP, RAR, SEVENZ, TAR, GZ,
+                UNKNOWN
+            )
+        }
 
         private val extensionMap by lazy {
             values.associateBy { it.extension.lowercase() }
+        }
+
+        // Several extensions can have the same type: the first one listed is its usual one
+        private val mimeMap by lazy {
+            values.reversed().associateBy { it.mimeType.lowercase() } + mapOf(
+                "application/x-pdf" to PDF,
+                "text/x-markdown" to MD,
+                "text/x-web-markdown" to MD,
+                "application/x-markdown" to MD,
+                "text/comma-separated-values" to CSV,
+                "application/csv" to CSV,
+                "text/rtf" to RTF,
+                "image/x-djvu" to DJVU
+            )
         }
 
         @JvmStatic
@@ -116,8 +133,7 @@ sealed class FileExtensions(
 
         @JvmStatic
         fun fromMime(mime: String): FileExtensions {
-            val mimeMap = values.associateBy { it.mimeType.lowercase() }
-            return mimeMap[mime] ?: UNKNOWN
+            return mimeMap[mime.substringBefore(';').trim().lowercase()] ?: UNKNOWN
         }
 
         @JvmStatic
