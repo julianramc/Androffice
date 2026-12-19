@@ -1,0 +1,38 @@
+package lib.ocr.engine
+
+import android.graphics.Bitmap
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.suspendCancellableCoroutine
+import lib.ocr.text.Box
+import lib.ocr.text.OcrLine
+import lib.ocr.text.ReadingOrder
+import java.io.Closeable
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Reads the text of a picture with ML Kit's model for Latin letters, which comes inside the app:
+ * no Internet, nothing leaves the phone.
+ */
+internal class TextReader : Closeable {
+
+    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+    /** [bitmap] the right way up. */
+    suspend fun read(bitmap: Bitmap): String {
+        val image = InputImage.fromBitmap(bitmap, 0)
+        val text = suspendCancellableCoroutine { continuation ->
+            recognizer.process(image)
+                .addOnSuccessListener { continuation.resume(it) }
+                .addOnFailureListener { continuation.resumeWithException(it) }
+        }
+        val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+            line.boundingBox?.let { OcrLine(line.text, Box(it.left, it.top, it.right, it.bottom)) }
+        }
+        return ReadingOrder.text(lines)
+    }
+
+    override fun close() = recognizer.close()
+}

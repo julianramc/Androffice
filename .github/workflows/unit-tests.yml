@@ -9,7 +9,7 @@
 #
 # The screens (ui/) are left out of the coverage check: unit tests can't reach them,
 # MobileEditors' UI tests run the app on an emulator. So are feature_local_ai's download and
-# its native engine, which need a device. Modules without tests (libcompose,
+# its native engine, and feature_ocr's engine (ML Kit, PDF pages), which need a device. Modules without tests (libcompose,
 # core:network, ...) write no coverage report, so their changes are not checked.
 
 name: Unit tests
@@ -59,15 +59,15 @@ jobs:
 
       - name: Test
         working-directory: app_manager
-        run: ./gradlew --no-daemon :core:createDebugUnitTestCoverageReport :appmanager:createDebugUnitTestCoverageReport :libtoolkit:createDebugUnitTestCoverageReport :feature_local_ai:createDebugUnitTestCoverageReport :feature_pdf_tools:createDebugUnitTestCoverageReport
+        run: ./gradlew --no-daemon :core:createDebugUnitTestCoverageReport :appmanager:createDebugUnitTestCoverageReport :libtoolkit:createDebugUnitTestCoverageReport :feature_local_ai:createDebugUnitTestCoverageReport :feature_pdf_tools:createDebugUnitTestCoverageReport :feature_ocr:createDebugUnitTestCoverageReport
 
       - name: Coverage of the changed lines
         if: github.event_name == 'pull_request'
         uses: Euro-Office/.github/actions/diff-coverage@c6be61e1c3cc63761a8a70c71fad268bf9ee434e # main
         with:
-          reports: app_manager/core/build/reports/coverage/test/debug/report.xml app_manager/appmanager/build/reports/coverage/test/debug/report.xml toolkit/libtoolkit/build/reports/coverage/test/debug/report.xml app_manager/feature_local_ai/build/reports/coverage/test/debug/report.xml app_manager/feature_pdf_tools/build/reports/coverage/test/debug/report.xml
+          reports: app_manager/core/build/reports/coverage/test/debug/report.xml app_manager/appmanager/build/reports/coverage/test/debug/report.xml toolkit/libtoolkit/build/reports/coverage/test/debug/report.xml app_manager/feature_local_ai/build/reports/coverage/test/debug/report.xml app_manager/feature_pdf_tools/build/reports/coverage/test/debug/report.xml app_manager/feature_ocr/build/reports/coverage/test/debug/report.xml
           fail-under: 80
-          args: --src-roots app_manager/core/src/main/java app_manager/appmanager/src/main/java toolkit/libtoolkit/src/main/java app_manager/feature_local_ai/src/main/java app_manager/feature_pdf_tools/src/main/java --exclude '*/ui/*' '*/localai/model/ModelStore.kt' '*/localai/model/LocalModel.kt'
+          args: --src-roots app_manager/core/src/main/java app_manager/appmanager/src/main/java toolkit/libtoolkit/src/main/java app_manager/feature_local_ai/src/main/java app_manager/feature_pdf_tools/src/main/java app_manager/feature_ocr/src/main/java --exclude '*/ui/*' '*/ocr/engine/*' '*/localai/model/ModelStore.kt' '*/localai/model/LocalModel.kt'
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -79,4 +79,5 @@ jobs:
             toolkit/libtoolkit/build/reports
             app_manager/feature_local_ai/build/reports
             app_manager/feature_pdf_tools/build/reports
+            app_manager/feature_ocr/build/reports
           if-no-files-found: ignore

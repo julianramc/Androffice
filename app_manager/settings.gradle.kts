@@ -16,7 +16,8 @@ include(
     ":core:database",
     ":libshared",
     ":feature_local_ai",
-    ":feature_pdf_tools"
+    ":feature_pdf_tools",
+    ":feature_ocr"
 )
 
 //  Check the existence of editor modules before connecting

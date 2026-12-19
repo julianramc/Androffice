@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Not exported: the app and its editors pass it files to read and where to put the text -->
+        <activity
+            android:name="lib.ocr.ui.OcrActivity"
+            android:exported="false"
+            android:label="@string/ocr_title"
+            android:theme="@style/NoActionBarTheme"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+        <!-- In Share of other apps: photos and PDFs, nothing else -->
+        <activity-alias
+            android:name="lib.ocr.ui.OcrShareActivity"
+            android:exported="true"
+            android:label="@string/ocr_share_label"
+            android:targetActivity="lib.ocr.ui.OcrActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

@@ -13,12 +13,13 @@ path = "**"
 SPDX-FileCopyrightText = ["Ascensio System SIA", "2026 Euro-Office contributors"]
 SPDX-License-Identifier = "AGPL-3.0-only"
 
-# The PDF tools' icon, and the logos: Material Symbols "edit_document" (Androffice) and "description" (Euro-Office),
+# The PDF tools' and OCR's icons, and the logos: Material Symbols "edit_document" (Androffice) and "description" (Euro-Office),
 # https://fonts.google.com/icons
 [[annotations]]
 path = [
     "app_manager/appmanager/src/main/res/drawable/ic_launcher_foreground.xml",
     "app_manager/appmanager/src/main/res/drawable/ic_list_action_pdf_tools.xml",
+    "app_manager/appmanager/src/main/res/drawable/ic_list_action_ocr.xml",
     "app_manager/appmanager/src/main/res/drawable/ic_launcher_monochrome.xml",
     "app_manager/appmanager/src/main/res/drawable/ic_storage_eurooffice.xml",
     "toolkit/libtoolkit/src/main/res/drawable/drawable_ic_logo.xml",

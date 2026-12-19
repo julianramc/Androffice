@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_title">Text from photos and scans</string>
+    <string name="ocr_share_label">Read text</string>
+    <string name="ocr_description">Choose photos or scanned PDFs: their text is read on the phone, without the Internet. It reads Latin letters, as in Spanish and English.</string>
+    <string name="ocr_choose">Choose photos or PDFs</string>
+    <string name="ocr_reading">Reading the text…</string>
+    <string name="ocr_reading_page">Reading page %1$d of %2$d</string>
+    <string name="ocr_nothing">No text was found. Try a sharper photo, with more light and the page straight.</string>
+    <string name="ocr_copy">Copy</string>
+    <string name="ocr_copied">Text copied</string>
+    <string name="ocr_share">Share</string>
+    <string name="ocr_save">Save as text</string>
+    <string name="ocr_saved">The text was saved.</string>
+    <string name="ocr_ask_ai">Ask the AI</string>
+    <string name="ocr_insert">Insert</string>
+    <string name="ocr_new_name">Text</string>
+    <string name="ocr_error_open">%1$s could not be read.</string>
+    <string name="ocr_error_protected">%1$s has a password, so its pages can\'t be read.</string>
+    <string name="ocr_error_memory">There is not enough memory. Try fewer pages or smaller photos.</string>
+    <string name="ocr_error_save">The text could not be saved.</string>
+</resources>

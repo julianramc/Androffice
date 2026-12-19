@@ -36,6 +36,15 @@ object EditorsContract {
     const val KEY_ASSISTANT_IS_SELECTION = "KEY_ASSISTANT_IS_SELECTION"
     const val KEY_ASSISTANT_CAN_INSERT = "KEY_ASSISTANT_CAN_INSERT"
 
+    /**
+     * Reading text from photos and scanned PDFs on the device: reads the file [KEY_OCR_FILE] at
+     * once, if there is one. With [KEY_OCR_RESULT_FILE] it can insert: it puts the text into that
+     * file (RESULT_OK).
+     */
+    const val OCR_CLASSNAME = "lib.ocr.ui.OcrActivity"
+    const val KEY_OCR_FILE = "KEY_OCR_FILE"
+    const val KEY_OCR_RESULT_FILE = "KEY_OCR_RESULT_FILE"
+
     const val EDITOR_DOCUMENTS = "lib.editors.gdocs.ui.activities.DocsActivity"
     const val EDITOR_CELLS = "lib.editors.gcells.ui.activities.CellsActivity"
     const val EDITOR_SLIDES = "lib.editors.gslides.ui.activities.SlidesActivity"

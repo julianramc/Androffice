@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_title">Texto de fotos y escaneos</string>
+    <string name="ocr_share_label">Leer texto</string>
+    <string name="ocr_description">Elige fotos o PDF escaneados: su texto se lee en el celular, sin internet. Lee letras latinas, como las del español y el inglés.</string>
+    <string name="ocr_choose">Elegir fotos o PDF</string>
+    <string name="ocr_reading">Leyendo el texto…</string>
+    <string name="ocr_reading_page">Leyendo la página %1$d de %2$d</string>
+    <string name="ocr_nothing">No se encontró texto. Prueba con una foto más nítida, con más luz y la hoja derecha.</string>
+    <string name="ocr_copy">Copiar</string>
+    <string name="ocr_copied">Texto copiado</string>
+    <string name="ocr_share">Compartir</string>
+    <string name="ocr_save">Guardar como texto</string>
+    <string name="ocr_saved">El texto se guardó.</string>
+    <string name="ocr_ask_ai">Preguntar a la IA</string>
+    <string name="ocr_insert">Insertar</string>
+    <string name="ocr_new_name">Texto</string>
+    <string name="ocr_error_open">No se pudo leer %1$s.</string>
+    <string name="ocr_error_protected">%1$s tiene contraseña, así que no se pueden leer sus páginas.</string>
+    <string name="ocr_error_memory">No hay suficiente memoria. Prueba con menos páginas o fotos más pequeñas.</string>
+    <string name="ocr_error_save">No se pudo guardar el texto.</string>
+</resources>
