@@ -1066,4 +1066,10 @@
     <string name="editors_smartart_group_picture">Picture</string>
     <string name="editors_smartart_group_other">Other</string>
     <!-- End of the insert pickers. SPDX-SnippetEnd -->
+    <string name="editors_file_saved_on_close_external">You choose where to save %1$s when you close the document</string>
+    <string name="editors_page_colors">Page colours</string>
+    <string name="editors_page_colors_original">Original</string>
+    <string name="editors_page_colors_night">Night</string>
+    <string name="editors_page_colors_sepia">Sepia</string>
+    <string name="editors_keep_screen_on">Keep screen on</string>
 </resources>

@@ -24,6 +24,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.editors.base.engine.EditorDocument
@@ -42,6 +43,8 @@ internal class FileUi(
     private val activity: AppCompatActivity,
     private val scope: CoroutineScope,
     private val document: () -> EditorDocument?,
+    /** The file as it is, if the document is the same as in it: copies are made of it, without the engine. */
+    private val unchangedFile: () -> File?,
     /** Formats a copy can be saved in, the document's own first. */
     private val formats: List<String>,
     /** The document's name without its extension. */
@@ -60,12 +63,15 @@ internal class FileUi(
     private val density = activity.resources.displayMetrics.density
 
     fun showMenu(anchor: View) {
-        val actions = listOf<Triple<Int, Int, () -> Unit>>(
+        val isPdf = formats.first() == "pdf"
+        // XPS and DjVu files have no document that could be converted
+        val converts = !isPdf && document() != null
+        val actions = listOfNotNull<Triple<Int, Int, () -> Unit>>(
             Triple(Resources.string.editors_file_save_as, Resources.drawable.ic_editor_download) { saveAs() },
-            Triple(Resources.string.editors_file_export_pdf, Resources.drawable.ic_editor_download) { saveCopy(baseName(), "pdf") },
-            Triple(Resources.string.editors_file_print, Resources.drawable.ic_editor_print) { print() },
-            Triple(Resources.string.editors_file_share, Resources.drawable.ic_editor_export) { share(formats.first()) },
-            Triple(Resources.string.editors_file_share_pdf, Resources.drawable.ic_editor_export) { share("pdf") }
+            Triple(Resources.string.editors_file_export_pdf, Resources.drawable.ic_editor_download) { saveCopy(baseName(), "pdf") }.takeIf { converts },
+            Triple(Resources.string.editors_file_print, Resources.drawable.ic_editor_print) { print() }.takeIf { converts || isPdf },
+            Triple(Resources.string.editors_file_share, Resources.drawable.ic_editor_export) { share() },
+            Triple(Resources.string.editors_file_share_pdf, Resources.drawable.ic_editor_export) { share("pdf") }.takeIf { converts }
         )
         PopupMenu(activity, anchor).apply {
             moreItems(menu)
@@ -132,13 +138,19 @@ internal class FileUi(
 
     // The document with its edits in the format, in the cache; then onFile on the main thread
     private fun export(format: String, onFile: (File) -> Unit) {
-        val document = document() ?: return
-        toast(activity.getString(Resources.string.editors_file_exporting))
+        val original = unchangedFile()?.takeIf { it.extension.equals(format, ignoreCase = true) }
+        val document = document()
+        if (original == null && document == null) return
+        if (original == null) toast(activity.getString(Resources.string.editors_file_exporting))
         scope.launch {
             val dir = File(activity.cacheDir, "editor-export").apply { mkdirs() }
             val file = File(dir, "${baseName()}.$format")
             file.delete()
-            val error = withContext(EditorEngine.dispatcher) { runCatching { document.save(file.path, format) }.getOrDefault(-1) }
+            val error = if (original != null) {
+                withContext(Dispatchers.IO) { runCatching { original.copyTo(file) }.fold({ 0 }, { -1 }) }
+            } else {
+                withContext(EditorEngine.dispatcher) { runCatching { document!!.save(file.path, format) }.getOrDefault(-1) }
+            }
             if (error != 0 || !file.exists()) {
                 toast(activity.getString(Resources.string.editors_save_failed, error))
                 return@launch
@@ -152,7 +164,8 @@ internal class FileUi(
         printManager.print(baseName(), PdfPrintAdapter(file, baseName()), PrintAttributes.Builder().build())
     }
 
-    private fun share(format: String) = export(format) { file ->
+    /** Shares the document in its own format, or another one. */
+    fun share(format: String = formats.first()) = export(format) { file ->
         val dir = File(activity.cacheDir, "editor-share").apply {
             deleteRecursively()
             mkdirs()

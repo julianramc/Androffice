@@ -79,6 +79,7 @@ import lib.editors.base.engine.TextOptions
 import lib.editors.base.engine.TouchAction
 import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
+import lib.editors.gbase.reader.PageColors
 import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.views.BadgeButton
 import lib.editors.gbase.ui.views.DocumentView
@@ -88,6 +89,7 @@ import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.EditorDictionaries
 import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.EditorsType
+import lib.toolkit.base.managers.utils.IncomingFile
 import lib.editors.resources.R as Resources
 import java.io.File
 
@@ -125,6 +127,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private var documentSaved = false
     // Plain text (txt, csv): the copy opened and how it was read, to read it differently
     private var textFile: File? = null
+    private var inputFolder: File? = null
     private var textOptions: TextOptions? = null
     private var editing = false
 
@@ -171,7 +174,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.getBooleanExtra(EditorsContract.KEY_KEEP_SCREEN_ON, false)) {
+        if (intent.getBooleanExtra(EditorsContract.KEY_KEEP_SCREEN_ON, false) || viewPreferences.getBoolean(KEEP_SCREEN_ON, false)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         setResult(EditorsContract.RESULT_FAILED_OPEN)
@@ -196,7 +199,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val documents = listOfNotNull(document, drawingDocument)
         document = null
         drawingDocument = null
-        if (documents.isNotEmpty()) CoroutineScope(EditorEngine.dispatcher).launch { documents.forEach { it.close() } }
+        val input = inputFolder.takeIf { isFinishing }
+        // After the saves that still run on the engine's thread
+        CoroutineScope(EditorEngine.dispatcher).launch {
+            documents.forEach { it.close() }
+            input?.deleteRecursively()
+        }
     }
 
     private fun setUpViewer() {
@@ -207,6 +215,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             setContentView(R.layout.activity_editor_viewer)
             documentView = findViewById(R.id.documentView)
             documentView.addOnLayoutChangeListener(mobileViewResize)
+            documentView.pageColors = PageColors.from(viewPreferences.getString(PAGE_COLORS, null))
         }
 
         findViewById<View>(R.id.toolClose).setOnClickListener { onBack() }
@@ -324,8 +333,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 documentView.readOnly = true
             }
             showToolbar(editable = false)
-            findViewById<View>(R.id.toolFile).isVisible = true
-            findViewById<View>(R.id.toolFile).setOnClickListener { fileUi.showMenu(it) }
+            showFileTools()
             // Comments: written when editing or with comment access (KEY_EDIT_ACCESS), read otherwise
             val comments = CommentsUi(
                 this@BaseEditorActivity, lifecycleScope, { document }, { command -> edit(command = command) },
@@ -739,6 +747,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     }
                     drawingDocument = result.document
                     documentUri = uri
+                    extension = file.extension.lowercase()
+                    baseName = file.nameWithoutExtension
                     pdfFile = file
                     pdfPassword = password
                     setResult(RESULT_OK, Intent().setData(uri).putExtra(EditorsContract.EXTRA_IS_MODIFIED, false))
@@ -769,6 +779,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     addSearchBar(pdfText)
                     showToolbar(editable = false)
                     showPageTools(result.document, pages)
+                    showFileTools()
                     this@BaseEditorActivity.pdfText = pdfText
                     if (file.extension.equals("pdf", ignoreCase = true) && isEditable()) enablePdfChanges(pdfText)
                 }
@@ -1023,6 +1034,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.toolUndo).isEnabled = toolbar.canUndo
         findViewById<View>(R.id.toolRedo).isEnabled = toolbar.canRedo
+        if (isPdfEditor && editing) showHistoryTools(toolbar.canUndo || toolbar.canRedo)
         // In a table (also one on a slide, which is a drawing): the table's and its text's settings
         val inTable = state.structure?.inTable == true
         formatsDrawings = if (isPdfEditor) state.pdf?.drawing == true else isEditable() && !fillsForms() && drawingSelected && !inTable
@@ -1587,10 +1599,17 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolEditText).isVisible = !selected && pdfPageEditable
     }
 
+    // PDFs are mostly read: the room is for the name until something is changed
+    private fun showHistoryTools(visible: Boolean) {
+        findViewById<View>(R.id.toolUndo).isVisible = visible
+        findViewById<View>(R.id.toolRedo).isVisible = visible
+    }
+
     private fun enablePdfEditing() {
         editing = true
         findViewById<View>(R.id.toolEdit).isVisible = false
         showToolbar(editable = true)
+        showHistoryTools(visible = false)
         // The document editor's tools don't apply
         listOf(
             R.id.toolBold, R.id.toolItalic, R.id.toolUnderline, R.id.toolAlignLeft, R.id.toolAlignCenter, R.id.toolAlignRight,
@@ -1784,7 +1803,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (error == 0) {
                 pdfFile = target
                 pdfEdited = true
-                setResult(RESULT_OK, Intent().setData(uri).putExtra(EditorsContract.EXTRA_IS_MODIFIED, true))
+                updateResult(uri)
             }
             text.replaceDocument(reopened)
             documentView.reloadPages()
@@ -1930,7 +1949,13 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 .setTitle(Resources.string.editors_save_changes_title)
                 .setMessage(getString(Resources.string.editors_save_changes_message, findViewById<TextView>(R.id.editorTitle).text))
                 .setPositiveButton(Resources.string.editors_save) { _, _ -> saveAndLeave() }
-                .setNegativeButton(Resources.string.editors_discard) { _, _ -> finish() }
+                .setNegativeButton(Resources.string.editors_discard) { _, _ ->
+                    if (pdfEdited) {
+                        pdfEdited = false
+                        updateResult()
+                    }
+                    finish()
+                }
                 .setNeutralButton(Resources.string.editors_cancel, null)
                 .show()
             return
@@ -1951,8 +1976,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                         contentResolver.openOutputStream(uri!!, "wt")?.use { output -> file!!.inputStream().use { it.copyTo(output) } }
                     }.getOrNull() != null
                 }
-                if (!written) toast(getString(Resources.string.editors_save_failed, WRITE_ERROR))
-                finish()
+                if (written) {
+                    finish()
+                } else {
+                    pdfEdited = true
+                    if (!isFinishing) askToLeaveUnsaved(WRITE_ERROR)
+                }
             }
             return
         }
@@ -1960,14 +1989,18 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (error == 0) {
                 finish()
             } else if (!isFinishing) {
-                AlertDialog.Builder(this)
-                    .setTitle(Resources.string.editors_leave_unsaved_title)
-                    .setMessage(saveErrorMessage(error))
-                    .setPositiveButton(Resources.string.editors_leave) { _, _ -> finish() }
-                    .setNegativeButton(Resources.string.editors_stay, null)
-                    .show()
+                askToLeaveUnsaved(error)
             }
         }
+    }
+
+    private fun askToLeaveUnsaved(error: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(Resources.string.editors_leave_unsaved_title)
+            .setMessage(saveErrorMessage(error))
+            .setPositiveButton(Resources.string.editors_leave) { _, _ -> finish() }
+            .setNegativeButton(Resources.string.editors_stay, null)
+            .show()
     }
 
     /**
@@ -2039,6 +2072,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // Formats for "save as": the document's own (if the engine writes it) and the common ones
     private fun copyFormats(): List<String> {
+        // PDF, XPS and DjVu files aren't converted
+        if (isPdfEditor || drawingDocument != null) return listOf(extension)
         val common = when (editorsType) {
             EditorsType.CELLS -> listOf("xlsx", "ods", "csv", "pdf")
             EditorsType.PRESENTATION -> listOf("pptx", "odp", "pdf")
@@ -2070,7 +2105,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val copy = FileProvider.getUriForFile(this, "$packageName.asc.provider", target)
         if (copy !in savedCopies) savedCopies += copy
         runOnUiThread { updateResult() }
-        return getString(Resources.string.editors_file_saved_on_close, name)
+        val isExternal = intent.getBooleanExtra(EditorsContract.KEY_EXTERNAL_FILE, false)
+        return getString(if (isExternal) Resources.string.editors_file_saved_on_close_external else Resources.string.editors_file_saved_on_close, name)
     }
 
     private fun uniqueFile(folder: File, name: String): File {
@@ -2088,15 +2124,57 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         setResult(
             RESULT_OK,
             Intent().setData(uri)
-                .putExtra(EditorsContract.EXTRA_IS_MODIFIED, documentSaved)
+                .putExtra(EditorsContract.EXTRA_IS_MODIFIED, documentSaved || pdfEdited)
                 .putParcelableArrayListExtra(EditorsContract.EXTRA_SAVED_FILES, ArrayList(savedCopies))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         )
     }
 
+    // The file's menu, and a button to share PDFs right away
+    private fun showFileTools() {
+        findViewById<View>(R.id.toolFile).isVisible = true
+        findViewById<View>(R.id.toolFile).setOnClickListener { fileUi.showMenu(it) }
+        findViewById<View>(R.id.toolShare).isVisible = extension == "pdf"
+        findViewById<View>(R.id.toolShare).setOnClickListener { fileUi.share() }
+    }
+
+    // The opened copy while it has all of the document: until something is changed
+    private fun unchangedFile(): File? =
+        if (drawingDocument != null) pdfFile
+        else textFile?.takeIf { !modified && !documentSaved && coConnection == null }
+
+    private var keepsScreenOn: Boolean
+        get() = window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        set(value) {
+            if (value) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            viewPreferences.edit().putBoolean(KEEP_SCREEN_ON, value).apply()
+        }
+
+    private fun choosePageColors() {
+        val labels = PageColors.entries.map {
+            getString(
+                when (it) {
+                    PageColors.ORIGINAL -> Resources.string.editors_page_colors_original
+                    PageColors.NIGHT -> Resources.string.editors_page_colors_night
+                    PageColors.SEPIA -> Resources.string.editors_page_colors_sepia
+                }
+            )
+        }
+        AlertDialog.Builder(this)
+            .setTitle(Resources.string.editors_page_colors)
+            .setSingleChoiceItems(labels.toTypedArray(), documentView.pageColors.ordinal) { dialog, position ->
+                documentView.pageColors = PageColors.entries[position]
+                viewPreferences.edit().putString(PAGE_COLORS, documentView.pageColors.name).apply()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private val fileUi by lazy {
         FileUi(
-            this, lifecycleScope, { document }, copyFormats(), { baseName }, ::deliverCopy,
+            this, lifecycleScope, { document }, ::unchangedFile, copyFormats(), { baseName }, ::deliverCopy,
             spellCheck = { spellCheckOn.takeIf { editing && editorsType != EditorsType.CELLS } },
             setSpellCheck = ::setSpellCheck,
             chooseDocumentLanguage = ::chooseDocumentLanguage,
@@ -2128,6 +2206,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     }
                 }
                 documentUi?.addDocumentItems(menu)
+                if (!isSpreadsheet) item(Resources.string.editors_page_colors, Resources.drawable.ic_editor_night) { choosePageColors() }
+                item(Resources.string.editors_keep_screen_on, Resources.drawable.ic_editor_screen_on) { keepsScreenOn = !keepsScreenOn }.apply {
+                    isCheckable = true
+                    isChecked = keepsScreenOn
+                }
                 // Presentations' and spreadsheets' page setup (documents': documentUi's)
                 if (editing && !isPdfEditor) {
                     when (editorsType) {
@@ -2186,12 +2269,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun copyToCache(uri: Uri): File {
         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "document"
-        val dir = File(cacheDir, "editor-input").apply {
-            deleteRecursively()
-            mkdirs()
-        }
-        val file = File(dir, name)
+        } ?: uri.lastPathSegment.orEmpty()
+        // Its own folder: another document can be open meanwhile (opened from another app)
+        val dir = IncomingFile.newFolder(File(cacheDir, "editor-input"))
+        inputFolder = dir
+        // The name is the other app's: without folders, it can't lead elsewhere
+        val file = File(dir, IncomingFile.safeName(name))
         contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
         return file
     }
@@ -2246,6 +2329,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         const val TAG = "EditorViewer"
         const val VIEW_PREFERENCES = "editors_view"
         const val MOBILE_VIEW = "mobileView"
+        const val PAGE_COLORS = "pageColors"
+        const val KEEP_SCREEN_ON = "keepScreenOn"
         const val TEXT_SCALE = "mobileViewTextScale"
         const val MOBILE_VIEW_SETTLE_MS = 3000L
         private const val TEXT_BOX_WIDTH_MM = 200 * 25.4 / 72
@@ -2284,7 +2369,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             R.id.toolUnderline, R.id.toolAlignLeft, R.id.toolAlignCenter, R.id.toolAlignRight
         )
         private val VIEWING_TOOLS = setOf(
-            R.id.toolFile, R.id.toolComments, R.id.toolSlideshow, R.id.toolEdit, R.id.toolPages, R.id.toolNavigation,
+            R.id.toolFile, R.id.toolShare, R.id.toolComments, R.id.toolSlideshow, R.id.toolEdit, R.id.toolPages, R.id.toolNavigation,
             R.id.toolSign, R.id.toolCoEditors
         )
         const val UNSUPPORTED_FORMAT = -1

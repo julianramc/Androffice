@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
@@ -44,6 +45,7 @@ import lib.editors.base.engine.ForeignCursor
 import lib.editors.base.engine.PageSize
 import lib.editors.base.engine.TextBlock
 import lib.editors.base.engine.TouchAction
+import lib.editors.gbase.reader.PageColors
 import lib.editors.resources.R as Resources
 import kotlin.math.hypot
 import kotlin.math.max
@@ -268,6 +270,16 @@ class DocumentView @JvmOverloads constructor(
     private val handleRadius = 11 * density
     private val handleTouchRadius = 28 * density
     private val paperPaint = Paint().apply { color = Color.WHITE }
+
+    /** The colours pages are shown in (see [PageColors]). */
+    var pageColors = PageColors.ORIGINAL
+        set(value) {
+            field = value
+            bitmapPaint.colorFilter = value.matrix?.let { ColorMatrixColorFilter(it) }
+            paperPaint.color = value.apply(Color.WHITE)
+            cursorPaint.color = value.apply(Color.BLACK)
+            invalidate()
+        }
     private val textFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, Resources.color.editors_selection_handle)
         style = Paint.Style.STROKE
@@ -1448,7 +1460,7 @@ class DocumentView @JvmOverloads constructor(
         canvas.save()
         canvas.translate(-scrollPosX, -scrollPosY)
         for (detail in details) {
-            if (detail.zoom == zoom) canvas.drawBitmap(detail.bitmap, null, detail.contentRect, null)
+            if (detail.zoom == zoom) canvas.drawBitmap(detail.bitmap, null, detail.contentRect, bitmapPaint)
         }
         canvas.restore()
 

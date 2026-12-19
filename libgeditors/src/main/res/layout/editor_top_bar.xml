@@ -55,6 +55,9 @@
         <ImageButton android:id="@+id/toolEdit" style="@style/EditorToolButton"
             android:contentDescription="@string/editors_edit" android:src="@drawable/ic_editor_edit"
             app:tint="@color/editors_accent" android:visibility="gone" />
+        <ImageButton android:id="@+id/toolShare" style="@style/EditorToolButton"
+            android:contentDescription="@string/editors_file_share" android:src="@drawable/ic_editor_share"
+            android:visibility="gone" />
         <ImageButton android:id="@+id/toolFile" style="@style/EditorToolButton"
             android:contentDescription="@string/editors_file" android:src="@drawable/ic_editor_more"
             android:visibility="gone" />

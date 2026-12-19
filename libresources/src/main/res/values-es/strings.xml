@@ -1044,4 +1044,10 @@
     <string name="editors_smartart_name_picture_accent_list">Listado de Imágenes de Resalto</string>
     <string name="editors_format_strikeout">F</string>
     <string name="editors_smartart_name_picture_frame">PictureFrame</string>
+    <string name="editors_file_saved_on_close_external">Al cerrar el documento eliges dónde guardar %1$s</string>
+    <string name="editors_page_colors">Color de las páginas</string>
+    <string name="editors_page_colors_original">Original</string>
+    <string name="editors_page_colors_night">Noche</string>
+    <string name="editors_page_colors_sepia">Sepia</string>
+    <string name="editors_keep_screen_on">Mantener la pantalla encendida</string>
 </resources>
