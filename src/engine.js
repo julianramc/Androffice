@@ -316,7 +316,11 @@ function inkCommands(engine, api, editor) {
 		var controller = points.length >= 8 && editor.controller(page);
 		if (!controller)
 			return;
+		// Where the cursor is stays (documents: sdkjs selects what is added to the text)
+		var place = editor.savePlace ? editor.savePlace() : null;
 		addInkStroke(api, controller, page, points, inkPen(hex, width, opacity));
+		if (place)
+			editor.restorePlace(place);
 		editor.changed(page);
 	};
 	// Erases the strokes the eraser touched on its way (a line of points, mm); whole ones, as
@@ -3574,6 +3578,11 @@ window["eoStartEngine"] = function () {
 			logicDocument.UpdateSelection();
 			logicDocument.Recalculate();
 			logicDocument.FinalizeAction();
+		},
+		savePlace: function () { return isPresentation ? null : logicDocument.SaveDocumentState(false); },
+		restorePlace: function (place) {
+			logicDocument.DrawingObjects.resetSelection();
+			logicDocument.LoadDocumentState(place);
 		},
 		changed: function (page) { state["dirtyPages"][page] = true; }
 	});
