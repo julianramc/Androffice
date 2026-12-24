@@ -1688,6 +1688,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private var inkUi: InkUi? = null
     private val ink get() = if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).ink else documentView.ink
+    // Something written isn't in the document yet, so [modified] doesn't tell of it
+    private val isInkOnItsWay get() = inkUi != null && ink.isDelivering
 
     // What a hand touches while the pen writes doesn't reach the document or the tools
     private val penFilter by lazy {
@@ -2015,7 +2017,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         super.onStop()
         // The app may be closed in the background: keep the edits (co-editing: the server keeps
         // them, once they are sent)
-        if (modified && !isChangingConfigurations && coEditingUi == null) save {}
+        if ((modified || isInkOnItsWay) && !isChangingConfigurations && coEditingUi == null) save {}
         if (coEditingUi != null) document?.let { lifecycleScope.launch(EditorEngine.dispatcher) { runCatching { it.coFlush() } } }
     }
 
@@ -2032,6 +2034,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 setResult(RESULT_OK, Intent().setData(documentUri).putExtra(EditorsContract.EXTRA_IS_MODIFIED, false))
                 finish()
             }
+            return
+        }
+        // What was just written: the document is modified once it has it
+        if (isInkOnItsWay) {
+            ink.whenDelivered(::leave)
             return
         }
         if (pdfEdited || modified) {

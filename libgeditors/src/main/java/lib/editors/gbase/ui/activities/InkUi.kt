@@ -155,7 +155,7 @@ internal class InkUi(
         }
     }
 
-    override fun onErase(page: Int, way: DoubleArray, radius: Double) = edit({}) { eraseInk(page, way, radius) }
+    override fun onErase(page: Int, way: DoubleArray, radius: Double, onDone: () -> Unit) = edit({ onDone() }) { eraseInk(page, way, radius) }
 
     // ---------------------------------------------------------------------------------
     // Tools

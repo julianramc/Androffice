@@ -49,8 +49,8 @@ class InkInput(private val view: View, private val surface: Surface) {
     interface Listener {
         /** A stroke for the document; [onDone] once its state is shown (false: it didn't take it). */
         fun onStroke(stroke: InkStroke, onDone: (Boolean) -> Unit)
-        /** The eraser went along [way] (x, y pairs) with [radius], in millimeters. */
-        fun onErase(page: Int, way: DoubleArray, radius: Double)
+        /** The eraser went along [way] (x, y pairs) with [radius], in millimeters; [onDone] once its state is shown. */
+        fun onErase(page: Int, way: DoubleArray, radius: Double, onDone: () -> Unit)
         /** The pen writes on its own: the tools should show ([active] is true from here). */
         fun onStart()
     }
@@ -97,15 +97,22 @@ class InkInput(private val view: View, private val surface: Surface) {
     private var lastY = 0f
     private var stillX = 0f
     private var stillY = 0f
-    private var lastStrokeEnd = 0L
     private val eraserWay = Points()
     private var lastErase = 0L
 
     // A pen down that may start writing: its points in the view, until it moves far enough
     private var pending: Points? = null
 
+    private val pace = InkPace()
+
     /** The pen writes, or paused only for a moment. */
-    val isWriting get() = drawing || SystemClock.uptimeMillis() - lastStrokeEnd < PAUSE_MS
+    val isWriting get() = pace.isWriting(SystemClock.uptimeMillis())
+
+    /** Something written isn't in the document yet. */
+    val isDelivering get() = pace.isDelivering
+
+    /** Does it once the document has all that was written. */
+    fun whenDelivered(action: () -> Unit) = pace.whenTaken(action)
 
     /** Whether the event is of a pen (its tip, button or eraser), not of fingers. */
     fun isPen(event: MotionEvent) = penIndex(event) >= 0
@@ -205,6 +212,7 @@ class InkInput(private val view: View, private val surface: Surface) {
         pointerId = pointer
         drawing = true
         erasing = eraser
+        pace.begin(eraser)
         shape = null
         points.clear()
         path.rewind()
@@ -260,21 +268,21 @@ class InkInput(private val view: View, private val surface: Surface) {
     private fun end() {
         drawing = false
         view.removeCallbacks(straighten)
-        lastStrokeEnd = SystemClock.uptimeMillis()
-        view.removeCallbacks(pause)
+        pace.end(SystemClock.uptimeMillis())
         if (erasing) {
             erase()
-            view.post(pause)
         } else {
             val curves = shape ?: StrokeFitter.fit(points.toArray(), tolerance())
             val stroke = InkStroke(page, curves, pen)
             val added = Wet(page, pen, curvePath(curves), StrokeFitter.flatten(curves))
             wet += added
-            view.postDelayed(pause, PAUSE_MS)
+            pauseLater()
+            pace.given()
             listener?.onStroke(stroke) { taken ->
                 if (taken) added.version = surface.version(added.page) else wet.remove(added)
                 view.invalidate()
-            } ?: wet.remove(added)
+                pace.taken()
+            }
         }
         view.invalidate()
     }
@@ -284,17 +292,26 @@ class InkInput(private val view: View, private val surface: Surface) {
         if (!drawing) return
         drawing = false
         view.removeCallbacks(straighten)
+        pace.cancel()
+        // Pictures held back for it
+        pauseLater()
         view.invalidate()
     }
 
     /** Nothing of what was drawn is still to come: the document was opened again. */
     fun clear() {
         cancelStroke()
+        pace.clear()
         wet.clear()
         view.invalidate()
     }
 
     private val pause = Runnable { surface.onPause() }
+
+    private fun pauseLater() {
+        view.removeCallbacks(pause)
+        view.postDelayed(pause, InkPace.PAUSE_MS)
+    }
 
     // Finer when zoomed in
     private fun tolerance() = (TOLERANCE_PX * density / surface.scale(page)).coerceIn(0.015, 0.12)
@@ -334,7 +351,8 @@ class InkInput(private val view: View, private val surface: Surface) {
         for (stroke in wet) {
             if (stroke.page == page && InkGeometry.touches(stroke.line, way, radius + stroke.pen.widthMm / 2)) stroke.gone = true
         }
-        listener?.onErase(page, way, radius)
+        pace.given()
+        listener?.onErase(page, way, radius) { pace.taken() }
     }
 
     // ---------------------------------------------------------------------------------
@@ -428,7 +446,6 @@ class InkInput(private val view: View, private val surface: Surface) {
         private const val MIN_MOVE_PX = 0.75f
         private const val TOLERANCE_PX = 0.35f
         private const val ERASE_INTERVAL_MS = 60L
-        private const val PAUSE_MS = 450L
         private const val STILL_MS = 600L
         private const val STILL_DP = 4f
         private const val GESTURE_DP = 200f
