@@ -1157,6 +1157,42 @@ function pdfEngine(api) {
 	engine["stopInk"] = function () { api.asc_StopInkDrawer(); };
 	// Touches erase ink annotations until stopInk
 	engine["startInkEraser"] = function () { api.asc_StartInkEraser(); };
+	// Ink the app drew itself (see engine.js): a stroke as an ink annotation, a line of points
+	function onPage(page, points) {
+		var result = [];
+		for (var i = 0; i < points.length; i += 2) {
+			var p = toViewer(page, points[i], points[i + 1]);
+			var place = viewer.getPageByCoords2(p[0], p[1]);
+			if (place && place.index === page)
+				result.push(place.x, place.y);
+		}
+		return result;
+	}
+	engine["addInk"] = function (page, points, hex, width, opacity) {
+		finishComposing();
+		var line = onPage(page, inkPolyline(points));
+		if (line.length < 4)
+			return;
+		viewer.currentPage = page;
+		addInkStroke(api, doc.GetController(), page, line, inkPen(hex, width, opacity));
+		state["dirtyPages"][page] = true;
+	};
+	// Erases the ink annotations the eraser touched on its way (points in mm), in one step
+	engine["eraseInk"] = function (page, way, radius) {
+		finishComposing();
+		function inPoints(values) { return values.map(function (value) { return value / PT_TO_MM; }); }
+		var eraser = inPoints(onPage(page, way)), info = viewer.pagesInfo.pages[page];
+		var touched = (info && info.annots || []).filter(function (annot) {
+			return annot.IsInk() && eraser.length && touchesInk(annot.GetInkPoints(), eraser, radius / PT_TO_MM + annot.GetBorderWidth() / 2);
+		});
+		if (!touched.length)
+			return;
+		viewer.currentPage = page;
+		doc.DoAction(function () {
+			touched.forEach(function (annot) { doc.RemoveAnnot(annot.GetId()); });
+		}, AscDFH.historydescription_Pdf_EraseInk, doc);
+		state["dirtyPages"][page] = true;
+	};
 	// A text box (free text annotation) centered on a point of a page (mm), taking the typing.
 	// sdkjs centers it on the part of the page shown (getViewingRect), here that point; it may
 	// add it later, once its font is loaded

@@ -190,6 +190,152 @@ function shapeOutline(hex, width, dash) {
 	return properties;
 }
 
+// ---------------------------------------------------------------------------------
+// Ink. The app draws a stroke itself while the pen touches the screen (each of its points
+// through sdkjs would come too late to write with) and adds it whole when the pen is lifted:
+// a freeform shape, as sdkjs' own pen makes them, so other editors show and erase it too.
+// Strokes are cubic Bezier curves in page millimeters: [x, y] of the start, then six numbers
+// for each curve (its two control points and its end).
+
+// sdkjs' pen: a color ("RRGGBB"), a width in mm and an opacity (0-1), with round ends
+function inkPen(hex, width, opacity) {
+	var stroke = new Asc.asc_CStroke();
+	stroke.asc_putType(Asc.c_oAscStrokeType.STROKE_COLOR);
+	stroke.asc_putColor(rgbColor(hex));
+	stroke.asc_putWidth(width);
+	// sdkjs takes a pen without it as invisible
+	stroke.asc_putTransparent(Math.round(255 * (opacity === undefined ? 1 : opacity)));
+	stroke.asc_putLinejoin(AscFormat.LineJoinType.Round);
+	stroke.asc_putLinecap(1); // round (the files' "rnd")
+	var pen = AscFormat.CorrectUniStroke(stroke);
+	pen.Fill.check(AscFormat.GetDefaultTheme(), AscFormat.GetDefaultColorMap());
+	return pen;
+}
+
+// Adds a stroke as sdkjs' pen does: through its states for freeform lines, which get the
+// stroke's curves instead of the pointer's places. toPage (if given) turns the points into the
+// controller's own coordinates.
+function addInkStroke(api, controller, page, points, pen) {
+	var drawer = api.inkDrawer, before = drawer.getState();
+	// On, without telling the editor (which would leave the text and select drawings)
+	drawer.restoreState({ state: 1, pen: pen, silentMode: true });
+	try {
+		var last = points.length - 2;
+		new AscFormat.PolyLineAddState(controller).onMouseDown(mouseEvent(0, 1), points[0], points[1], page);
+		var track = controller.arrTrackObjects[0];
+		track.arrPoint.length = 0;
+		track.continuousRanges.length = 0;
+		for (var i = 0; i < points.length; i += 2)
+			track.addPoint(points[i], points[i + 1]);
+		controller.curState.onMouseUp(mouseEvent(2, 1), points[last], points[last + 1], page);
+	} finally {
+		drawer.restoreState(before);
+	}
+}
+
+// A stroke as a line of points (its curves in short segments)
+function inkPolyline(points) {
+	var STEPS = 8, line = [points[0], points[1]];
+	for (var i = 2; i + 5 < points.length; i += 6) {
+		var x0 = points[i - 2], y0 = points[i - 1];
+		for (var step = 1; step <= STEPS; ++step) {
+			var t = step / STEPS, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+			line.push(a * x0 + b * points[i] + c * points[i + 2] + d * points[i + 4], a * y0 + b * points[i + 1] + c * points[i + 3] + d * points[i + 5]);
+		}
+	}
+	return line;
+}
+
+// A freeform shape's lines on its page ([[x, y, ...], ...]), or null if it isn't ink: closed
+// shapes and the ready-made ones (lines, arrows) aren't
+function inkLines(drawing) {
+	var geometry = drawing.spPr && drawing.spPr.geometry;
+	if (!geometry || geometry.preset || !drawing.isInk || !drawing.isInk() || !drawing.transform)
+		return null;
+	var lines = [], line = null;
+	geometry.pathLst.forEach(function (path) {
+		path.ArrPathCommand.forEach(function (command) {
+			if (command.id === AscFormat.moveTo || !line) {
+				line = [command.X, command.Y];
+				lines.push(line);
+				return;
+			}
+			var last = line.length - 2, x = line[last], y = line[last + 1];
+			if (command.id === AscFormat.bezier4) {
+				line.push.apply(line, inkPolyline([x, y, command.X0, command.Y0, command.X1, command.Y1, command.X2, command.Y2]).slice(2));
+			} else if (command.id === AscFormat.bezier3) {
+				var c1x = x + (command.X0 - x) * 2 / 3, c1y = y + (command.Y0 - y) * 2 / 3;
+				var c2x = command.X1 + (command.X0 - command.X1) * 2 / 3, c2y = command.Y1 + (command.Y0 - command.Y1) * 2 / 3;
+				line.push.apply(line, inkPolyline([x, y, c1x, c1y, c2x, c2y, command.X1, command.Y1]).slice(2));
+			} else if (command.id === AscFormat.lineTo) {
+				line.push(command.X, command.Y);
+			}
+		});
+	});
+	var matrix = drawing.transform;
+	return lines.map(function (points) {
+		var moved = [];
+		for (var i = 0; i < points.length; i += 2)
+			moved.push(matrix.TransformPointX(points[i], points[i + 1]), matrix.TransformPointY(points[i], points[i + 1]));
+		return moved;
+	});
+}
+
+// The distance between two segments (0 if they cross)
+function segmentDistance(ax, ay, bx, by, cx, cy, dx, dy) {
+	function side(px, py, qx, qy, x, y) { return (qx - px) * (y - py) - (qy - py) * (x - px); }
+	if (side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0)
+		return 0;
+	function toSegment(x, y, px, py, qx, qy) {
+		var length = (qx - px) * (qx - px) + (qy - py) * (qy - py);
+		var t = length > 0 ? Math.max(0, Math.min(1, ((x - px) * (qx - px) + (y - py) * (qy - py)) / length)) : 0;
+		return Math.hypot(x - px - t * (qx - px), y - py - t * (qy - py));
+	}
+	return Math.min(toSegment(ax, ay, cx, cy, dx, dy), toSegment(bx, by, cx, cy, dx, dy), toSegment(cx, cy, ax, ay, bx, by), toSegment(dx, dy, ax, ay, bx, by));
+}
+
+// Whether the eraser's way (a line of points) comes nearer than radius to one of the lines
+function touchesInk(lines, way, radius) {
+	return lines.some(function (line) {
+		for (var i = 0; i < line.length; i += 2) {
+			var next = Math.min(i + 2, line.length - 2);
+			for (var j = 0; j < way.length; j += 2) {
+				var after = Math.min(j + 2, way.length - 2);
+				if (segmentDistance(line[i], line[i + 1], line[next], line[next + 1], way[j], way[j + 1], way[after], way[after + 1]) <= radius)
+					return true;
+			}
+		}
+		return false;
+	});
+}
+
+// The commands of documents, presentations and spreadsheets. editor: {controller(page), the
+// drawings of a page; remove(drawings, page), in one step; changed(page)}
+function inkCommands(engine, api, editor) {
+	engine["addInk"] = function (page, points, hex, width, opacity) {
+		var controller = points.length >= 8 && editor.controller(page);
+		if (!controller)
+			return;
+		addInkStroke(api, controller, page, points, inkPen(hex, width, opacity));
+		editor.changed(page);
+	};
+	// Erases the strokes the eraser touched on its way (a line of points, mm); whole ones, as
+	// sdkjs' eraser. Undone at once.
+	engine["eraseInk"] = function (page, way, radius) {
+		var controller = editor.controller(page);
+		if (!controller)
+			return;
+		var touched = controller.getDrawingObjects(page).filter(function (drawing) {
+			var lines = inkLines(drawing);
+			return lines && touchesInk(lines, way, radius + (drawing.pen && drawing.pen.w ? drawing.pen.w / 72000 : 0));
+		});
+		if (!touched.length)
+			return;
+		editor.remove(touched, page);
+		editor.changed(page);
+	};
+}
+
 // sdkjs' print drawing of spreadsheets, which draws sheet tiles, moves what it draws to a
 // printed page's place (its margins, its first cell) with a base transform (SetBaseTransform),
 // which core's graphics haven't. Tiles draw the sheet at its own places: the transform is kept
@@ -3386,6 +3532,47 @@ window["eoStartEngine"] = function () {
 		}
 	});
 
+	inkCommands(engine, api, {
+		controller: function (page) {
+			if (!isPresentation)
+				return logicDocument.DrawingObjects;
+			if (page < 0 || page >= logicDocument.GetSlidesCount())
+				return null;
+			// sdkjs adds to and locks the current slide's drawings
+			if (logicDocument.CurPage !== page)
+				engine["gotoSlide"](page);
+			return logicDocument.Slides[page].graphicObjects;
+		},
+		remove: function (drawings, page) {
+			if (isPresentation) {
+				if (logicDocument.Document_Is_SelectionLocked(AscCommon.changestype_None, { Type: AscCommon.changestype_2_ElementsArray_and_Type,
+						CheckType: AscCommon.changestype_Drawing_Props, Elements: drawings }))
+					return;
+				logicDocument.StartAction(AscDFH.historydescription_RemoveAllInks);
+				logicDocument.Slides[page].graphicObjects.removeAllInks(drawings);
+				logicDocument.FinalizeAction();
+				return;
+			}
+			// As sdkjs removes all ink (CGraphicObjects.removeAllInks), only these
+			var controller = logicDocument.DrawingObjects;
+			var places = drawings.map(function (drawing) { return drawing.GetParaDrawing(); }).filter(Boolean);
+			if (logicDocument.Document_Is_SelectionLocked(AscCommon.changestype_None, { Type: AscCommon.changestype_2_ElementsArray_and_Type,
+					CheckType: AscCommon.changestype_Drawing_Props, Elements: places }))
+				return;
+			logicDocument.StartAction(AscDFH.historydescription_RemoveAllInks);
+			drawings.forEach(function (drawing) {
+				if (drawing.parent instanceof AscCommonWord.ParaDrawing) {
+					drawing.parent.Remove_FromDocument(false);
+					controller.deselectObject(drawing);
+				}
+			});
+			logicDocument.UpdateSelection();
+			logicDocument.Recalculate();
+			logicDocument.FinalizeAction();
+		},
+		changed: function (page) { state["dirtyPages"][page] = true; }
+	});
+
 	// Comments: [{id, text, user, time, quote, solved, replies, page, x, y}] (page -1: on the presentation)
 	var commentUser = { "id": "", "name": "" };
 	var CommentData = isPresentation ? Asc.asc_CCommentDataSlide : Asc.asc_CCommentDataWord;
@@ -4899,6 +5086,18 @@ function spreadsheetEngine(window, api) {
 		} else {
 			drawingController().enterText(codePoints(text));
 		}
+	});
+
+	// The sheet is page 0
+	inkCommands(engine, api, {
+		controller: drawingController,
+		remove: function (drawings) {
+			var controller = drawingController();
+			controller.checkObjectsAndCallback(function () { controller.removeAllInks(drawings); }, [], false,
+				AscDFH.historydescription_RemoveAllInks, drawings);
+			view().setSelectionShape(drawingController().getSelectedArray().length > 0);
+		},
+		changed: function () { changed = true; }
 	});
 
 	function applyShapeProperties(shapeProperties) {
