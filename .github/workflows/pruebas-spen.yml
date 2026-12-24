@@ -1,0 +1,46 @@
+# Temporary: runs tests on the emulator with the APK of another run and prints their pictures.
+# This branch isn't merged.
+name: Pruebas S Pen
+on:
+  push:
+    branches: [pruebas/fase-7-spen]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: build/out
+          run-id: 51682281006
+          github-token: ${{ github.token }}
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: build
+          targets: emulator
+          load: true
+          set: |
+            android-ndk.cache-from=type=gha,scope=android-ndk
+            emulator.cache-from=type=gha,scope=emulator
+            emulator.cache-to=type=gha,mode=max,ignore-error=true,scope=f7-emulator
+            emulator.cache-from=type=gha,scope=f7-emulator
+      - name: UI tests
+        run: |
+          docker run --rm --device /dev/kvm -v "$PWD":/src -w /src ghcr.io/euro-office/android-emulator \
+              build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)" \
+              /src/build/tests/ui/cells-ink.sh /src/build/tests/ui/slides-ink.sh /src/build/tests/ui/pdf-ink.sh
+      - name: Images
+        if: always()
+        run: .github/pruebas-imagenes.sh build/work/ui-tests
