@@ -2247,8 +2247,9 @@ window["eoStartEngine"] = function () {
 			state["format"] = {};
 		}
 		try {
-			// Presentations: only whether the cursor is in a table
+			// Presentations: only whether the cursor is in a table or an equation
 			state["structure"] = isPresentation ? { "inTable": !!selectedElement(Asc.c_oAscTypeSelectElement.Table) } : structureState();
+			state["structure"]["inEquation"] = !!selectedMath();
 		} catch (e) {
 			state["structure"] = null;
 		}
@@ -2919,22 +2920,23 @@ window["eoStartEngine"] = function () {
 	};
 
 	// ---------------------------------------------------------------------------------
-	// Equations, written in LaTeX
+	// Equations, written in LaTeX or as on a line
 
 	function selectedMath() {
 		var info = logicDocument.GetSelectedElementsInfo ? logicDocument.GetSelectedElementsInfo() : null;
 		return info && info.GetMath ? info.GetMath() || null : null;
 	}
-	// The equation at the cursor as LaTeX, or null
-	engine["getEquation"] = function () {
+	// The equation at the cursor as LaTeX or as it is typed on a line (linear), or null
+	engine["getEquation"] = function (linear) {
 		var math = selectedMath();
 		if (!math)
 			return JSON.stringify(null);
-		var text = math.GetTextOfElement(true);
+		var text = math.GetTextOfElement(!linear);
 		return JSON.stringify(typeof text === "string" ? text : text.GetText());
 	};
-	// Writes an equation at the cursor, or the one there anew; the cursor goes after it
-	engine["setEquation"] = function (latex) {
+	// Writes an equation at the cursor, or the one there anew; the cursor goes after it. linear: the
+	// text is as it is typed on a line, "x=(a+b)/2" (UnicodeMath), not LaTeX
+	engine["setEquation"] = function (text, linear) {
 		engine["finishComposingText"]();
 		if (logicDocument.Document_Is_SelectionLocked(AscCommon.changestype_Paragraph_Content))
 			return;
@@ -2954,7 +2956,7 @@ window["eoStartEngine"] = function () {
 				math = selectedMath();
 			}
 			if (math) {
-				math.ConvertView(false, Asc.c_oAscMathInputType.LaTeX, latex);
+				math.ConvertView(false, linear ? Asc.c_oAscMathInputType.Unicode : Asc.c_oAscMathInputType.LaTeX, text);
 				if (math.MoveCursorOutsideElement)
 					math.MoveCursorOutsideElement(false);
 			}
@@ -5066,12 +5068,23 @@ function spreadsheetEngine(window, api) {
 	function filterOptions(filter) {
 		return view().model.autoFilters.getAutoFiltersOptions(view().model, { id: filter.id, colId: filter.colId }, null, false);
 	}
-	// {sheet: whether the sheet has a filter, here: whether the active cell is in one, active:
-	// whether it hides rows}
+	// {here: whether the active cell is in a filter, active: whether one hides rows, ranges: each
+	// filter's headings (row r, columns c1 to c2) and which of them hide rows (filtered, from 0)}
 	function filterState() {
-		var model = view().model, filter = filterAtCell();
-		var auto = filter ? (filter.id === null ? model.AutoFilter : model.TableParts[filter.id].AutoFilter) : model.AutoFilter;
-		return { "sheet": !!model.AutoFilter, "here": !!filter, "active": !!(auto && auto.isApplyAutoFilter && auto.isApplyAutoFilter()) };
+		var model = view().model, ranges = [];
+		function add(filter, ref) {
+			if (!filter || !ref)
+				return;
+			var filtered = [];
+			(filter.FilterColumns || []).forEach(function (column) {
+				if (column.isApplyAutoFilter())
+					filtered.push(column.ColId);
+			});
+			ranges.push({ "r": ref.r1, "c1": ref.c1, "c2": ref.c2, "filtered": filtered });
+		}
+		add(model.AutoFilter, model.AutoFilter && model.AutoFilter.Ref);
+		(model.TableParts || []).forEach(function (table) { add(table.AutoFilter, table.Ref); });
+		return { "here": !!filterAtCell(), "active": ranges.some(function (range) { return range["filtered"].length > 0; }), "ranges": ranges };
 	}
 	// On or off for the table around the active cell
 	engine["toggleFilter"] = edit(function () {

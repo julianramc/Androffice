@@ -42,7 +42,7 @@ t.run("sorting", function () {
 });
 t.run("a filter", function () {
 	eoEngine.selectCells(1, 1, 1, 1);
-	t.eq("none", JSON.stringify(t.state().sheet.filter), JSON.stringify({ sheet: false, here: false, active: false }));
+	t.eq("none", JSON.stringify(t.state().sheet.filter), JSON.stringify({ here: false, active: false, ranges: [] }));
 	eoEngine.toggleFilter();
 	t.noError("on");
 	t.eq("here", t.state().sheet.filter.here, true);
@@ -53,12 +53,13 @@ t.run("a filter", function () {
 	t.noError("filtering");
 	t.eq("rows hidden", [1, 2, 3, 4].map(hidden).join(), "false,false,true,true");
 	t.eq("active", t.state().sheet.filter.active, true);
+	t.eq("its headings", JSON.stringify(t.state().sheet.filter.ranges), JSON.stringify([{ r: 0, c1: 0, c2: 2, filtered: [1] }]));
 	eoEngine.clearFilter();
 	t.eq("all rows again", [1, 2, 3, 4].map(hidden).join(), "false,false,false,false");
 	eoEngine.setFilter([false, true]);
 	t.eq("the others", [1, 2, 3, 4].map(hidden).join(), "true,true,false,false");
 	eoEngine.toggleFilter();
-	t.eq("off", t.state().sheet.filter.sheet, false);
+	t.eq("off", t.state().sheet.filter.ranges.length, 0);
 	t.eq("all rows", [1, 2, 3, 4].map(hidden).join(), "false,false,false,false");
 	eoEngine.toggleFilter();
 	eoEngine.setFilter([true, false]);

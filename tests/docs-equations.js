@@ -28,6 +28,32 @@ t.run("others", function () {
 		t.noError(formula);
 	});
 });
+t.run("written on a line", function () {
+	["x=(-b±√(b^2-4ac))/2a", "V_f=V_L/√3", "∑_(k=1)^n k^2", "I=P/(√3⋅V⋅cos φ)", "ρ=1/56 Ω⋅mm^2/m"].forEach(function (formula) {
+		eoEngine.keyDown(35, false, true);
+		eoEngine.keyDown(13, false, false);
+		eoEngine.setEquation(formula, true);
+		t.noError(formula);
+	});
+	eoEngine.keyDown(37, false, false);
+	var latex = JSON.parse(eoEngine.getEquation());
+	t.ok("a fraction: " + latex, typeof latex === "string" && latex.indexOf("\\frac") >= 0);
+});
+// What the app's equation editor shows for each: written again, the same comes out
+t.run("read back as on a line", function () {
+	formulas.concat(["x=(-b±√(b^2-4ac))/2a", "V_f=V_L/√3", "∑_(k=1)^n k^2", "I=P/(√3⋅V⋅cos φ)", "■(a&b@c&d)", "S=√(P^2+Q^2)", "e^(jωt)", "∫_0^T i^2 dt",
+		"ΔV%=(√3⋅I⋅L⋅(R cos φ+X sin φ))/V⋅100"]).forEach(function (formula, i) {
+		eoEngine.keyDown(35, false, true);
+		eoEngine.keyDown(13, false, false);
+		eoEngine.setEquation(formula, i >= formulas.length);
+		eoEngine.keyDown(37, false, false);
+		var linear = JSON.parse(eoEngine.getEquation(true)), latex = JSON.parse(eoEngine.getEquation(false));
+		eoEngine.setEquation(linear, true);
+		t.noError(linear);
+		eoEngine.keyDown(37, false, false);
+		t.eq(formula + " > " + linear, JSON.parse(eoEngine.getEquation(false)), latex);
+	});
+});
 t.run("read back and written anew", function () {
 	eoEngine.keyDown(35, false, true);
 	eoEngine.keyDown(13, false, false);
