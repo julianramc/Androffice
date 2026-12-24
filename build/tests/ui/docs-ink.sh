@@ -25,7 +25,8 @@ shot docs-ink-wet
 pen_line 200 1100 700 1100
 sleep 3
 shot docs-ink-drawn
-# The hand rests on the screen and moves while the pen writes
+# The hand comes down while the pen writes and moves: it scrolls nothing, and what was written stays
+# (the emulator's Android gives the touch to the hand, so the stroke ends there)
 adb shell input stylus motionevent DOWN 200 1200
 adb shell input stylus motionevent MOVE 300 1210
 adb shell input swipe 700 1700 700 1200 300
