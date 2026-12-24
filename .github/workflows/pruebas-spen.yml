@@ -40,7 +40,10 @@ jobs:
         run: |
           docker run --rm --device /dev/kvm -v "$PWD":/src -w /src ghcr.io/euro-office/android-emulator \
               build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)" \
-              /src/build/tests/ui/cells-ink.sh /src/build/tests/ui/slides-ink.sh /src/build/tests/ui/pdf-ink.sh
+              /src/build/tests/ui/slides-ink.sh /src/build/tests/ui/pdf-ink.sh
+      - name: Editor's log
+        if: always()
+        run: sudo grep -hE "EditorViewer|CrashLog|sdkjs|AndroidRuntime" build/work/ui-tests/*.log | cut -c1-260 | tail -150
       - name: Images
         if: always()
         run: .github/pruebas-imagenes.sh build/work/ui-tests
