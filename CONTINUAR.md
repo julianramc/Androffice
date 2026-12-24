@@ -254,6 +254,8 @@ elige en la barra.
    Si el sistema le quita el toque al lápiz porque llegó la mano, lo ya escrito se queda (`PalmGuard.keepsCancelled`).
 2. `InkInput`: dibuja el trazo encima de la página mientras se escribe y lo entrega completo al levantar el lápiz, para que la
    línea no se atrase. El trazo se quita de encima cuando la página ya lo trae dibujado. `DocumentView` y `SheetView` lo usan.
+   `InkPace` (pura, con pruebas) decide cuándo se vuelven a dibujar las páginas, y hace esperar la salida del editor hasta que
+   el documento tenga todo lo escrito.
 3. `StrokeFitter` (puntos a curvas suaves), `ShapeGuess` (figuras limpias) e `InkGeometry` (distancias): puras, con pruebas.
 4. `InkUi`: la barra. Guarda el color, el grosor y si el dedo dibuja en `SharedPreferences` `editor_ink`.
 5. Motor (`editors-engine/src/engine.js` y `src/pdf.js`): `eoEngine.addInk` y `eoEngine.eraseInk`. En Word, Excel y PowerPoint
@@ -263,9 +265,10 @@ elige en la barra.
 de bajar la rama: `git submodule sync editors-engine`, y dentro de `editors-engine`, `git fetch origin fase-7-spen-motor` y
 `git checkout` del commit que fija la raíz (`git ls-tree HEAD editors-engine`). No usar `git submodule update` (regla 9).
 
-**Pruebas:** 23 de lógica en `ink/*Test.kt`, cuatro del motor (`docs-ink`, `slides-ink`, `cells-ink`, `pdf-ink`, cada una vuelve
+**Pruebas:** 28 de lógica en `ink/*Test.kt`, cuatro del motor (`docs-ink`, `slides-ink`, `cells-ink`, `pdf-ink`, cada una vuelve
 a abrir lo guardado) y cuatro en pantalla con un lápiz simulado en el emulador (`build/tests/ui/*-ink.sh`).
 
 **Límites:** el grosor no cambia con la presión. En la vista móvil (texto corrido) escribir pasa a la vista de páginas, porque los
-trazos tienen un lugar en la página. El borrador quita trazos enteros, no pedazos. Un emulador no tiene la mano ni el botón
-del S Pen de verdad: eso solo se prueba en el celular.
+trazos tienen un lugar en la página. El borrador quita trazos enteros, no pedazos. En los formularios PDF hechos con ONLYOFFICE
+no se escribe a mano: solo se llenan sus campos (en los demás PDF sí). Un emulador no tiene la mano ni el botón del S Pen de
+verdad: eso solo se prueba en el celular.

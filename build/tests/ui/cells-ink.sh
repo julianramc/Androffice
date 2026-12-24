@@ -6,6 +6,7 @@ sleep 3
 expect 'content-desc="Finish writing"'
 pen_line 300 800 800 900
 pen_line 300 1100 800 1200
+wait_changed
 sleep 3
 shot cells-ink-drawn
 tap_desc "Eraser"
