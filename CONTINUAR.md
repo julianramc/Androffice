@@ -22,11 +22,19 @@ Actualiza la sección "Estado" al terminar cada paso.
   ni registros (ver "Fase 6: cómo quedó"). Hecha en la nube: falta probar en el celular y la confirmación del usuario.
   La conexión dentro de la app (ver las carpetas de Drive y OneDrive) necesita llaves propias registradas por el usuario
   en Google Cloud y Microsoft Azure: queda para después.
+- [ ] Fase 7: llevar la edición al nivel de un programa de PC. Va por subfases, una por una y con la confirmación del usuario
+  entre una y otra (la lista, en "Fase 7: subfases").
+  - [ ] Subfase 1, S Pen: escribir a mano en documentos, hojas, presentaciones y PDF sin que la pantalla detecte la mano
+    (ver "Fase 7, subfase 1: cómo quedó"). Compilada en GitHub Actions: falta probarla con un S Pen de verdad y la
+    confirmación del usuario.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
 La fase 5 (encima de la 4b) está en las ramas `fase-5`, `fase-5-app` y `fase-5-editores`.
 La fase 6 (encima de la 5) está en las ramas `fase-6`, `fase-6-app` y `fase-6-editores` (esta última igual a la de la fase 5).
+La subfase 1 de la fase 7 (encima de la 6) está en las ramas `fase-7-spen`, `fase-7-spen-editores` (`editors-android`) y
+`fase-7-spen-motor` (`editors-engine`, que hasta aquí era el de Euro-Office sin cambios); la app sigue en `fase-6-app`.
+Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
 
@@ -41,6 +49,7 @@ Trato: español sencillo, pasos exactos, sin preguntas obvias.
 ## Reglas obligatorias
 
 1. No ejecutar `git push`, ni abrir PR o issues, salvo que el usuario lo pida. Nunca a los repositorios de Euro-Office (`origin`).
+   El 24 dic 2026 aceptó que se suban ramas nuevas a su propio repositorio, sin tocar las que ya existen, para compilar el APK.
 2. No modificar `core`, `core-fonts`, `sdkjs`, `sdkjs-forms`, `dictionaries` ni `document-templates`, ni cambiar sus versiones.
    El motor (`core`/`sdkjs`) solo si es imprescindible y el usuario lo aprueba antes.
 3. No renombrar clases, extras ni códigos de `EditorsContract.kt`. Agregar sí, en los dos repositorios a la vez.
@@ -64,6 +73,11 @@ build/scripts/local-gradle.sh :core:testDebugUnitTest :libtoolkit:testDebugUnitT
 
 - APK para el celular: `documents-app-android/app_manager/appmanager/build/outputs/apk/debug/androffice-*-arm64-v8a-debug.apk`.
   Se entrega copiado en la carpeta Descargas como `Androffice-faseN.apk`. Se instala encima, sin desinstalar.
+- Sin el PC: en GitHub, Actions > CI > Run workflow con la rama de la raíz. El APK queda en el artefacto `apk` (un .zip con el
+  de `arm64-v8a`, para el celular, y el de `x86_64`). Cada compilación de Actions firma con una llave distinta: no se instala
+  encima de otra, hay que desinstalar antes (la subfase 2 lo arregla). Al desinstalar se borra la memoria privada de la app,
+  y ahí están también los documentos de "En dispositivo" si la app no tiene el permiso de todos los archivos: con ese
+  permiso pasan a la carpeta `Androffice` del celular (`LocalContentTools.createRootDir`), que no se borra.
 - El DNS de este PC falla a ratos: reintentar, no cambiar configuraciones.
 - Tras cambiar un valor de `gradle.properties`, limpiar los módulos que lo usan: quedaban constantes viejas.
 - Emulador: `%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe -avd androffice -no-window -gpu swiftshader_indirect -port 5580`
@@ -213,3 +227,44 @@ archivos de Android (Storage Access Framework): las apps de Drive y OneDrive ins
 nube dentro de Androffice (eso es la conexión con llaves). Sin internet, Drive y OneDrive solo dan lo que tengan guardado
 sin conexión. Si la nube no deja escribir en un archivo, se guarda como archivo nuevo.
 
+## Fase 7: subfases
+
+Orden propuesto al usuario el 24 dic 2026, con lo que ya existe y lo que falta de su plan. Solo confirmó la primera.
+Nada de esto obliga a tocar `core` ni `sdkjs`; lo que pide órdenes nuevas (`eoEngine.*`) va en `editors-engine`.
+
+1. S Pen en los cuatro editores. 2. Firma fija del APK. 3. Atajos de teclado, clic derecho, ventanas, negro AMOLED y botón
+de OCR. 4. Enlaces, copiar formato y ecuaciones. 5. Tablas, estilos e índice. 6. IA: buscar en el documento, errores y archivo
+temporal. 7. Herramientas PDF. 8. Barra por pestañas. 9. IA: elegir modelo, importar, ver cambios y GPU. 10. Regla.
+11. Releases automáticos. 12. Dos documentos a la vez.
+
+## Fase 7, subfase 1: cómo quedó (S Pen)
+
+**Lo que hace:** al arrastrar el lápiz sobre la página se escribe, sin elegir nada antes. La barra de lápices toma el lugar de
+la de herramientas: lápiz, resaltador, borrador, cuatro colores, todos los colores, grosor, "Dibujar con el dedo" y terminar.
+El botón del S Pen borra mientras se escribe; fuera de la escritura selecciona texto o celdas. Si el lápiz se queda quieto al
+final del trazo, sale una línea recta o una figura limpia. Con el lápiz cerca, la mano no dibuja, no mueve la página ni toca
+los botones; los dedos vuelven a servir cuando el lápiz se aleja. Un dedo dibuja solo si nunca se ha usado un lápiz, o si se
+elige en la barra.
+
+**Arquitectura** (`editors-android/libgeditors/.../gbase/ink`):
+
+1. `PalmGuard` (pura, con pruebas): qué dedos cuentan según el lápiz (toca, está encima, se acaba de ir) y el tamaño del
+   contacto. `PenFilter` la aplica a toda la ventana desde `dispatchTouchEvent` de `BaseEditorActivity`, y convierte las
+   acciones propias de Samsung con el botón del S Pen (211 a 214) en las normales de Android.
+2. `InkInput`: dibuja el trazo encima de la página mientras se escribe y lo entrega completo al levantar el lápiz, para que la
+   línea no se atrase. El trazo se quita de encima cuando la página ya lo trae dibujado. `DocumentView` y `SheetView` lo usan.
+3. `StrokeFitter` (puntos a curvas suaves), `ShapeGuess` (figuras limpias) e `InkGeometry` (distancias): puras, con pruebas.
+4. `InkUi`: la barra. Guarda el color, el grosor y si el dedo dibuja en `SharedPreferences` `editor_ink`.
+5. Motor (`editors-engine/src/engine.js` y `src/pdf.js`): `eoEngine.addInk` y `eoEngine.eraseInk`. En Word, Excel y PowerPoint
+   un trazo es una forma libre como las del lápiz de `sdkjs`; en PDF, una anotación de tinta: se ven en otros programas.
+
+**`.gitmodules`:** `editors-engine` apunta ahora al repositorio del usuario, porque su motor ya tiene cambios. En el PC, después
+de bajar la rama: `git submodule sync editors-engine`, y dentro de `editors-engine`, `git fetch origin fase-7-spen-motor` y
+`git checkout` del commit que fija la raíz (`git ls-tree HEAD editors-engine`). No usar `git submodule update` (regla 9).
+
+**Pruebas:** 22 de lógica en `ink/*Test.kt`, cuatro del motor (`docs-ink`, `slides-ink`, `cells-ink`, `pdf-ink`, cada una vuelve
+a abrir lo guardado) y cuatro en pantalla con un lápiz simulado en el emulador (`build/tests/ui/*-ink.sh`).
+
+**Límites:** el grosor no cambia con la presión. En la vista móvil (texto corrido) escribir pasa a la vista de páginas, porque los
+trazos tienen un lugar en la página. El borrador quita trazos enteros, no pedazos. Un emulador no tiene la mano ni el botón
+del S Pen de verdad: eso solo se prueba en el celular.

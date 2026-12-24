@@ -109,3 +109,20 @@ close_and_pull() {
 file_contains() {
     unzip -p "$OUT/$NAME" '*.xml' 2>/dev/null | grep -q -F "$1" || fail "$NAME doesn't contain \"$1\""
 }
+
+# A pen's stroke (adb's "input swipe" is a finger's), from a point to another in screen pixels, in
+# the milliseconds given
+pen_line() { adb shell input stylus swipe "$1" "$2" "$3" "$4" "${5:-300}"; }
+
+# How many freeform shapes, as strokes are saved, an Office file has on its pages, sheets or slides
+strokes_in() {
+    unzip -p "$1" 'word/document.xml' 'xl/drawings/drawing*.xml' 'ppt/slides/slide*.xml' 2> /dev/null |
+        grep -o "<a:custGeom>" | wc -l
+}
+
+# The saved Office file has so many strokes more than the one that was opened
+expect_strokes() {
+    before=$(strokes_in "/src/document-templates/sample/$NAME")
+    after=$(strokes_in "$OUT/$NAME")
+    [ $((after - before)) -eq "$1" ] || fail "$1 strokes were to be saved: $before before, $after after"
+}
