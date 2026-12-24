@@ -1,7 +1,7 @@
 #!/bin/bash
 # Renders documents the tests saved (in the engine's container)
 out=build/work/engine-tests
-for f in docs-equations.docx slides-format-tools.pptx cells-data-tools.xlsx docs-format-tools.docx; do
+for f in docs-equations.docx docs-equations-ready.docx docs-links.docx docs-drawing-layout.docx slides-format-tools.pptx cells-data-tools.xlsx docs-format-tools.docx; do
     [ -f $out/$f ] || continue
     d=build/work/imagenes/${f%.*}
     mkdir -p $d
