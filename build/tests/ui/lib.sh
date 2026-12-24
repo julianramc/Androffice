@@ -115,6 +115,15 @@ file_contains() {
 # the milliseconds given
 pen_line() { adb shell input stylus swipe "$1" "$2" "$3" "$4" "${5:-300}"; }
 
+# Waits until the document has a change (Undo can be tapped)
+wait_changed() {
+    for _ in $(seq 1 20); do
+        screen | grep -F 'content-desc="Undo"' | grep -q 'enabled="true"' && return 0
+        sleep 1
+    done
+    fail "the document wasn't changed"
+}
+
 # How many freeform shapes, as strokes are saved, an Office file has on its pages, sheets or slides
 strokes_in() {
     unzip -p "$1" 'word/document.xml' 'xl/drawings/drawing*.xml' 'ppt/slides/slide*.xml' 2> /dev/null |
