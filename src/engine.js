@@ -2883,6 +2883,203 @@ window["eoStartEngine"] = function () {
 		allPagesChanged();
 	};
 
+	// The link to edit: the one at the cursor or in the selection ({url, anchor, text, exists: true}),
+	// or what a new one would go on ({text, exists: false}: the selected text, "" for none, null for
+	// a picture or shape); null where there can't be one
+	engine["getLinkTarget"] = function () {
+		var link = selectedElement(Asc.c_oAscTypeSelectElement.Hyperlink);
+		if (link)
+			return JSON.stringify({ "url": link.get_Value() || "", "anchor": (link.get_Bookmark && link.get_Bookmark()) || "", "text": link.get_Text(), "exists": true });
+		var text = api.can_AddHyperlink();
+		return JSON.stringify(text === false ? null : { "url": "", "anchor": "", "text": text, "exists": false });
+	};
+	// text: what the link shows; null keeps it (or for a picture)
+	engine["setLink"] = function (url, text) {
+		engine["finishComposingText"]();
+		var link = selectedElement(Asc.c_oAscTypeSelectElement.Hyperlink);
+		if (link) {
+			link.put_Value(url);
+			link.put_Text(text === link.get_Text() ? null : text);
+			if (link.put_Bookmark)
+				link.put_Bookmark(null);
+			api.change_Hyperlink(link);
+		} else {
+			link = new Asc.CHyperlinkProperty();
+			link.put_Value(url);
+			link.put_Text(text);
+			api.add_Hyperlink(link);
+		}
+		allPagesChanged();
+	};
+	engine["removeLink"] = function () {
+		var link = selectedElement(Asc.c_oAscTypeSelectElement.Hyperlink);
+		if (link)
+			api.remove_Hyperlink(link);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
+	// Equations, written in LaTeX
+
+	function selectedMath() {
+		var info = logicDocument.GetSelectedElementsInfo ? logicDocument.GetSelectedElementsInfo() : null;
+		return info && info.GetMath ? info.GetMath() || null : null;
+	}
+	// The equation at the cursor as LaTeX, or null
+	engine["getEquation"] = function () {
+		var math = selectedMath();
+		if (!math)
+			return JSON.stringify(null);
+		var text = math.GetTextOfElement(true);
+		return JSON.stringify(typeof text === "string" ? text : text.GetText());
+	};
+	// Writes an equation at the cursor, or the one there anew; the cursor goes after it
+	engine["setEquation"] = function (latex) {
+		engine["finishComposingText"]();
+		if (logicDocument.Document_Is_SelectionLocked(AscCommon.changestype_Paragraph_Content))
+			return;
+		logicDocument.StartAction(AscDFH.historydescription_Document_AddMath);
+		try {
+			var math = selectedMath();
+			if (math) {
+				logicDocument.RemoveSelection();
+				math.Root.Remove_Content(0, math.Root.Content.length);
+				math.Root.CurPos = 0;
+			} else {
+				if (logicDocument.RemoveBeforePaste)
+					logicDocument.RemoveBeforePaste();
+				logicDocument.RemoveSelection();
+				var textPr = logicDocument.GetDirectTextPr();
+				logicDocument.AddToParagraph(new AscCommonWord.MathMenu(Asc.c_oAscMathType.Default_Text, textPr ? textPr.Copy() : null));
+				math = selectedMath();
+			}
+			if (math) {
+				math.ConvertView(false, Asc.c_oAscMathInputType.LaTeX, latex);
+				if (math.MoveCursorOutsideElement)
+					math.MoveCursorOutsideElement(false);
+			}
+			logicDocument.Recalculate();
+			logicDocument.UpdateSelection();
+			logicDocument.UpdateInterface();
+		} finally {
+			logicDocument.FinalizeAction();
+		}
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
+	// Formatting copied from one text to another, upper and lower case
+
+	engine["copyFormat"] = function () { logicDocument.Document_Format_Copy(); };
+	engine["pasteFormat"] = function () {
+		if (logicDocument.Document_Is_SelectionLocked(isPresentation ? AscCommon.changestype_Drawing_Props : AscCommon.changestype_Paragraph_Content))
+			return;
+		logicDocument.StartAction(AscDFH.historydescription_Document_FormatPasteHotKey);
+		logicDocument.Document_Format_Paste();
+		logicDocument.FinalizeAction();
+		allPagesChanged();
+	};
+	// Asc.c_oAscChangeTextCaseType: 0 sentence, 1 lower, 2 upper, 3 each word, 4 toggle
+	engine["changeCase"] = function (type) {
+		api.asc_ChangeTextCase(type);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
+	// Tables: fill and borders of the selected cells (the cell with the cursor)
+
+	// "" for no fill
+	engine["setTableCellFill"] = function (hex) {
+		var background = new Asc.CBackground();
+		background.put_Value(hex ? 0 : 1);
+		if (hex)
+			background.put_Color(ascColor(hex));
+		var properties = new Asc.CTableProp();
+		properties.put_CellsBackground(background);
+		properties.put_CellSelect(true);
+		api.tblApply(properties);
+		allPagesChanged();
+	};
+	// kind: "all", "outer", "inner", "none"; width in points
+	engine["setTableBorders"] = function (kind, hex, width) {
+		function border(on) {
+			var result = new Asc.asc_CTextBorder();
+			result.put_Value(on ? 1 : 0);
+			result.put_Size(width * 25.4 / 72);
+			result.put_Color(ascColor(hex || "000000"));
+			return result;
+		}
+		var borders = new Asc.CBorders();
+		if (kind !== "inner")
+			["Left", "Top", "Right", "Bottom"].forEach(function (side) { borders["put_" + side](border(kind !== "none")); });
+		if (kind !== "outer")
+			["InsideH", "InsideV"].forEach(function (side) { borders["put_" + side](border(kind !== "none")); });
+		var properties = new Asc.CTableProp();
+		properties.put_CellBorders(borders);
+		properties.put_CellSelect(true);
+		api.tblApply(properties);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
+	// The place and size of the selected pictures and shapes
+
+	// {wrap (documents: Asc.c_oAscWrapStyle2, -1 for several), width, height, angle (degrees)} or null
+	engine["getDrawingLayout"] = function () {
+		var selected = editor.selectedDrawings();
+		if (!selected.length)
+			return JSON.stringify(null);
+		var drawing = selected[0].drawing;
+		var properties = selectedElement(Asc.c_oAscTypeSelectElement.Image);
+		var wrap = !isPresentation && properties ? properties.get_WrappingStyle() : undefined;
+		return JSON.stringify({
+			"wrap": wrap === undefined || wrap === null ? -1 : wrap, "width": drawing.extX, "height": drawing.extY,
+			"angle": Math.round((drawing.rot || 0) * 180 / Math.PI)
+		});
+	};
+	function applyDrawingLayout(change) {
+		var properties = new Asc.asc_CImgProperty();
+		change(properties);
+		if (isPresentation)
+			logicDocument.Slides[logicDocument.CurPage].graphicObjects.setGraphicObjectProps(properties);
+		else
+			api.ImgApply(properties);
+		allPagesChanged();
+	}
+	engine["setDrawingWrap"] = function (wrap) {
+		applyDrawingLayout(function (properties) { properties.put_WrappingStyle(wrap); });
+	};
+	engine["setDrawingSize"] = function (width, height) {
+		applyDrawingLayout(function (properties) {
+			properties.put_Width(width);
+			properties.put_Height(height);
+		});
+	};
+	engine["rotateDrawing"] = function (degrees) {
+		applyDrawingLayout(function (properties) { properties.asc_putRotAdd(degrees * Math.PI / 180); });
+	};
+	engine["flipDrawing"] = function (horizontal) {
+		applyDrawingLayout(function (properties) {
+			if (horizontal)
+				properties.asc_putFlipHInvert(true);
+			else
+				properties.asc_putFlipVInvert(true);
+		});
+	};
+
+	// A numbered caption under (or above) the selected picture or table, as "Figure 1. text"
+	engine["addCaption"] = function (label, text, above) {
+		var properties = new Asc.CAscCaptionProperties();
+		properties.put_Label(label);
+		properties.put_Before(above);
+		properties.put_ExcludeLabel(false);
+		properties.put_Format(Asc.c_oAscNumberingFormat.Decimal);
+		properties.put_IncludeChapterNumber(false);
+		properties.put_Additional(text ? ". " + text : "");
+		api.asc_AddObjectCaption(properties);
+		allPagesChanged();
+	};
+
 	// ---------------------------------------------------------------------------------
 	// Document structure (documents): tables, breaks, headers and footers, page setup,
 	// notes, table of contents, outline, statistics, track changes
@@ -4598,6 +4795,7 @@ function spreadsheetEngine(window, api) {
 		sheet["frozenCol"] = frozen ? frozen.getCol0() : 0;
 		sheet["frozenRow"] = frozen ? frozen.getRow0() : 0;
 		sheet["warning"] = lastWarning;
+		sheet["filter"] = filterState();
 		lastWarning = null;
 		// A chart, picture or shape is selected: formatting goes to its text, not to the cells
 		var textPr = view().isSelectOnShape ? drawingController().getParagraphTextPr() || null : null;
@@ -4815,6 +5013,130 @@ function spreadsheetEngine(window, api) {
 			api.asc_setWorksheetRange(link);
 		else
 			openUrl = link.asc_getHyperlinkUrl();
+	});
+
+	// Links on cells, as in documents (getLinkTarget)
+	engine["getLinkTarget"] = function () {
+		var info = api.asc_getCellInfo(), link = info.asc_getHyperlink();
+		if (view().isSelectOnShape && !(link || api.asc_canAddShapeHyperlink()))
+			return JSON.stringify(null);
+		var text = view().isSelectOnShape ? null : info.asc_getText ? info.asc_getText() : "";
+		if (text === undefined)
+			text = "";
+		var isRange = link && link.asc_getType() === Asc.c_oAscHyperlinkType.RangeLink;
+		return JSON.stringify({ "url": link && !isRange ? link.asc_getHyperlinkUrl() || "" : "", "anchor": isRange ? link.asc_getLocation() || "" : "", "text": text, "exists": !!link });
+	};
+	engine["setLink"] = edit(function (url, text) {
+		var link = new Asc.asc_CHyperlink();
+		link.asc_setType(Asc.c_oAscHyperlinkType.WebLink);
+		link.asc_setHyperlinkUrl(url);
+		// null leaves the cell's value (a number stays one)
+		link.asc_setText(text);
+		api.asc_insertHyperlink(link);
+	});
+	engine["removeLink"] = edit(function () { api.asc_removeHyperlink(); });
+
+	// The format of the selected cells goes to other ones
+	engine["copyFormat"] = function () { api.checkFormatPainterData(); };
+	engine["pasteFormat"] = edit(function () { view().applyFormatPainter(); });
+	engine["changeCase"] = edit(function (type) { api.asc_ChangeTextCase(type); });
+
+	// ---------------------------------------------------------------------------------
+	// Sorting, filters and sums
+
+	// Sorts the rows of the table around the active cell (or the selected cells) by its column
+	engine["sortRows"] = edit(function (descending) {
+		var expand = api.asc_sortCellsRangeExpand() !== Asc.c_oAscSelectionSortExpand.notExpandAndNotShowMessage;
+		api.asc_sortColFilter(descending ? Asc.c_oAscSortOptions.Descending : Asc.c_oAscSortOptions.Ascending, "", undefined, undefined, expand);
+	});
+
+	// The filter the active cell is in: {id (null: the sheet's, else a table's), ref, colId}, or null
+	function filterAtCell() {
+		var model = view().model, active = model.selectionRange.activeCell, tables = model.TableParts || [];
+		function at(id, ref) {
+			return ref && ref.contains(active.col, active.row) ? { id: id, ref: ref, colId: active.col - ref.c1 } : null;
+		}
+		for (var i = 0; i < tables.length; ++i) {
+			var found = tables[i].AutoFilter && at(i, tables[i].Ref);
+			if (found)
+				return found;
+		}
+		return model.AutoFilter ? at(null, model.AutoFilter.Ref) : null;
+	}
+	function filterOptions(filter) {
+		return view().model.autoFilters.getAutoFiltersOptions(view().model, { id: filter.id, colId: filter.colId }, null, false);
+	}
+	// {sheet: whether the sheet has a filter, here: whether the active cell is in one, active:
+	// whether it hides rows}
+	function filterState() {
+		var model = view().model, filter = filterAtCell();
+		var auto = filter ? (filter.id === null ? model.AutoFilter : model.TableParts[filter.id].AutoFilter) : model.AutoFilter;
+		return { "sheet": !!model.AutoFilter, "here": !!filter, "active": !!(auto && auto.isApplyAutoFilter && auto.isApplyAutoFilter()) };
+	}
+	// On or off for the table around the active cell
+	engine["toggleFilter"] = edit(function () {
+		var filter = filterAtCell();
+		if (filter && filter.id !== null)
+			api.asc_changeAutoFilter(view().model.TableParts[filter.id].DisplayName, Asc.c_oAscChangeFilterOptions.filter, false);
+		else if (view().model.AutoFilter)
+			api.asc_changeAutoFilter(null, Asc.c_oAscChangeFilterOptions.filter, false);
+		else
+			api.asc_addAutoFilter();
+	});
+	// The active column's values: {name, values: [{text, shown}]} or null without a filter there
+	engine["getFilter"] = function () {
+		var filter = filterAtCell();
+		if (!filter)
+			return JSON.stringify(null);
+		var options = filterOptions(filter);
+		var heading = view().model.getRange3(filter.ref.r1, filter.ref.c1 + filter.colId, filter.ref.r1, filter.ref.c1 + filter.colId);
+		return JSON.stringify({
+			"name": heading.getValueWithFormat(),
+			"values": options.asc_getValues().map(function (value) { return { "text": value.asc_getText() || "", "shown": !!value.asc_getVisible() }; })
+		});
+	};
+	// shown: for each value of getFilter whether its rows show
+	engine["setFilter"] = edit(function (shown) {
+		var filter = filterAtCell();
+		if (!filter)
+			return;
+		var options = filterOptions(filter);
+		options.asc_getValues().forEach(function (value, i) { value.asc_setVisible(!!shown[i]); });
+		options.asc_getFilterObj().asc_setType(Asc.c_oAscAutoFilterTypes.Filters);
+		api.asc_applyAutoFilter(options);
+	});
+	engine["clearFilter"] = edit(function () {
+		api.asc_clearFilter();
+	});
+
+	// A sum (or another function of a range, by its English name): in an empty cell of the numbers
+	// above it, or left of it; for several cells below or beside them, as the web editor
+	engine["insertSum"] = edit(function (name) {
+		var ws = view(), model = ws.model, selection = model.selectionRange.getLast(), active = model.selectionRange.activeCell;
+		if (!selection.isOneCell()) {
+			ws.autoCompleteFormula(name);
+			return;
+		}
+		function isNumber(row, col) {
+			var cell = model.getRange3(row, col, row, col);
+			return cell.getType() === AscCommon.CellValueType.Number && cell.getValue() !== "";
+		}
+		var row = active.row - 1, col = active.col - 1, range = null;
+		if (row >= 0 && isNumber(row, active.col)) {
+			while (row > 0 && isNumber(row - 1, active.col))
+				--row;
+			range = new Asc.Range(active.col, row, active.col, active.row - 1);
+		} else if (col >= 0 && isNumber(active.row, col)) {
+			while (col > 0 && isNumber(active.row, col - 1))
+				--col;
+			range = new Asc.Range(col, active.row, active.col - 1, active.row);
+		}
+		if (!range) {
+			lastWarning = 1; // not one of sdkjs' (negative) ids
+			return;
+		}
+		var locale = AscCommonExcel.cFormulaFunctionToLocale;
+		engine["setCellText"]("=" + (locale && locale[name] || name) + "(" + range.getName() + ")");
 	});
 
 	engine["reportError"] = function (e) {
