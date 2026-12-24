@@ -45,6 +45,7 @@ import lib.editors.base.engine.ForeignCursor
 import lib.editors.base.engine.PageSize
 import lib.editors.base.engine.TextBlock
 import lib.editors.base.engine.TouchAction
+import lib.editors.gbase.ink.InkInput
 import lib.editors.gbase.reader.PageColors
 import lib.editors.resources.R as Resources
 import kotlin.math.hypot
@@ -98,7 +99,7 @@ class DocumentView @JvmOverloads constructor(
     }
 
     // contentRect: in pixels of the zoomed content (screen position plus scroll position)
-    private class Detail(val zoom: Float, val contentRect: Rect, val bitmap: Bitmap)
+    private class Detail(val page: Int, val version: Int, val zoom: Float, val contentRect: Rect, val bitmap: Bitmap)
 
     // End of the selection at the start or end of a line, in page millimeters
     private class Handle(val page: Int, val xMm: Double, val topMm: Double, val bottomMm: Double) {
@@ -141,13 +142,24 @@ class DocumentView @JvmOverloads constructor(
      */
     var keyboardWithCursor = false
 
-    /** Drawing with a pen (PDFs): one finger draws (its touches go to [editListener]), two scroll and zoom. */
-    var penMode = false
-        set(value) {
-            field = value
-            penDown = false
+    /** Writing on the pages with a pen; while it is active, fingers only scroll and zoom. */
+    val ink = InkInput(this, object : InkInput.Surface {
+        override fun pageAt(x: Float, y: Float) = toPage(x, y)?.page ?: -1
+        override fun toMmX(page: Int, x: Float) = (x - pageLeft()) / scale(page)
+        override fun toMmY(page: Int, y: Float) = (y - pageTop(page)) / scale(page)
+        override fun toViewX(page: Int, xMm: Double) = screenX(page, xMm)
+        override fun toViewY(page: Int, yMm: Double) = screenY(page, yMm)
+        override fun scale(page: Int) = this@DocumentView.scale(page)
+        override fun version(page: Int) = pageVersions[page] ?: 0
+        override fun isDrawn(page: Int, version: Int) = page !in pageSizes.indices || (renderedVersions[page] ?: -1) >= version &&
+            details.all { it.page != page || it.zoom != zoom || it.version >= version }
+        override fun onPause() {
+            if (detailsHeldBack) requestDetails()
+            invalidate()
         }
-    private var penDown = false
+    })
+    // Pages aren't drawn again while the pen writes: its strokes show on their own
+    private var detailsHeldBack = false
 
     /** More actions in the menu of a selection (label and action), such as marking text up. */
     var selectionActions: List<Pair<String, () -> Unit>> = emptyList()
@@ -225,6 +237,8 @@ class DocumentView @JvmOverloads constructor(
     private val pageJobs = mutableMapOf<Int, Job>()
     // Incremented when a page changes; a render of an older version doesn't replace the picture
     private val pageVersions = mutableMapOf<Int, Int>()
+    // The version each page's picture has
+    private val renderedVersions = mutableMapOf<Int, Int>()
     private val stalePages = mutableSetOf<Int>()
     private var details: List<Detail> = emptyList()
     private var detailJob: Job? = null
@@ -253,6 +267,7 @@ class DocumentView @JvmOverloads constructor(
     private var clickCount = 0
     // The last press came from a mouse: no selection handles, which are for fingers
     private var usingMouse = false
+    private var penSelects = false
     private val detailsAfterWheel = Runnable { requestDetails() }
 
     // Dragging a selection handle: the other end stays, the dragged end follows the finger
@@ -372,6 +387,7 @@ class DocumentView @JvmOverloads constructor(
         }
 
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            if (ink.active) return true
             markerAt(e.x, e.y)?.let { marker ->
                 onCommentMarker?.invoke(marker.id)
                 return true
@@ -391,7 +407,10 @@ class DocumentView @JvmOverloads constructor(
         }
 
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            if (editListener != null && !readOnly) {
+            if (ink.active) {
+                zoomTo(if (zoom > 1.5f) 1f else 2.5f, e.x, e.y)
+                requestDetails()
+            } else if (editListener != null && !readOnly) {
                 click(e.x, e.y, 2)
                 menuAfterUpdate = true
             } else {
@@ -404,6 +423,8 @@ class DocumentView @JvmOverloads constructor(
         // Long press selects a word, dragging extends the selection by words. With pictures or
         // shapes selected, it adds the one pressed to them.
         override fun onLongPress(e: MotionEvent) {
+            if (ink.active) return
+            ink.forgetPending()
             val listener = editListener ?: return
             val point = toPage(e.x, e.y) ?: return
             if (visibleDrawings().isNotEmpty()) {
@@ -449,7 +470,7 @@ class DocumentView @JvmOverloads constructor(
         val previousSearch = editorState?.search
         val previousPage = editorState?.currentPage
         editorState = state
-        if (keyboardWithCursor && !readOnly && editListener != null && (state.cursor != null) != (previousCursor != null)) {
+        if (keyboardWithCursor && !readOnly && !ink.active && editListener != null && (state.cursor != null) != (previousCursor != null)) {
             if (state.cursor != null) showKeyboard()
             else context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
         }
@@ -464,11 +485,11 @@ class DocumentView @JvmOverloads constructor(
         if (state.dirtyPages.isNotEmpty()) requestDetails()
         restartBlink()
         // Only when it moved: states also come from layout in the background, while scrolling
-        if (editListener != null && state.cursor != null && state.cursor != previousCursor) scrollToCursor()
+        if (editListener != null && !ink.active && state.cursor != null && state.cursor != previousCursor) scrollToCursor()
         // Find selects the match
         if (state.search != null && state.search != previousSearch) scrollToSelection()
         // Presentations: a new slide, for example, becomes the current one
-        if (previousPage != null && state.currentPage != previousPage && state.currentPage in pageSizes.indices) {
+        if (!ink.active && previousPage != null && state.currentPage != previousPage && state.currentPage in pageSizes.indices) {
             showPage(state.currentPage)
         }
         val hasDrawings = visibleDrawings().any { !it.tracking }
@@ -496,6 +517,7 @@ class DocumentView @JvmOverloads constructor(
             details = emptyList()
         }
         layoutPages()
+        ink.excludeGestures()
         // Keep the cursor visible when the keyboard opens
         if (h < oldh && editorState?.cursor != null) scrollToCursor()
     }
@@ -675,7 +697,22 @@ class DocumentView @JvmOverloads constructor(
             invalidate()
         }
         if (usingMouse) return handleMouse(event)
-        if (penMode && handlePen(event)) return true
+        if (ink.active) {
+            if (!ink.onTouch(event)) handleScrolling(event)
+            return true
+        }
+        // With its button held a pen selects, as a mouse does
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) penSelects = editListener != null && ink.isButtonHeld(event)
+        if (penSelects) {
+            handleMouse(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP) menuAfterUpdate = true
+            return true
+        }
+        // A pen that starts writing: what it was for the view so far ends
+        if (!selecting && fixedHandle == null && drawingGrab == null && ink.onTouch(event)) {
+            cancelGestures(event)
+            return true
+        }
         if (handleDrawingTouch(event)) return true
         if (event.actionMasked == MotionEvent.ACTION_DOWN && startHandleDrag(event)) return true
         if (fixedHandle != null) {
@@ -686,43 +723,23 @@ class DocumentView @JvmOverloads constructor(
             handleSelectionDrag(event)
             return true
         }
-        scaleDetector.onTouchEvent(event)
-        if (!scaleDetector.isInProgress) gestureDetector.onTouchEvent(event)
-        if (event.actionMasked == MotionEvent.ACTION_UP && scroller.isFinished) requestDetails()
+        handleScrolling(event)
         return true
     }
 
-    // A stroke of the pen; a second finger ends it and scrolls or zooms instead
-    private fun handlePen(event: MotionEvent): Boolean {
-        val listener = editListener ?: return false
-        if (event.pointerCount > 1) {
-            if (penDown) {
-                penDown = false
-                toPage(event.x, event.y)?.let { listener.onTouch(TouchAction.UP, it.page, it.xMm, it.yMm, 1) }
-            }
-            return false
-        }
-        val point = toPage(event.x, event.y) ?: return true
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                scroller.forceFinished(true)
-                penDown = true
-                listener.onTouch(TouchAction.DOWN, point.page, point.xMm, point.yMm, 1)
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (!penDown) return true
-                val now = SystemClock.uptimeMillis()
-                if (now - lastMoveTime < MOVE_INTERVAL_MS) return true
-                lastMoveTime = now
-                listener.onTouch(TouchAction.MOVE, point.page, point.xMm, point.yMm, 1)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (!penDown) return true
-                penDown = false
-                listener.onTouch(TouchAction.UP, point.page, point.xMm, point.yMm, 1)
-            }
-        }
-        return true
+    private fun handleScrolling(event: MotionEvent) {
+        scaleDetector.onTouchEvent(event)
+        if (!scaleDetector.isInProgress) gestureDetector.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP && scroller.isFinished) requestDetails()
+    }
+
+    private fun cancelGestures(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+        scaleDetector.onTouchEvent(cancel)
+        gestureDetector.onTouchEvent(cancel)
+        cancel.recycle()
+        drawingGrab = null
+        hideActionMenu()
     }
 
     private fun handleSelectionDrag(event: MotionEvent) {
@@ -755,11 +772,11 @@ class DocumentView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 scroller.forceFinished(true)
                 val point = toPage(event.x, event.y) ?: return true
-                if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
+                if (!penSelects && event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
                     showContextMenu(listener, point)
                     return true
                 }
-                if (event.buttonState != 0 && !event.isButtonPressed(MotionEvent.BUTTON_PRIMARY)) return true
+                if (!penSelects && event.buttonState != 0 && !event.isButtonPressed(MotionEvent.BUTTON_PRIMARY)) return true
                 hideActionMenu()
                 val near = hypot(event.x - mouseDownX, event.y - mouseDownY) < touchSlop
                 clickCount = if (near && event.eventTime - lastClickTime < DOUBLE_CLICK_MS) clickCount % 3 + 1 else 1
@@ -774,7 +791,7 @@ class DocumentView @JvmOverloads constructor(
                     if (clickCount > 1) listener.onTouch(TouchAction.DOWN, point.page, point.xMm, point.yMm, 2)
                 } else {
                     listener.onTouch(TouchAction.DOWN, point.page, point.xMm, point.yMm, clickCount, event.isCtrlDown, event.isShiftDown)
-                    showKeyboard()
+                    if (!penSelects) showKeyboard()
                 }
             }
             MotionEvent.ACTION_MOVE -> {
@@ -1452,7 +1469,7 @@ class DocumentView @JvmOverloads constructor(
             } else {
                 canvas.drawRect(rect, paperPaint)
             }
-            if (bitmap == null || page in stalePages) requestPage(page)
+            if (bitmap == null || page in stalePages && !ink.isWriting) requestPage(page)
         }
         canvas.restore()
 
@@ -1464,6 +1481,7 @@ class DocumentView @JvmOverloads constructor(
         }
         canvas.restore()
 
+        ink.draw(canvas, pageColors::apply)
         drawEditorState(canvas)
         pinchFactor?.let { drawTextScaleHint(canvas, pinchedTextScale(it)) }
     }
@@ -1578,6 +1596,7 @@ class DocumentView @JvmOverloads constructor(
             val bitmap = renderer.render(page, width, height, 0, 0, width, height)
             if (bitmap != null && width == pageWidth.roundToInt() && page in pageSizes.indices) {
                 pageBitmaps.put(page, bitmap)
+                renderedVersions[page] = version
                 if (version == (pageVersions[page] ?: 0)) stalePages.remove(page)
                 invalidate()
             }
@@ -1587,6 +1606,8 @@ class DocumentView @JvmOverloads constructor(
     // Renders the visible part of each visible page at the current zoom
     private fun requestDetails() {
         val renderer = renderer ?: return
+        detailsHeldBack = ink.isWriting
+        if (detailsHeldBack) return
         detailJob?.cancel()
         if (zoom <= 1.05f) {
             details = emptyList()
@@ -1610,12 +1631,13 @@ class DocumentView @JvmOverloads constructor(
         detailJob = scope?.launch {
             val rendered = mutableListOf<Detail>()
             for ((page, pageRect, visible) in requests) {
+                val version = pageVersions[page] ?: 0
                 val bitmap = renderer.render(
                     page, pageRect.width(), pageRect.height(),
                     visible.left - pageRect.left, visible.top - pageRect.top, visible.width(), visible.height()
                 ) ?: continue
                 visible.offset(scrollX, scrollY)
-                rendered.add(Detail(requestZoom, visible, bitmap))
+                rendered.add(Detail(page, version, requestZoom, visible, bitmap))
             }
             if (requestZoom == zoom) {
                 details = rendered

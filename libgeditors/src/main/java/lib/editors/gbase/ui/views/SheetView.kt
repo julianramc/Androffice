@@ -31,6 +31,7 @@ import lib.editors.base.engine.SelectionArea
 import lib.editors.base.engine.SheetGeometry
 import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.TouchAction
+import lib.editors.gbase.ink.InkInput
 import lib.editors.resources.R as Resources
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -105,6 +106,24 @@ class SheetView @JvmOverloads constructor(
     }
 
     private class Tile(val bitmap: Bitmap, val version: Int)
+
+    /** Writing on the sheet with a pen; while it is active, fingers only scroll and zoom. */
+    val ink = InkInput(this, object : InkInput.Surface {
+        override fun pageAt(x: Float, y: Float) = if (geometry.colCount == 0 || x < headerWidth || y < headerHeight) -1 else 0
+        override fun toMmX(page: Int, x: Float) = sheetPoint(max(x, headerWidth), headerHeight).first
+        override fun toMmY(page: Int, y: Float) = sheetPoint(headerWidth, max(y, headerHeight)).second
+        override fun toViewX(page: Int, xMm: Double) = viewX(xMm)
+        override fun toViewY(page: Int, yMm: Double) = viewY(yMm)
+        override fun scale(page: Int) = this@SheetView.scale().toDouble()
+        override fun version(page: Int) = version
+        override fun isDrawn(page: Int, version: Int) = drawnVersion >= version
+        override fun onPause() {
+            requestTiles()
+            invalidate()
+        }
+    })
+    // The version all tiles on the view have
+    private var drawnVersion = -1
 
     private val density = resources.displayMetrics.density
     // Pixels per millimeter at zoom 1: the size the cells have on a desktop screen, a bit smaller
@@ -215,6 +234,8 @@ class SheetView @JvmOverloads constructor(
 
     // Mouse: a button is down on cells, on a heading (columns or rows) or on a drawing; the cell
     // or heading the selection started at; the last click, for double clicks
+    // A pen with its button held selects cells as a mouse does
+    private var penSelects = false
     private var mouseDown = false
     private var mouseHeading: Boolean? = null
     private var mouseDrawing = false
@@ -304,6 +325,7 @@ class SheetView @JvmOverloads constructor(
         }
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
+            if (ink.active) return true
             // Comments open also when viewing
             commentMarkAt(e.x, e.y)?.let { comment ->
                 onCellComment?.invoke(comment.id)
@@ -334,6 +356,8 @@ class SheetView @JvmOverloads constructor(
         }
 
         override fun onLongPress(e: MotionEvent) {
+            if (ink.active) return
+            ink.forgetPending()
             val listener = listener ?: return
             headingAt(e.x, e.y)?.let { (isColumn, index) ->
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -429,6 +453,11 @@ class SheetView @JvmOverloads constructor(
         // Positions of cells changed: tiles no longer match
         tiles.evictAll()
         scrollTo(scrollPosX, scrollPosY)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        ink.excludeGestures()
     }
 
     override fun onDetachedFromWindow() {
@@ -571,8 +600,24 @@ class SheetView @JvmOverloads constructor(
     // Touch
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (ink.active && !isMouse(event)) {
+            if (!ink.onTouch(event)) handleScrolling(event)
+            return true
+        }
         if (handleResize(event)) return true
         if (isMouse(event)) return handleMouse(event)
+        // With its button held a pen selects cells, as a mouse does
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) penSelects = listener != null && ink.isButtonHeld(event)
+        if (penSelects) {
+            handleMouse(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP && (mouseLastCol != mouseAnchorCol || mouseLastRow != mouseAnchorRow)) showActionMenu()
+            return true
+        }
+        // A pen that starts writing: what it was for the view so far ends
+        if (!dragging && drawingGrab == null && ink.onTouch(event)) {
+            cancelGestures(event)
+            return true
+        }
         if (handleDrawingTouch(event)) return true
         if (event.actionMasked == MotionEvent.ACTION_DOWN && drawings.isEmpty() && isOnHandle(event.x, event.y)) {
             dragging = true
@@ -584,9 +629,21 @@ class SheetView @JvmOverloads constructor(
             extendSelection(event)
             return true
         }
+        handleScrolling(event)
+        return true
+    }
+
+    private fun handleScrolling(event: MotionEvent) {
         scaleDetector.onTouchEvent(event)
         if (!scaleDetector.isInProgress) gestureDetector.onTouchEvent(event)
-        return true
+    }
+
+    private fun cancelGestures(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+        scaleDetector.onTouchEvent(cancel)
+        gestureDetector.onTouchEvent(cancel)
+        cancel.recycle()
+        hideActionMenu()
     }
 
     // Dragging the border between two column or row headings resizes the column or row before it.
@@ -667,11 +724,11 @@ class SheetView @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 scroller.forceFinished(true)
-                if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
+                if (!penSelects && event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
                     showContextMenu(listener, event.x, event.y)
                     return true
                 }
-                if (event.buttonState != 0 && !event.isButtonPressed(MotionEvent.BUTTON_PRIMARY)) return true
+                if (!penSelects && event.buttonState != 0 && !event.isButtonPressed(MotionEvent.BUTTON_PRIMARY)) return true
                 // Pressed on a heading's border: that resizes (handleResize)
                 if (resizeArmedColumn >= 0 || resizeArmedRow >= 0) return true
                 hideActionMenu()
@@ -1177,6 +1234,7 @@ class SheetView @JvmOverloads constructor(
         } else if (listener != null) {
             drawingHandles.draw(canvas, drawings, toScreen)
         }
+        ink.draw(canvas)
         drawEditingText(canvas)
         drawTextCursor(canvas)
         canvas.restore()
@@ -1418,13 +1476,15 @@ class SheetView @JvmOverloads constructor(
     // Renders the missing and outdated visible tiles at the current level, one after the other,
     // nearest to the center first; the list is computed again after each tile
     private fun requestTiles() {
-        if (renderJob?.isActive == true || width == 0) return
+        // Not while the pen writes: its strokes show on their own (InkInput.onPause)
+        if (renderJob?.isActive == true || width == 0 || ink.isWriting) return
         val renderer = renderer ?: return
         renderJob = scope?.launch {
             while (true) {
                 val level = levelFor(zoom)
                 val needed = regions().flatMap { visibleTiles(level, it) }.distinct().filter { tiles.get(it)?.version != version }
                 if (needed.isEmpty()) {
+                    drawnVersion = version
                     // All tiles of the level are there: the fallback isn't needed any more
                     fallbackLevel = level
                     invalidate()

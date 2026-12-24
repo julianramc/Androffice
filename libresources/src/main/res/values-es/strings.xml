@@ -1057,4 +1057,17 @@
     <string name="editors_ocr_pdf">Leer texto de páginas escaneadas</string>
     <string name="editors_ocr_photo">Insertar texto de una foto</string>
     <string name="editors_keep_screen_on">Mantener la pantalla encendida</string>
+
+    <!-- Writing by hand -->
+    <string name="editors_ink_bar">Escritura a mano</string>
+    <string name="editors_ink_pen">Lápiz</string>
+    <string name="editors_ink_eraser">Borrador</string>
+    <string name="editors_ink_color">Color del lápiz</string>
+    <string name="editors_ink_width">Grosor: %1$s mm</string>
+    <string name="editors_ink_finger">Dibujar con el dedo</string>
+    <string name="editors_ink_finger_scrolls">Solo dibuja el lápiz; los dedos mueven y amplían</string>
+    <string name="editors_ink_done">Terminar de escribir</string>
+    <string name="editors_ink_pen_seen">Lápiz detectado: ahora los dedos mueven y amplían, y la mano no dibuja</string>
+    <string name="editors_ink_page_view">Vista de páginas, para escribir sobre ellas</string>
+    <string name="editors_ink_hint">Para escribir con el lápiz en este documento, toca el lápiz de abajo</string>
 </resources>
