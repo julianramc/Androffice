@@ -114,5 +114,14 @@ class PalmGuard {
 
         /** A fingertip's contact is up to some 12 mm wide, a hand's side more. */
         const val PALM_MM = 17f
+
+        /** Shorter, a pen's touch that was cancelled wrote nothing. */
+        private const val WRITTEN_MM = 1.5
+
+        /**
+         * Whether a stroke stays though the system cancelled its gesture. What a pen wrote does:
+         * a hand that comes down can take the touch from it. A finger was going to do something else.
+         */
+        fun keepsCancelled(byPen: Boolean, lengthMm: Double) = byPen && lengthMm >= WRITTEN_MM
     }
 }

@@ -90,6 +90,7 @@ class InkInput(private val view: View, private val surface: Surface) {
     private val path = Path()
     private var drawing = false
     private var erasing = false
+    private var byPen = false
     private var pointerId = -1
     private var shape: DoubleArray? = null
     private var lastX = 0f
@@ -144,7 +145,7 @@ class InkInput(private val view: View, private val surface: Surface) {
                 return true
             }
             MotionEvent.ACTION_CANCEL -> if (drawing) {
-                cancelStroke()
+                if (PalmGuard.keepsCancelled(byPen, InkGeometry.length(points.toArray()))) end() else cancelStroke()
                 return true
             }
         }
@@ -176,6 +177,7 @@ class InkInput(private val view: View, private val surface: Surface) {
         listener?.onStart()
         if (!active) return false
         if (toolThen == InkTool.ERASER) tool = InkTool.PEN
+        byPen = true
         beginAt(start.x(0).toFloat(), start.y(0).toFloat(), event.getPointerId(0), eraser = false)
         for (i in 1 until start.size) moveTo(start.x(i).toFloat(), start.y(i).toFloat())
         return true
@@ -189,6 +191,7 @@ class InkInput(private val view: View, private val surface: Surface) {
     private fun begin(event: MotionEvent, index: Int): Boolean {
         val type = event.getToolType(index)
         val eraser = tool == InkTool.ERASER || type == MotionEvent.TOOL_TYPE_ERASER || event.buttonState and PEN_BUTTONS != 0
+        byPen = type != MotionEvent.TOOL_TYPE_FINGER
         if (!beginAt(event.getX(index), event.getY(index), event.getPointerId(index), eraser)) return false
         // Each point as the digitizer has it, not once a frame
         if (type != MotionEvent.TOOL_TYPE_FINGER && event.isFromSource(InputDevice.SOURCE_STYLUS)) view.requestUnbufferedDispatch(event)

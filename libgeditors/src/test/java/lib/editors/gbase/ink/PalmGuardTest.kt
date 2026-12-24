@@ -91,4 +91,14 @@ class PalmGuardTest {
         assertFalse(guard.fingersMove(25f))
         assertTrue(guard.fingersUp())
     }
+
+    @Test
+    fun whatThePenWroteStaysWhenItsGestureIsCancelled() {
+        // The hand comes down while the pen writes, and the system gives the gesture to the hand
+        assertTrue(PalmGuard.keepsCancelled(byPen = true, lengthMm = 12.0))
+        // It only touched
+        assertFalse(PalmGuard.keepsCancelled(byPen = true, lengthMm = 0.4))
+        // A finger that drew: a second one came, to scroll or zoom, or it was a hand
+        assertFalse(PalmGuard.keepsCancelled(byPen = false, lengthMm = 12.0))
+    }
 }
