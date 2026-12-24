@@ -2952,7 +2952,7 @@ window["eoStartEngine"] = function () {
 					logicDocument.RemoveBeforePaste();
 				logicDocument.RemoveSelection();
 				var textPr = logicDocument.GetDirectTextPr();
-				logicDocument.AddToParagraph(new AscCommonWord.MathMenu(Asc.c_oAscMathType.Default_Text, textPr ? textPr.Copy() : null));
+				logicDocument.AddToParagraph(new AscCommonWord.MathMenu(undefined, textPr ? textPr.Copy() : null));
 				math = selectedMath();
 			}
 			if (math) {
@@ -3026,7 +3026,7 @@ window["eoStartEngine"] = function () {
 	// ---------------------------------------------------------------------------------
 	// The place and size of the selected pictures and shapes
 
-	// {wrap (documents: Asc.c_oAscWrapStyle2, -1 for several), width, height, angle (degrees)} or null
+	// {wrap (documents: Asc.c_oAscWrapStyle2, -1 for several; null on slides), width, height, angle (degrees)} or null
 	engine["getDrawingLayout"] = function () {
 		var selected = editor.selectedDrawings();
 		if (!selected.length)
@@ -3035,7 +3035,7 @@ window["eoStartEngine"] = function () {
 		var properties = selectedElement(Asc.c_oAscTypeSelectElement.Image);
 		var wrap = !isPresentation && properties ? properties.get_WrappingStyle() : undefined;
 		return JSON.stringify({
-			"wrap": wrap === undefined || wrap === null ? -1 : wrap, "width": drawing.extX, "height": drawing.extY,
+			"wrap": isPresentation ? null : wrap === undefined || wrap === null ? -1 : wrap, "width": drawing.extX, "height": drawing.extY,
 			"angle": Math.round((drawing.rot || 0) * 180 / Math.PI)
 		});
 	};
@@ -5040,7 +5040,22 @@ function spreadsheetEngine(window, api) {
 
 	// The format of the selected cells goes to other ones
 	engine["copyFormat"] = function () { api.checkFormatPainterData(); };
-	engine["pasteFormat"] = edit(function () { view().applyFormatPainter(); });
+	engine["pasteFormat"] = edit(function () {
+		var data = api.getFormatPainterData(), onShape = !!view().isSelectOnShape;
+		if (!data || data.isDrawingData() !== onShape)
+			return;
+		if (onShape) {
+			drawingController().pasteFormattingWithPoint(data.getDocData());
+			return;
+		}
+		// Only while the brush is on the copied sheet is known
+		api.getFormatPainter().putState(AscCommon.c_oAscFormatPainterState.kMultiple);
+		try {
+			view().applyFormatPainter();
+		} finally {
+			api.getFormatPainter().putState(AscCommon.c_oAscFormatPainterState.kOff);
+		}
+	});
 	engine["changeCase"] = edit(function (type) { api.asc_ChangeTextCase(type); });
 
 	// ---------------------------------------------------------------------------------

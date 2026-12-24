@@ -21,6 +21,7 @@ t.run("the link at the cursor", function () {
 	t.eq("its text", link.text, "the page");
 	eoEngine.setLink("https://example.com/b", "that page");
 	t.noError("changing");
+	eoEngine.keyDown(37, false, false);
 	t.eq("a new address", target().url, "https://example.com/b");
 	t.ok("a new text", documentText().indexOf("See that page now") === 0);
 	eoEngine.undo();
