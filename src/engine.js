@@ -3534,8 +3534,13 @@ window["eoStartEngine"] = function () {
 
 	inkCommands(engine, api, {
 		controller: function (page) {
-			if (!isPresentation)
+			if (!isPresentation) {
+				// Out of a selected picture or shape (or its text), back to the text at its place:
+				// the stroke doesn't stay selected instead
+				if (logicDocument.GetDocPosType() === DOC_POS_DRAWING_OBJECTS)
+					logicDocument.DrawingObjects.resetSelection2();
 				return logicDocument.DrawingObjects;
+			}
 			if (page < 0 || page >= logicDocument.GetSlidesCount())
 				return null;
 			// sdkjs adds to and locks the current slide's drawings

@@ -8,7 +8,7 @@ var wave = function (x, y) { return [x, y, x + 5, y - 8, x + 10, y - 8, x + 15, 
 var before = inks().length;
 
 t.run("adds a stroke", function () {
-	click(0, 60, 150);
+	click(0, 42, 100);
 	var cursor = t.state().cursor;
 	eoEngine.addInk(0, wave(60, 200), "1E63D6", 0.7, 1);
 	var state = t.state();
@@ -18,6 +18,16 @@ t.run("adds a stroke", function () {
 	t.eq("nothing selected", state.drawings.length, 0);
 	t.ok("the cursor stays in the text", !!state.cursor && Math.abs(state.cursor.y1 - cursor.y1) < 1);
 	t.eq("the pen is off", Asc.editor.isInkDrawerOn(), false);
+});
+t.run("with a chart selected", function () {
+	click(0, 60, 150);
+	t.eq("the chart", t.state().drawings.length, 1);
+	eoEngine.addInk(0, wave(60, 230), "1E63D6", 0.7, 1);
+	t.eq("deselected", t.state().drawings.length, 0);
+	t.ok("the cursor is in the text", !!t.state().cursor);
+	eoEngine.undo();
+	t.eq("undone", inks().length, before + 1);
+	click(0, 42, 100);
 });
 t.run("where it was drawn", function () {
 	var lines = inkLines(inks()[before]);
