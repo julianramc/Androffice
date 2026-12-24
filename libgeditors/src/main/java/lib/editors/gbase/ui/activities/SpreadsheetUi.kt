@@ -203,7 +203,8 @@ internal class SpreadsheetUi(
 
     private fun takePending(): String? = pendingText()?.also { entering = true }
 
-    private fun enterPending() {
+    /** Enters the text being typed into its cell. */
+    fun enterPending() {
         val pending = takePending() ?: return
         edit { setCellText(pending) }
     }

@@ -477,6 +477,21 @@ interface EditorDocument : PagedDocument {
 
     fun stopInk(): EditorState = command("eoEngine.stopInk()")
 
+    /**
+     * Adds a stroke of a pen to [page] without selecting it: a line through [curves] (its start x
+     * and y, then for each cubic Bézier its two control points and its end), in the page's
+     * millimeters. PDFs get an ink annotation, the others a shape. Sheets are page 0.
+     */
+    fun addInk(page: Int, curves: DoubleArray, color: String, widthMm: Double, opacity: Double): EditorState =
+        command("eoEngine.addInk($page, ${numbers(curves)}, ${JSONObject.quote(color)}, $widthMm, $opacity)")
+
+    /** Erases the strokes on [page] that an eraser of the [radius] touched on its [way] (x, y pairs), as one step. */
+    fun eraseInk(page: Int, way: DoubleArray, radius: Double): EditorState =
+        command("eoEngine.eraseInk($page, ${numbers(way)}, $radius)")
+
+    // Thousandths of a millimeter are enough
+    private fun numbers(values: DoubleArray) = values.joinToString(",", "[", "]") { (Math.round(it * 1000) / 1000.0).toString() }
+
     /** A text box (free text annotation) centered on ([xMm], [yMm]) of [page], with the cursor in it. */
     fun addFreeText(page: Int, xMm: Double, yMm: Double): EditorState = command("eoEngine.addFreeText($page, $xMm, $yMm)")
 

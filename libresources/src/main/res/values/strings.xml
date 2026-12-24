@@ -1079,4 +1079,17 @@
     <string name="editors_ocr_pdf">Read text of scanned pages</string>
     <string name="editors_ocr_photo">Insert text from a photo</string>
     <string name="editors_keep_screen_on">Keep screen on</string>
+
+    <!-- Writing by hand -->
+    <string name="editors_ink_bar">Writing by hand</string>
+    <string name="editors_ink_pen">Pen</string>
+    <string name="editors_ink_eraser">Eraser</string>
+    <string name="editors_ink_color">Pen color</string>
+    <string name="editors_ink_width">Width: %1$s mm</string>
+    <string name="editors_ink_finger">Draw with a finger</string>
+    <string name="editors_ink_finger_scrolls">Only the pen draws; fingers scroll and zoom</string>
+    <string name="editors_ink_done">Finish writing</string>
+    <string name="editors_ink_pen_seen">Pen found: now fingers scroll and zoom, and the hand doesn\'t draw</string>
+    <string name="editors_ink_page_view">Page view, to write on the pages</string>
+    <string name="editors_ink_hint">To write with the pen on this document, tap the pencil below</string>
 </resources>

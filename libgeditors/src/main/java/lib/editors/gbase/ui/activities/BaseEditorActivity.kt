@@ -10,6 +10,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
+import android.view.inputmethod.InputMethodManager
+import android.view.MotionEvent
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
@@ -80,6 +82,7 @@ import lib.editors.base.engine.TextOptions
 import lib.editors.base.engine.TouchAction
 import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
+import lib.editors.gbase.ink.PenFilter
 import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.OcrSource
 import lib.editors.gbase.reader.PageColors
@@ -515,6 +518,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         if (isSpreadsheet) spreadsheetUi?.disableEditing() else documentView.readOnly = true
         slidesUi?.editable = false
         documentUi?.bar?.isVisible = false
+        inkUi?.close()
+        ink.startsWithPen = false
     }
 
     /** From viewing to editing the document. */
@@ -543,6 +548,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             }
         }
         bindToolbar()
+        if (!fillsForms()) setUpInk()
         if (fillsForms()) {
             edit { setFillMode(true) }
             // Only the form's fields take input: inserting and formatting don't apply
@@ -750,7 +756,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // Back closes the search first; changes (edits, or comments when only commenting) are saved before leaving
     private fun onBack() {
-        if (searchBar?.isShown == true) searchBar?.hide() else leave()
+        when {
+            searchBar?.isShown == true -> searchBar?.hide()
+            inkUi?.isShown == true -> inkUi?.close()
+            else -> leave()
+        }
     }
 
     // ---------------------------------------------------------------------------------
@@ -977,6 +987,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         isLayoutSlice: Boolean = false,
         isSpellSlice: Boolean = false,
         isTick: Boolean = false,
+        onDone: ((EditorState?) -> Unit)? = null,
         command: EditorDocument.() -> EditorState
     ) {
         lifecycleScope.launch {
@@ -993,12 +1004,16 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             }
             if (isLayoutSlice) layingOut = false
             if (isSpellSlice) spellChecking = false
-            if (result == null) return@launch
+            if (result == null) {
+                onDone?.invoke(null)
+                return@launch
+            }
             // Co-editing's timer runs often; a state that changes nothing isn't applied (that redraws)
             if (isTick && isIdle(result.first, appliedState)) return@launch
             if (!isSpreadsheet) result.second?.let { documentView.updatePages(it) }
             appliedState = result.first
             applyState(result.first)
+            onDone?.invoke(result.first)
         }
     }
 
@@ -1097,6 +1112,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private var mobileViewChosen: Boolean
         get() = viewPreferences.getBoolean(MOBILE_VIEW, !resources.getBoolean(R.bool.editor_side_panels))
         set(value) = viewPreferences.edit().putBoolean(MOBILE_VIEW, value).apply()
+    // Strokes have their places on pages: while writing, and after it, the document shows them
+    private var pagesForInk = false
+    private val mobileViewWanted get() = mobileViewChosen && !pagesForInk
     // The text's size in mobile view (a pinch changes it)
     private var mobileViewTextScale: Double
         get() = viewPreferences.getFloat(TEXT_SCALE, 1f).toDouble()
@@ -1118,7 +1136,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             applyMobileView()
         }
         documentUi?.mobileView = state.mobileView
-        if (state.mobileView == mobileViewChosen) {
+        updateInk()
+        if (state.mobileView == mobileViewWanted) {
             mobileViewPending = false
             showDocument()
         } else if (!mobileViewPending) {
@@ -1146,7 +1165,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         mobileViewPending = true
         mobileViewWidth = width
-        val on = mobileViewChosen
+        val on = mobileViewWanted
         val scale = mobileViewTextScale
         val mmPerPixel = 25.4 / resources.displayMetrics.densityDpi
         val widthMm = width * mmPerPixel
@@ -1156,13 +1175,15 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private fun toggleMobileView() {
-        mobileViewChosen = !mobileViewChosen
+        mobileViewChosen = !mobileViewWanted
+        pagesForInk = false
+        inkUi?.close()
         applyMobileView()
     }
 
     // A new width (turning the device, a window's size): laid out again for it
     private val mobileViewResize = View.OnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
-        if (canUseMobileView() && mobileViewChosen && !mobileViewPending && mobileViewWidth != 0 && right - left != mobileViewWidth) {
+        if (canUseMobileView() && mobileViewWanted && !mobileViewPending && mobileViewWidth != 0 && right - left != mobileViewWidth) {
             view.post { applyMobileView() }
         }
     }
@@ -1590,7 +1611,6 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // PDFs in sdkjs' PDF editor: pages, contents and search; marking text up, drawing, notes
     // (comments), signatures and others' annotations, saved into the PDF
 
-    private var penOn = false
     // A text box or its text is selected (PdfState.textBox)
     private var pdfTextBox = false
     // The text of the page shown can be made editable (PdfState.canEditPage)
@@ -1647,8 +1667,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         // Typing only goes into text boxes and form fields
         documentView.keyboardWithCursor = true
         documentView.selectionActions = pdfSelectionActions(textBox = false)
-        findViewById<View>(R.id.toolPen).isVisible = true
-        findViewById<View>(R.id.toolPen).setOnClickListener { showPenMenu(it) }
+        setUpInk()
         findViewById<View>(R.id.toolSign).isVisible = true
         findViewById<View>(R.id.toolSign).setOnClickListener { SignaturePad(this) { picture, aspect -> placeSignature(picture, aspect) }.show() }
         findViewById<View>(R.id.toolTextBox).isVisible = true
@@ -1662,6 +1681,83 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         documentView.drawingActions = listOf(getString(Resources.string.editors_format) to { showFormat() })
         findViewById<View>(R.id.toolUndo).setOnClickListener { edit { undo() } }
         findViewById<View>(R.id.toolRedo).setOnClickListener { edit { redo() } }
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Writing with a pen (or a finger), on any document that is edited
+
+    private var inkUi: InkUi? = null
+    private val ink get() = if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).ink else documentView.ink
+
+    // What a hand touches while the pen writes doesn't reach the document or the tools
+    private val penFilter by lazy {
+        PenFilter(resources.displayMetrics, ::isOnDocument) { super.dispatchTouchEvent(it) }.apply {
+            onPenSeen = {
+                inkUi?.onPenSeen()
+                hintPen()
+            }
+        }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = penFilter.onTouch(event)
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        penFilter.onHover(event)
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    private fun isOnDocument(x: Float, y: Float): Boolean {
+        val view = findViewById<View>(if (isSpreadsheet) R.id.sheetView else R.id.documentView) ?: return false
+        val place = IntArray(2)
+        view.getLocationInWindow(place)
+        return x >= place[0] && y >= place[1] && x < place[0] + view.width && y < place[1] + view.height
+    }
+
+    private fun setUpInk() {
+        val ui = inkUi ?: InkUi(this, ink, colorPicker, { onDone, command -> edit(onDone = onDone, command = command) }, ::onInkShown).also {
+            val root = findViewById<ViewGroup>(R.id.editorRoot)
+            root.addView(it.bar, root.indexOfChild(findViewById(R.id.editorToolbar)))
+            inkUi = it
+        }
+        findViewById<View>(R.id.toolPen).isVisible = true
+        findViewById<View>(R.id.toolPen).setOnClickListener { ui.toggle() }
+        updateInk()
+    }
+
+    // The pen writes on pages: in mobile view it scrolls, as a finger
+    private fun updateInk() {
+        val ui = inkUi ?: return
+        val onPages = isSpreadsheet || !documentView.continuous
+        ink.startsWithPen = editing && onPages
+        ink.active = ui.isShown && onPages
+        ink.excludeGestures()
+    }
+
+    // The pens take the toolbar's place
+    private fun onInkShown(shown: Boolean) {
+        findViewById<View>(R.id.editorToolbar).isVisible = !shown
+        if (shown) {
+            spreadsheetUi?.enterPending()
+            currentFocus?.let { getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(it.windowToken, 0) }
+        }
+        if (canUseMobileView() && mobileViewChosen) {
+            if (shown && !pagesForInk) {
+                pagesForInk = true
+                applyMobileView()
+                toast(getString(Resources.string.editors_ink_page_view))
+            } else if (!shown && pagesForInk && inkUi?.hasDrawn == false) {
+                pagesForInk = false
+                applyMobileView()
+            }
+        }
+        updateInk()
+    }
+
+    // In mobile view a pen doesn't write by itself: once, how it does
+    private fun hintPen() {
+        if (isSpreadsheet || !editing || !documentView.continuous || viewPreferences.getBoolean(PEN_HINT, false)) return
+        viewPreferences.edit().putBoolean(PEN_HINT, true).apply()
+        toast(getString(Resources.string.editors_ink_hint), long = true)
     }
 
     // Selected text of the page is marked up; in text boxes it is formatted
@@ -1679,7 +1775,6 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // edited as on slides
     private fun editPageText() {
         val document = document ?: return
-        if (penOn) setPen(null, 0.0)
         val page = documentView.visiblePage()
         lifecycleScope.launch {
             if (!withContext(EditorEngine.dispatcher) { document.canEditPage(page) }) {
@@ -1707,42 +1802,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         edit { finishImageUploads(uploaded) }
     }
 
-    // Freehand drawing: pens of a few colors and a marker; one finger draws, two scroll
-    private fun showPenMenu(anchor: View) {
-        val pens = listOf(
-            Triple(Resources.string.editors_color_black, "000000", 0.7),
-            Triple(Resources.string.editors_color_red, "E53935", 0.7),
-            Triple(Resources.string.editors_color_blue, "1E63D6", 0.7),
-            Triple(Resources.string.editors_color_green, "2E9E44", 0.7),
-            Triple(Resources.string.editors_pdf_marker, "FFEB3B", 4.0)
-        )
-        val menu = PopupMenu(this, anchor)
-        pens.forEachIndexed { index, pen -> menu.menu.add(0, index, index, pen.first) }
-        if (penOn) menu.menu.add(0, pens.size, pens.size, Resources.string.editors_pdf_pen_stop)
-        menu.setOnMenuItemClickListener { item ->
-            val pen = pens.getOrNull(item.itemId)
-            setPen(pen?.second, pen?.third ?: 0.0)
-            true
-        }
-        menu.show()
-    }
-
-    private fun setPen(color: String?, widthMm: Double) {
-        penOn = color != null
-        documentView.penMode = penOn
-        findViewById<View>(R.id.toolPen).isSelected = penOn
-        if (color != null) {
-            toast(getString(Resources.string.editors_pdf_pen_on))
-            edit { startInk(color, widthMm) }
-        } else {
-            edit { stopInk() }
-        }
-    }
-
     // A text box in the middle of the view (on its page), typed into at once
     private fun addTextBox() {
         val document = document ?: return
-        if (penOn) setPen(null, 0.0)
         val (page, x, y) = documentView.visibleCenter() ?: return
         documentView.restartKeyboardInput()
         lifecycleScope.launch {
@@ -2500,6 +2562,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             R.id.toolFile, R.id.toolShare, R.id.toolComments, R.id.toolSlideshow, R.id.toolEdit, R.id.toolPages, R.id.toolNavigation,
             R.id.toolSign, R.id.toolCoEditors
         )
+        private const val PEN_HINT = "pen_hint"
         const val UNSUPPORTED_FORMAT = -1
         const val WRITE_ERROR = -2
     }
