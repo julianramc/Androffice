@@ -122,7 +122,7 @@ jobs:
       - name: UI tests
         run: |
           docker run --rm --device /dev/kvm -v "$PWD":/src -w /src -e UI_TESTS ghcr.io/euro-office/android-emulator \
-              build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)"
+              build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)" $(cat .github/pruebas-ui.txt 2>/dev/null)
       - name: Images
         if: always()
         run: .github/pruebas-imagenes.sh build/work/ui-tests

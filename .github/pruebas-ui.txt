@@ -1,0 +1,1 @@
+build/tests/ui/docs-ink.sh
