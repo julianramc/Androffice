@@ -24,6 +24,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -328,7 +329,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     override fun cut() = this@BaseEditorActivity.copy(cut = true)
                     override fun copy() = this@BaseEditorActivity.copy(cut = false)
                     override fun paste() = editListener.onPaste()
-                }, loadFunctions = { onLoaded ->
+                }, showFilter = { dataUi.showFilter() }, loadFunctions = { onLoaded ->
                     lifecycleScope.launch { onLoaded(withContext(EditorEngine.dispatcher) { openedDocument.functions() }) }
                 })
                 sheetView.requestFocus()
@@ -1040,7 +1041,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val old = previous.sheet ?: return false
         return sheet.geometry == null && sheet.text == old.text && sheet.name == old.name && sheet.active == old.active &&
             listOf(sheet.c1, sheet.r1, sheet.c2, sheet.r2) == listOf(old.c1, old.r1, old.c2, old.r2) &&
-            sheet.sheets.map { it.name to it.hidden } == old.sheets.map { it.name to it.hidden } &&
+            sheet.sheets.map { it.name to it.hidden } == old.sheets.map { it.name to it.hidden } && sheet.filters == old.filters &&
             same(sheet.objects, old.objects) && sheet.cellFormat == old.cellFormat && sheet.warning == null
     }
 
@@ -1099,8 +1100,16 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         state.shownComments.firstOrNull()?.let { commentsUi?.showThread(it) }
         formsUi?.update(state)
         documentUi?.update(state)
+        state.sheet?.let { dataUi.filters = it.filters }
         val link = state.link?.takeIf { state.selection.isEmpty() }
-        showLink(link?.let { it.url.ifEmpty { it.anchor } }, link?.let { { edit { followLink() } } })
+        val editsText = isEditable() && editing && !fillsForms()
+        if (link == null && editsText && state.structure?.inEquation == true) {
+            showLinkBar(getString(Resources.string.editors_equation), Resources.drawable.ic_editor_equation, onOpen = null, onEdit = { editingTools.showEquation() })
+        } else {
+            // Places in the document (the contents' entries) aren't edited
+            showLink(link?.let { it.url.ifEmpty { it.anchor } }, link?.let { { edit { followLink() } } },
+                if (editsText && link?.url?.isNotEmpty() == true) ({ editingTools.showLink() }) else null)
+        }
         state.openUrl?.let { openUrl(it) }
     }
 
@@ -1388,8 +1397,40 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             ChartSettingsPanel(this, { command -> edit(command = command) }, panels, previewPicker), colorPicker, panels,
             chart = { drawingUi.chart },
             withGroups = editorsType != EditorsType.PDF,
+            withLayout = editorsType == EditorsType.DOCS || editorsType == EditorsType.PRESENTATION,
             chooseFill = if (editorsType == EditorsType.PDF) null else { back -> fillPanel.show(FillTarget.SHAPE, back) }
         )
+    }
+
+    // Links, equations, symbols, formats and so on
+    private val editingTools by lazy {
+        EditingToolsUi(
+            this, lifecycleScope, { document }, panels,
+            when {
+                isSpreadsheet -> EditingToolsUi.Kind.SPREADSHEET
+                editorsType == EditorsType.PRESENTATION -> EditingToolsUi.Kind.PRESENTATION
+                else -> EditingToolsUi.Kind.DOCUMENT
+            },
+            { command ->
+                spreadsheetUi?.enterPending()
+                edit(command = command)
+            },
+            type = ::typeText, clipboardText = { EditorClipboard.get(this)?.text }, brush = findViewById(R.id.toolPainter)
+        )
+    }
+
+    // Text at the cursor; in spreadsheets into the active cell, or the text of a selected shape
+    private fun typeText(text: String) {
+        val inShape = appliedState?.cursor != null
+        if (isSpreadsheet && !inShape) spreadsheetUi?.insertText(text) else edit { commitText(text) }
+    }
+
+    // Spreadsheets: sums, sorting and filters
+    private val dataUi by lazy {
+        DataUi(this, lifecycleScope, { document }, panels) { command ->
+            spreadsheetUi?.enterPending()
+            edit(command = command)
+        }
     }
 
     private val drawingUi by lazy {
@@ -1400,7 +1441,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             iconPicker,
             // Tables with a style: documents and presentations (spreadsheets' tables are cells)
             tablePicker = previewPicker.takeUnless { isSpreadsheet },
-            moreInsertItems = { menu -> documentUi?.addInsertItems(menu) },
+            moreInsertItems = { menu ->
+                editingTools.addInsertItems(menu)
+                documentUi?.addInsertItems(menu)
+            },
             // Text boxes take the typing at once (in spreadsheets at the active cell)
             insertTextBox = if (isSpreadsheet) {
                 { edit { insertTextBox(0, 0.0, 0.0) } }
@@ -1539,6 +1583,17 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         )
         findViewById<View>(R.id.toolFormat).isVisible = true
         findViewById<View>(R.id.toolFormat).setOnClickListener { showFormat() }
+        if (!fillsForms()) {
+            findViewById<View>(R.id.toolPainter).isVisible = true
+            val actions = listOfNotNull(commentAction()) + editingTools.selectionActions()
+            if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).cellActions = actions else documentView.selectionActions = actions
+        }
+        if (isSpreadsheet) {
+            findViewById<View>(R.id.toolSum).isVisible = true
+            findViewById<View>(R.id.toolSum).setOnClickListener { dataUi.showSumMenu(it) }
+            findViewById<View>(R.id.toolData).isVisible = true
+            findViewById<View>(R.id.toolData).setOnClickListener { dataUi.showDataMenu(it) }
+        }
         // Selected pictures, shapes and charts: "Format" in their menu too
         val formatAction = listOf(getString(Resources.string.editors_format) to { showFormat() })
         if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).drawingActions = formatAction else documentView.drawingActions = formatAction
@@ -1994,12 +2049,21 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private fun createLinkBar(): View = layoutInflater.inflate(R.layout.editor_link_bar, findViewById(R.id.editorRoot), false)
 
-    /** Shows the link (its address or place) with a button that opens it; hides it for null. */
-    private fun showLink(text: String?, onOpen: (() -> Unit)?) {
-        linkBar.isVisible = text != null && onOpen != null
-        if (text == null || onOpen == null) return
+    /** Shows the link (its address or place) with a button that opens it, and one that edits it; hides it for null. */
+    private fun showLink(text: String?, onOpen: (() -> Unit)?, onEdit: (() -> Unit)? = null) {
+        if (text == null || onOpen == null) linkBar.isVisible = false
+        else showLinkBar(text, Resources.drawable.ic_editor_link, onOpen, onEdit)
+    }
+
+    private fun showLinkBar(text: String, icon: Int, onOpen: (() -> Unit)?, onEdit: (() -> Unit)?) {
+        linkBar.isVisible = true
         linkBar.findViewById<TextView>(R.id.linkText).text = text
-        linkBar.findViewById<View>(R.id.linkOpen).setOnClickListener { onOpen() }
+        linkBar.findViewById<ImageView>(R.id.linkIcon).setImageResource(icon)
+        for ((id, action) in listOf(R.id.linkOpen to onOpen, R.id.linkEdit to onEdit)) {
+            val button = linkBar.findViewById<View>(id)
+            button.isVisible = action != null
+            button.setOnClickListener { action?.invoke() }
+        }
     }
 
     private fun openUrl(url: String) {

@@ -73,6 +73,8 @@ class SheetView @JvmOverloads constructor(
         fun onSelectRows(r1: Int, r2: Int)
         /** Long press on a column or row heading. */
         fun onHeadingMenu(isColumn: Boolean, index: Int)
+        /** The arrow at a filter's heading was tapped. */
+        fun onFilter(col: Int, row: Int)
         fun onResizeColumn(col: Int, widthMm: Double)
         fun onResizeRow(row: Int, heightMm: Double)
         /** Keyboard: moves the active cell by the offset; [extend] extends the selection instead. */
@@ -207,6 +209,8 @@ class SheetView @JvmOverloads constructor(
     private var grabY = 0f
     private var lastMoveTime = 0L
     private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private val filterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1 * density }
+    private val filterArrowSize = 22 * density
     private val toScreen = DrawingHandles.ToScreen { _, xMm, yMm -> android.graphics.PointF(viewX(xMm), viewY(yMm)) }
     private var actionMode: ActionMode? = null
 
@@ -343,6 +347,10 @@ class SheetView @JvmOverloads constructor(
                 listener.onTouchDrawing(TouchAction.DOWN, xMm, yMm, false)
                 listener.onTouchDrawing(TouchAction.UP, xMm, yMm, false)
                 drawingMenuAfterUpdate = true
+                return true
+            }
+            filterArrowAt(e.x, e.y)?.let { (col, row) ->
+                listener.onFilter(col, row)
                 return true
             }
             val (col, row) = cellAt(e.x, e.y) ?: return true
@@ -1227,6 +1235,7 @@ class SheetView @JvmOverloads constructor(
         }
         if (frozenWidth() > 0) canvas.drawLine(headerWidth + frozenWidth(), headerHeight, headerWidth + frozenWidth(), height.toFloat(), freezePaint)
         if (frozenHeight() > 0) canvas.drawLine(headerWidth, headerHeight + frozenHeight(), width.toFloat(), headerHeight + frozenHeight(), freezePaint)
+        drawFilterArrows(canvas)
         drawCommentMarks(canvas)
         foreignSelections.forEach { drawForeignSelection(canvas, it) }
         if (drawings.isEmpty()) {
@@ -1343,6 +1352,53 @@ class SheetView @JvmOverloads constructor(
         }
         canvas.drawRect(rect, selectionBorder)
         if (listener != null) canvas.drawCircle(rect.right, rect.bottom, handleRadius, handlePaint)
+    }
+
+    // The headings of filters have an arrow at their end, as in Excel; filled while it hides rows
+    private inline fun forEachFilterArrow(action: (col: Int, row: Int, box: RectF, filtered: Boolean) -> Unit) {
+        for (range in state?.filters?.ranges.orEmpty()) {
+            if (range.row >= geometry.rowCount) continue
+            val bottom = rowBottom(range.row)
+            for (col in range.firstCol..minOf(range.lastCol, geometry.colCount - 1)) {
+                val right = columnRight(col)
+                val left = viewX(geometry.cols[col])
+                if (right <= left) continue // hidden
+                val size = minOf(filterArrowSize, right - left, bottom - viewY(geometry.rows[range.row]))
+                action(col, range.row, RectF(right - size, bottom - size, right, bottom), col - range.firstCol in range.filtered)
+            }
+        }
+    }
+
+    private fun drawFilterArrows(canvas: Canvas) = forEachFilterArrow { _, _, box, filtered ->
+        val inset = box.width() * 0.1f
+        box.inset(inset, inset)
+        val corner = box.width() * 0.2f
+        filterPaint.style = Paint.Style.FILL
+        filterPaint.color = if (filtered) selectionBorder.color else cellBackground.color
+        canvas.drawRoundRect(box, corner, corner, filterPaint)
+        filterPaint.style = Paint.Style.STROKE
+        filterPaint.color = selectionBorder.color
+        canvas.drawRoundRect(box, corner, corner, filterPaint)
+        filterPaint.style = Paint.Style.FILL
+        filterPaint.color = if (filtered) cellBackground.color else selectionBorder.color
+        val arrow = Path().apply {
+            moveTo(box.left + box.width() * 0.25f, box.top + box.height() * 0.38f)
+            lineTo(box.left + box.width() * 0.75f, box.top + box.height() * 0.38f)
+            lineTo(box.centerX(), box.top + box.height() * 0.68f)
+            close()
+        }
+        canvas.drawPath(arrow, filterPaint)
+    }
+
+    // With room for the finger, but not over the whole of a narrow heading
+    private fun filterArrowAt(x: Float, y: Float): Pair<Int, Int>? {
+        if (x < headerWidth || y < headerHeight) return null
+        val room = 8 * density
+        forEachFilterArrow { col, row, box, _ ->
+            val left = maxOf(box.left - room, viewX(geometry.cols[col]))
+            if (x in left..box.right && y in viewY(geometry.rows[row])..box.bottom && y >= box.top - room) return col to row
+        }
+        return null
     }
 
     // Commented cells: a triangle in their top right corner, as in Excel

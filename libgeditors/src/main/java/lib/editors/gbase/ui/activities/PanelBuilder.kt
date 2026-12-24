@@ -331,11 +331,7 @@ internal abstract class PanelBuilder<F>(protected val context: Context) {
             }
             Accessibility.toggle(this)
             setOnClickListener { onClick() }
-            updaters += {
-                isSelected = isOn(it)
-                background = if (isSelected) filled(dp(18)) else outline(dp(18))
-                setTextColor(ContextCompat.getColor(context, if (isSelected) Resources.color.editors_accent else Resources.color.editors_icon))
-            }
+            updaters += { mark(this, isOn(it)) }
             background = outline(dp(18))
         }.also {
             addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -344,6 +340,13 @@ internal abstract class PanelBuilder<F>(protected val context: Context) {
                 bottomMargin = dp(6)
             })
         }
+
+    /** Shows whether a [choice] is the current one. */
+    protected fun mark(choice: TextView, isOn: Boolean) {
+        choice.isSelected = isOn
+        choice.background = if (isOn) filled(dp(18)) else outline(dp(18))
+        choice.setTextColor(ContextCompat.getColor(context, if (isOn) Resources.color.editors_accent else Resources.color.editors_icon))
+    }
 
     // A row of color swatches; "" is automatic or none
     protected fun LinearLayout.colors(colors: List<String>, current: (F) -> String, onColor: (String?) -> Unit) {

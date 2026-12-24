@@ -40,6 +40,16 @@
         <ImageButton android:id="@+id/toolFormat" style="@style/EditorToolButton"
             android:contentDescription="@string/editors_format" android:src="@drawable/ic_editor_format"
             android:visibility="gone" />
+        <!-- Spreadsheets: sums, sorting and filters -->
+        <ImageButton android:id="@+id/toolSum" style="@style/EditorToolButton"
+            android:contentDescription="@string/editors_sum" android:src="@drawable/ic_editor_sum"
+            android:visibility="gone" />
+        <ImageButton android:id="@+id/toolData" style="@style/EditorToolButton"
+            android:contentDescription="@string/editors_data" android:src="@drawable/ic_editor_filter"
+            android:visibility="gone" />
+        <ImageButton android:id="@+id/toolPainter" style="@style/EditorToolButton"
+            android:contentDescription="@string/editors_painter" android:src="@drawable/ic_editor_painter"
+            android:visibility="gone" />
         <ImageButton android:id="@+id/toolBold" style="@style/EditorToolButton"
             android:contentDescription="@string/editors_bold" android:src="@drawable/ic_editor_bold" />
         <ImageButton android:id="@+id/toolItalic" style="@style/EditorToolButton"

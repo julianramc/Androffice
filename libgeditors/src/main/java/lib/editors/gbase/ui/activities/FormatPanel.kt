@@ -13,6 +13,7 @@ import lib.editors.base.engine.EditorState
 import lib.editors.base.engine.FillTarget
 import lib.editors.base.engine.ListKind
 import lib.editors.base.engine.ParagraphOption
+import lib.editors.base.engine.TextCase
 import lib.editors.base.engine.TextFormat
 import lib.editors.resources.R as Resources
 import lib.toolkit.base.managers.utils.EditorDictionaries
@@ -213,6 +214,12 @@ internal class FormatPanel(
             }
         }
         action(Resources.string.editors_table_style) { chooseStyle(::open) }
+        caption(Resources.string.editors_cells_fill_color)
+        colorRow(Resources.string.editors_cells_fill_color, Resources.string.editors_color_none) { color -> edit { setTableCellFill(color) } }
+        caption(Resources.string.editors_cells_borders)
+        scrollRow {
+            group { for ((icon, label, kind) in TABLE_BORDERS) icon(icon, label) { edit { setTableBorders(kind) } } }
+        }
         scrollRow {
             button(context.getString(Resources.string.editors_doc_merge_cells)) { table("merge") }
             button(context.getString(Resources.string.editors_doc_split_cell)) { table("split") }
@@ -267,6 +274,11 @@ internal class FormatPanel(
             scrollRow {
                 choice(context.getString(Resources.string.editors_format_all_caps), { it.caps }) { edit { setCaps(!format.caps) } }
                 choice(context.getString(Resources.string.editors_format_small_caps), { it.smallCaps }) { edit { setSmallCaps(!format.smallCaps) } }
+            }
+        }
+        action(Resources.string.editors_case) {
+            panels.choose(context.getString(Resources.string.editors_case), TEXT_CASES.map { context.getString(it.first) }, selected = -1, onBack = ::open) { index ->
+                edit { changeCase(TEXT_CASES[index].second) }
             }
         }
         // Spell checking goes by it
@@ -480,6 +492,16 @@ internal class FormatPanel(
             Triple(Alignment.LEFT, Resources.drawable.ic_editor_align_left, Resources.string.editors_align_left),
             Triple(Alignment.CENTER, Resources.drawable.ic_editor_align_center, Resources.string.editors_align_center),
             Triple(Alignment.RIGHT, Resources.drawable.ic_editor_align_right, Resources.string.editors_align_right)
+        )
+        val TABLE_BORDERS = listOf(
+            Triple(Resources.drawable.ic_editor_border_all, Resources.string.editors_cells_borders_all, "all"),
+            Triple(Resources.drawable.ic_editor_border_outer, Resources.string.editors_cells_borders_outer, "outer"),
+            Triple(Resources.drawable.ic_editor_border_inner, Resources.string.editors_cells_borders_inner, "inner"),
+            Triple(Resources.drawable.ic_editor_border_none, Resources.string.editors_cells_borders_none, "none")
+        )
+        val TEXT_CASES = listOf(
+            Resources.string.editors_case_sentence to TextCase.SENTENCE, Resources.string.editors_case_lower to TextCase.LOWER,
+            Resources.string.editors_case_upper to TextCase.UPPER, Resources.string.editors_case_words to TextCase.EACH_WORD
         )
         const val INDENT_STEP_MM = 2.5
         const val MAX_INDENT_MM = 100.0

@@ -153,6 +153,16 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_eraser.xml",
     "libresources/src/main/res/drawable/ic_editor_marker.xml",
     "libresources/src/main/res/drawable/ic_editor_touch.xml",
+    "libresources/src/main/res/drawable/ic_editor_equation.xml",
+    "libresources/src/main/res/drawable/ic_editor_symbol.xml",
+    "libresources/src/main/res/drawable/ic_editor_painter.xml",
+    "libresources/src/main/res/drawable/ic_editor_sum.xml",
+    "libresources/src/main/res/drawable/ic_editor_filter.xml",
+    "libresources/src/main/res/drawable/ic_editor_sort.xml",
+    "libresources/src/main/res/drawable/ic_editor_rotate.xml",
+    "libresources/src/main/res/drawable/ic_editor_handwriting.xml",
+    "libresources/src/main/res/drawable/ic_editor_case.xml",
+    "libresources/src/main/res/drawable/ic_editor_date.xml",
     "libresources/src/main/res/drawable/ic_editor_up.xml"
 ]
 SPDX-FileCopyrightText = "Google LLC"

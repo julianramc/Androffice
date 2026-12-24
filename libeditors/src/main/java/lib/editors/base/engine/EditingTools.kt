@@ -25,14 +25,15 @@ enum class TextCase(val value: Int) { SENTENCE(0), LOWER(1), UPPER(2), EACH_WORD
 /** How text goes around a picture or shape, with sdkjs' values (Asc.c_oAscWrapStyle2). */
 enum class DrawingWrap(val value: Int) { INLINE(0), SQUARE(1), TOP_AND_BOTTOM(4), BEHIND(5), IN_FRONT(6) }
 
-/** The selected picture's or shape's place in the text ([wrap]; null for another one, or outside documents), size in mm and angle. */
-data class DrawingLayout(val wrap: DrawingWrap?, val widthMm: Double, val heightMm: Double, val angle: Int) {
+/** The selected picture's or shape's place in the text of a document ([inText]; [wrap] null for another one), size in mm and angle. */
+data class DrawingLayout(val inText: Boolean, val wrap: DrawingWrap?, val widthMm: Double, val heightMm: Double, val angle: Int) {
 
     companion object {
         fun parse(json: String): DrawingLayout? {
             if (json.isEmpty() || json == "null") return null
             val root = JSONObject(json)
             return DrawingLayout(
+                !root.isNull("wrap"),
                 DrawingWrap.entries.firstOrNull { it.value == root.optInt("wrap", -1) },
                 root.optDouble("width", 0.0), root.optDouble("height", 0.0), root.optInt("angle")
             )
