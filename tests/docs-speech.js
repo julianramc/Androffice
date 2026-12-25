@@ -46,7 +46,9 @@ t.run("a paragraph over two pages", function () {
 	t.ok("whole on the page it starts on", long.text.indexOf("word1199") > 0);
 	t.eq("not again on the next", second.length, 0);
 	var end = areas(long, long.text.length - 8, long.text.length);
-	t.eq("its end is on the next page", end[0].page, 1);
+	t.ok("its end is on another page: " + end[0].page, end[0].page > 0);
+	t.eq("it starts on the first", eoEngine.speechPage(long.id), "0");
+	t.eq("gone", eoEngine.speechPage("nothing"), "-1");
 	eoEngine.undo();
 });
 t.run("what was deleted with tracked changes isn't read", function () {
@@ -64,7 +66,8 @@ t.run("a text box", function () {
 	eoEngine.enterText("In the box");
 	var box = blocks(0).filter(function (block) { return block.text === "In the box"; });
 	t.eq("read once", box.length, 1);
-	t.ok("where it is", areas(box[0], 0, 2)[0].points[1] > 100);
+	var cursor = t.state().cursor, area = areas(box[0], 0, 10)[0];
+	t.ok("where the cursor is after it: " + JSON.stringify([area, cursor]), Math.abs(area.points[2] - cursor.x1) < 0.5 && Math.abs(area.points[3] - cursor.y1) < 1.5);
 	t.eq("starts in it", JSON.parse(eoEngine.speechStart()).id, box[0].id);
 });
 t.done();

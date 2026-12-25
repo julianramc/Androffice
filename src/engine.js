@@ -4849,6 +4849,12 @@ window["eoStartEngine"] = function () {
 			return "[]";
 		return areasOf(paragraph, start, end, page);
 	};
+	// The page a block starts on now (documents laid out for another width have others); -1 if it is gone
+	engine["speechPage"] = function (id) {
+		var paragraph = AscCommon.g_oTableId.Get_ById(id);
+		return String(!isPresentation && paragraph && paragraph.IsParagraph && paragraph.IsParagraph() && paragraph.IsUseInDocument() ?
+			paragraph.GetAbsolutePage(0) : -1);
+	};
 	// Where to start: {page, id, offset} of the cursor or the selection's start; without one the
 	// slide shown (id "")
 	engine["speechStart"] = function () {

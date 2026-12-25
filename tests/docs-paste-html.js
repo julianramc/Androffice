@@ -74,15 +74,15 @@ t.run("a link", function () {
 	eoEngine.keyDown(13, false, false);
 	paste("<p>see <a href='https://example.com/a?b=1&amp;c=2'>the page</a></p>");
 	// In whatever the cursor was
-	var links = [], all = [];
-	logicDocument.GetAllParagraphs().forEach(function (paragraph) {
-		all.push(paragraph.Content.map(function (item) { return item.constructor.name + "'" + (item.GetText ? item.GetText() : "") + "'"; }).join("+"));
-		paragraph.Content.forEach(function (item) {
+	var links = [];
+	var all = logicDocument.GetAllParagraphs().map(function (paragraph) {
+		return paragraph.Content.map(function (item) {
 			if (item.GetValue && item.GetToolTip)
 				links.push(item.GetValue());
-		});
+			return item.Type + (item.GetText ? JSON.stringify(item.GetText()) : "");
+		}).join("+");
 	});
-	t.ok("text: " + all.join(" / "), links.length === 1);
+	t.ok("one link: " + all.slice(-6).join(" / "), links.length === 1);
 	t.eq("its address", links.join(), "https://example.com/a?b=1&c=2");
 });
 t.run("a picture", function () {

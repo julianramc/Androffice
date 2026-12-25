@@ -11,12 +11,13 @@ t.run("the slides' texts", function () {
 	eoEngine.enterText("Three");
 	var read = blocks(1).filter(function (block) { return block.text === "One two" || block.text === "Three"; });
 	t.eq("a paragraph each", read.map(function (block) { return block.text; }).join("|"), "One two|Three");
+	var cursor = t.state().cursor;
 	var start = JSON.parse(eoEngine.speechStart());
 	t.eq("starts at the cursor", [start.page, start.id === read[1].id, start.offset].join(), "1,true,5");
 	eoEngine.gotoSlide(0);
 	var area = JSON.parse(eoEngine.speechAreas(1, read[0].id, 4, 7));
 	t.eq("the area on its own slide", [area.length, area[0].page].join(), "1,1");
-	t.ok("where the box is", area[0].points[0] > 60 && area[0].points[1] > 30);
+	t.ok("above the cursor: " + JSON.stringify([area, cursor]), area[0].points[7] <= cursor.y1 + 0.5 && cursor.y1 - area[0].points[7] < 5 && Math.abs(area[0].points[0] - cursor.x1) < 30);
 	start = JSON.parse(eoEngine.speechStart());
 	t.eq("without a cursor, the slide shown", [start.page, start.id].join(), "0,");
 });
