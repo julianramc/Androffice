@@ -2149,6 +2149,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 inkUi?.onPenSeen()
                 hintPen()
             }
+            onPenDown = { if (inkUi?.finishTap() == true) Log.i(TAG, "a tool was tapped just before the pen") }
         }
     }
 

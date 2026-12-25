@@ -32,6 +32,9 @@ class PenFilter(
     /** Called when a pen is used for the first time. */
     var onPenSeen: (() -> Unit)? = null
 
+    /** Called when a pen touches, before the views get it. */
+    var onPenDown: (() -> Unit)? = null
+
     fun onTouch(event: MotionEvent): Boolean {
         val pen = withStandardAction(event)
         if (pen != null) {
@@ -83,6 +86,7 @@ class PenFilter(
                 val first = !guard.penSeen
                 if (guard.penDown(event.eventTime)) cancelFingers()
                 if (first) onPenSeen?.invoke()
+                onPenDown?.invoke()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> guard.penUp(event.eventTime)
         }

@@ -1,5 +1,6 @@
 package lib.editors.gbase.ui.activities
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -7,7 +8,9 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -23,6 +26,7 @@ import lib.editors.gbase.ink.InkInput
 import lib.editors.gbase.ink.InkPen
 import lib.editors.gbase.ink.InkStroke
 import lib.editors.gbase.ink.InkTool
+import lib.editors.gbase.ink.TapOrder
 import java.text.NumberFormat
 import lib.editors.resources.R as Resources
 
@@ -55,6 +59,7 @@ internal class InkUi(
     // The tool whose color and width show while erasing
     private var lastPen = InkTool.PEN
 
+    private val taps = TapOrder()
     private val toolButtons = mutableMapOf<InkTool, View>()
     private val colorDots = mutableListOf<View>()
     private lateinit var widthButton: ImageView
@@ -84,7 +89,7 @@ internal class InkUi(
             divider()
             repeat(COLORS) { index ->
                 colorDots += View(context).apply {
-                    setOnClickListener { setColor(colors()[index]) }
+                    onTap { setColor(colors()[index]) }
                     addView(this, LinearLayout.LayoutParams(dp(36), dp(48)))
                 }
             }
@@ -147,6 +152,14 @@ internal class InkUi(
     // The pen on the document
 
     override fun onStart() = open()
+
+    /** The pen touches: a tool tapped just before counts for it. True if one was still to be chosen. */
+    fun finishTap(): Boolean {
+        if (!taps.finish()) return false
+        // Its click was already waiting
+        bar.post { taps.delivered() }
+        return true
+    }
 
     override fun onStroke(stroke: InkStroke, onDone: (Boolean) -> Unit) {
         hasDrawn = true
@@ -258,8 +271,19 @@ internal class InkUi(
         setPadding(padding, padding, padding, padding)
         imageTintList = ContextCompat.getColorStateList(context, Resources.color.editors_tool_icon)
         setBackgroundResource(R.drawable.editor_tool_background)
-        setOnClickListener { onClick() }
+        onTap(onClick)
         this@button.addView(this, LinearLayout.LayoutParams(dp(48), dp(48)))
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // The click stays the view's
+    private fun View.onTap(action: () -> Unit) {
+        setOnTouchListener { _, event ->
+            val isTap = event.actionMasked == MotionEvent.ACTION_UP && event.x >= 0 && event.y >= 0 && event.x < width && event.y < height &&
+                event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()
+            if (isTap) taps.lifted(action)
+            false
+        }
+        setOnClickListener { taps.clicked(action) }
     }
 
     private fun ViewGroup.divider() = addView(View(context).apply {
