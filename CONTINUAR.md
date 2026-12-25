@@ -295,7 +295,7 @@ Android solo actualiza una app con otra que tenga el mismo certificado. La compi
 5. **El certificado** de la contraseña del usuario está en `build/signing-certificate.sha256` (es público, viene en cada APK).
    Con otra contraseña la corrida se detiene, en vez de dar un APK que no se instala encima. Solo cambiarlo si el usuario
    perdió la contraseña y acepta desinstalar una vez.
-6. GitHub lee el secreto cuando se lanza la corrida: si se cambia, hay que lanzar una nueva, no repetir la anterior.
+6. Una corrida lanzada antes de guardar el secreto no lo ve, aunque firme después: tras cambiarlo, lanzar una nueva.
 
 **Lo que hay que saber:** la contraseña es la llave. Quien la tenga o la adivine puede firmar una actualización falsa, y cualquiera
 puede probar contraseñas contra un APK publicado; por eso debe ser larga. GitHub no la vuelve a mostrar: el usuario la guarda en su
@@ -303,4 +303,6 @@ gestor de contraseñas. Si se pierde pero sigue en GitHub, todo sigue funcionand
 versión tendrá otra firma y habrá que desinstalar una vez más. Nunca pedirla ni escribirla en un chat, un commit o un registro.
 
 **Pruebas:** `python3 -m unittest discover -s build/tests/scripts` (10 pruebas: los valores oficiales de RFC 6979, `openssl` y el
-guion de firma), también en CI.
+guion de firma), también en CI. En un emulador con Android 14, un APK se instaló encima del de otra compilación, firmados los
+dos con la contraseña del usuario: los datos siguieron, la app abrió y un APK con otra firma fue rechazado. Primer APK con la
+firma fija: corrida 51708890694 de CI, commit `c296bd545`.
