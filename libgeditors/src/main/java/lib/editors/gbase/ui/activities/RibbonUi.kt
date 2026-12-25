@@ -137,6 +137,11 @@ internal class RibbonUi(
         if (tab != RibbonTab.HOME && host.menuState() != shownMenu) menu(tab)
     }
 
+    /** The tab's items anew, after something they show changed without a command. */
+    fun refresh() {
+        if (isShown && tab != RibbonTab.HOME) menu(tab)
+    }
+
     // ---------------------------------------------------------------------------------
     // The first tab
 

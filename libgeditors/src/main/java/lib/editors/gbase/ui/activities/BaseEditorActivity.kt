@@ -1321,6 +1321,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         } ?: RibbonFormat.of(textFormat))
         searchBar?.update(state.search)
         slidesUi?.update(state)
+        if (rulerCreated) rulerUi.update()
         drawingUi.chart = state.chart
         commentsUi?.onState()
         // Tapped commented text, a PDF annotation with a comment: the comment
@@ -1378,6 +1379,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             applyMobileView()
         }
         documentUi?.mobileView = state.mobileView
+        adaptRuler()
         updateInk()
         if (state.mobileView == mobileViewWanted) {
             mobileViewPending = false
@@ -1860,6 +1862,36 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private var ribbon: RibbonUi? = null
 
+    private val rulerUi by lazy { RulerUi(this, documentView, { onLoaded -> read({ ruler() }, onLoaded) }) { command -> edit(command = command) } }
+
+    // Shown on wide windows unless it was hidden; on others once it is chosen
+    private var rulerChosen: Boolean
+        get() = viewPreferences.getBoolean(RULER, Ribbon.fits(resources.configuration.screenWidthDp))
+        set(value) = viewPreferences.edit().putBoolean(RULER, value).apply()
+
+    // It is for the pages: mobile view has none
+    private val canUseRuler get() = documentUi != null && editing && !documentView.continuous
+
+    private fun adaptRuler() {
+        if (documentUi == null) return
+        val configuration = resources.configuration
+        val shown = canUseRuler && rulerChosen
+        if (!shown && !rulerCreated) return
+        rulerCreated = true
+        rulerUi.show(shown, withVertical = Ribbon.fits(configuration.screenWidthDp) && configuration.screenHeightDp >= VERTICAL_RULER_DP)
+    }
+
+    private var rulerCreated = false
+
+    private fun addRulerItem(menu: Menu) {
+        if (!canUseRuler) return
+        menu.item(getString(Resources.string.editors_ruler), Resources.drawable.ic_editor_ruler) {
+            rulerChosen = !rulerChosen
+            adaptRuler()
+            ribbon?.refresh()
+        }.checked(rulerChosen)
+    }
+
     // Which of the two shows; again after another width, and when editing or the pens start or end
     private fun adaptToolbar() {
         val toolbar = findViewById<View?>(R.id.editorToolbar) ?: return
@@ -1873,6 +1905,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val ribbon = ribbon
         if (ribbon != null && ribbon.isShown != wide) ribbon.isShown = wide
         if (editing) toolbar.isVisible = !wide && inkUi?.isShown != true
+        adaptRuler()
     }
 
     private fun createRibbon() = RibbonUi(
@@ -1895,7 +1928,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             override fun showDataMenu(anchor: View) = dataUi.showDataMenu(anchor)
             override fun fillMenu(tab: RibbonTab, menu: Menu) = fillRibbon(tab, menu)
             override fun menuState(): Any = listOf(
-                appliedState?.structure?.trackChanges, mobileViewWanted, commentsUi?.canComment, spellCheckOn, dataUi.filters.copy(ranges = emptyList())
+                appliedState?.structure?.trackChanges, mobileViewWanted, canUseRuler, commentsUi?.canComment, spellCheckOn, dataUi.filters.copy(ranges = emptyList())
             )
         }
     ) { command -> edit(command = command) }
@@ -1927,6 +1960,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 if (canUseMobileView()) {
                     item(Resources.string.editors_doc_mobile_view, Resources.drawable.ic_editor_mobile_view) { toggleMobileView() }.checked(mobileViewWanted)
                 }
+                addRulerItem(menu)
                 if (!isSpreadsheet) item(Resources.string.editors_page_colors, Resources.drawable.ic_editor_night) { choosePageColors() }
             }
             RibbonTab.REVIEW -> {
@@ -2707,6 +2741,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                         isChecked = mobileViewChosen
                     }
                 }
+                addRulerItem(menu)
                 documentUi?.addDocumentItems(menu)
                 if (!isSpreadsheet) item(Resources.string.editors_page_colors, Resources.drawable.ic_editor_night) { choosePageColors() }
                 item(Resources.string.editors_keep_screen_on, Resources.drawable.ic_editor_screen_on) { keepsScreenOn = !keepsScreenOn }.apply {
@@ -2975,6 +3010,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             R.id.toolSign, R.id.toolCoEditors
         )
         private const val PEN_HINT = "pen_hint"
+        private const val RULER = "ruler"
+        // With less height the page needs it
+        private const val VERTICAL_RULER_DP = 600
         const val UNSUPPORTED_FORMAT = -1
         const val WRITE_ERROR = -2
     }

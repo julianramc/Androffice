@@ -610,6 +610,33 @@ class DocumentView @JvmOverloads constructor(
         return PagePoint(page, (x - pageLeft()) / scale, (y - pageTop(page)) / scale)
     }
 
+    /** For the rulers: places on a page on this view, and how many pixels a millimeter has there. */
+    fun viewX(page: Int, xMm: Double): Float = if (page in pageSizes.indices) screenX(page, xMm) else 0f
+
+    fun viewY(page: Int, yMm: Double): Float = if (page in pageSizes.indices) screenY(page, yMm) else 0f
+
+    fun pixelsPerMm(page: Int): Double = if (page in pageSizes.indices) scale(page) else 1.0
+
+    /** The pages are drawn anew: they were scrolled, zoomed or changed. */
+    var onMoved: (() -> Unit)? = null
+
+    /** A line over the whole page, down ([vertical]) or across it at [mm], with a [text]: where a ruler's handle goes. */
+    data class Guide(val page: Int, val mm: Double, val vertical: Boolean, val text: String)
+
+    var guide: Guide? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private fun drawGuide(canvas: Canvas, guide: Guide) {
+        if (guide.page !in pageSizes.indices) return
+        if (guide.vertical) screenX(guide.page, guide.mm).let { canvas.drawLine(it, 0f, it, height.toFloat(), handlePaint) }
+        else screenY(guide.page, guide.mm).let { canvas.drawLine(0f, it, width.toFloat(), it, handlePaint) }
+        drawHint(canvas, guide.text)
+    }
+
     private fun screenX(page: Int, xMm: Double): Float = (pageLeft() + xMm * scale(page)).toFloat()
 
     private fun screenY(page: Int, yMm: Double): Float = (pageTop(page) + yMm * scale(page)).toFloat()
@@ -1660,6 +1687,8 @@ class DocumentView @JvmOverloads constructor(
         ink.draw(canvas, pageColors::apply)
         drawEditorState(canvas)
         pinchFactor?.let { drawTextScaleHint(canvas, pinchedTextScale(it)) }
+        guide?.let { drawGuide(canvas, it) }
+        onMoved?.invoke()
     }
 
     private fun drawEditorState(canvas: Canvas) {
