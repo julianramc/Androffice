@@ -1,12 +1,12 @@
 ## What this repo is
 
-editors-engine is the engine of the Euro-Office mobile editors: C++ that runs current sdkjs in core's doctrenderer (V8) and draws pages with core's graphics engine, plus the JavaScript that drives sdkjs (`src/engine.js`, `src/pdf.js`). The Android app ([editors-android](https://github.com/Euro-Office/editors-android)) and the iOS app ([editors-ios](https://github.com/Euro-Office/editors-ios)) share it. It is a submodule of [MobileEditors](https://github.com/Euro-Office/MobileEditors), which pins core and sdkjs.
+editors-engine is the engine of the Euro-Office mobile editors: C++ that runs current sdkjs in core's doctrenderer (V8) and draws pages with core's graphics engine, plus the JavaScript that drives sdkjs (`src/engine.js`, `src/pdf.js`, `src/html.js`). The Android app ([editors-android](https://github.com/Euro-Office/editors-android)) and the iOS app ([editors-ios](https://github.com/Euro-Office/editors-ios)) share it. It is a submodule of [MobileEditors](https://github.com/Euro-Office/MobileEditors), which pins core and sdkjs.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| `src/` | `eo::Document`, `eo::DrawingDocument`, `eo::Speller` and the sdkjs side (`engine.js`, `pdf.js`) |
+| `src/` | `eo::Document`, `eo::DrawingDocument`, `eo::Speller` and the sdkjs side (`engine.js`, `pdf.js`, `html.js`) |
 | `tests/` | Regression tests on document-templates' samples (`run.sh`, with `eo-render`) |
 | `tools/render.cpp` | `eo-render`: desktop check tool and REPL (`EO_REPL=1`) |
 | `tools/coedit/` | Co-editing check against a Document Server (Node, Playwright) |

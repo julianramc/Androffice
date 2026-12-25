@@ -15,6 +15,7 @@ The apps talk to the engine through `eo::Document` (C++) and the commands of `en
 | `src/Document.h/.cpp` | `eo::Document`: open a document (x2t converts it, sdkjs lays it out), page count and sizes, draw a tile into a pixel buffer, save |
 | `src/engine.js` | Runs in sdkjs after opening (embedded as `engine_js.h`): leaves docbuilder's builder mode, lays out the document, draws tiles |
 | `src/pdf.js` | Runs after `engine.js` for PDFs (embedded as `pdf_js.h`): sdkjs' PDF editor in the engine, see [PDFs](#pdfs) |
+| `src/html.js` | Runs before `engine.js` (embedded as `html_js.h`): the clipboard as HTML, see [Clipboard](#clipboard) |
 | `src/DrawingDocument.h/.cpp` | `eo::DrawingDocument`: PDF, XPS and DjVu through core's readers (PdfFile, XpsFile, DjVuFile), no sdkjs: pages, tiles, PDF passwords; the pages under sdkjs' PDF editor and saving its changes |
 | `tools/render.cpp` | Desktop check: renders page 1 whole and from tiles, compares both and saves PNGs |
 
@@ -76,6 +77,16 @@ Opening, after the first start (which unpacks the runtime and indexes the fonts,
 - **Editing.** The web cell editor (`CellEditor`) and the events controller depend on the DOM, so cells are edited in a native field and committed with `WorksheetView._saveCellValueAfterEdit(range, [Fragment])`, the cell editor's own commit (formulas, recalculation and undo work). `selectCells(..., enterText)` enters and moves in one command, so the state reports both.
 - **Commands.** `selectCells`, `setCellText`, `clearCells`, `setActiveSheet`, the toolbar commands (`asc_setCellBold`, `asc_setCellAlign`, ... with the paragraph alignment values), undo/redo, copy/cut/paste and saving (xlsx, xlsm, xltx, xltm, ods, ots, csv). `getState` has the fields of the text editors' state plus `sheet`.
 - **Known:** wrapped text in a row with a fixed height runs into the next row (the print path doesn't clip it); a single page of a very large sheet (thousands of pixels each way) loses table styles, which tiles don't.
+
+## Clipboard
+
+`eoEngine.copy` gives the text, sdkjs' own format (nothing gets lost between documents), the names of the pictures' files in the images directory and HTML for other apps, in which pictures are `eo-image:<file>` for the app to put in. `eoEngine.paste(text, internal, html, pictures)` takes them back; `pictures` has the names that another document's pictures got in this one.
+
+sdkjs pastes HTML from the elements of a browser's page, which the engine hasn't: `html.js` parses it into elements with what sdkjs asks of them (names, attributes, computed styles from the tags, `<style>` rules and `style` attributes, sizes), and sdkjs' paste does the rest, as in the web editors. Scripts, frames and pictures by address are left out; pictures given as data become files of the document (`takeImage`). x2t could convert HTML too, but it turns each inline style into a named style of the document.
+
+## Reading aloud
+
+`eoEngine.speechBlocks(page)` gives the paragraphs that start on a page or slide with their list numbers (also in tables and text boxes), `speechAreas(page, id, start, end)` the area of a part of one, `speechStart()` the cursor's place and `speechPage(id)` where a paragraph is now; spreadsheets have `speechRows(r1, r2, c1, c2)` and `speechRange()`. None of them moves the cursor. The voice is the app's.
 
 ## PDFs
 
