@@ -215,9 +215,7 @@ internal class ReadAloud(
 
     override val title get() = host.name
     override val isPlaying get() = player?.isPlaying == true
-    override val open: Intent
-        get() = Intent(activity, activity.javaClass)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+    override val open: Intent get() = ReadAloudOpenActivity.intent(activity, activity.taskId)
 
     override fun play() {
         interrupted = false

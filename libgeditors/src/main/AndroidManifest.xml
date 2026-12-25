@@ -34,6 +34,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback"
             android:process=":second" />
+        <activity
+            android:name="lib.editors.gbase.ui.speech.ReadAloudOpenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
     </application>
 
 </manifest>

@@ -38,6 +38,9 @@ internal open class ReadAloudService : Service() {
         fun stop()
     }
 
+    // Both windows may be read: one goes on when the other is paused
+    protected open val notificationId = 7301
+
     private lateinit var session: MediaSession
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -87,8 +90,8 @@ internal open class ReadAloudService : Service() {
         val reading = controls
         // Started as a service in the foreground, it has to show as one even if it ends at once
         val notification = notification(reading)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        else startForeground(NOTIFICATION, notification)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        else startForeground(notificationId, notification)
         if (reading == null) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -119,7 +122,7 @@ internal open class ReadAloudService : Service() {
             .setOngoing(reading?.isPlaying == true)
         if (reading == null) return builder.build()
         return builder
-            .setContentIntent(PendingIntent.getActivity(this, 0, reading.open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(PendingIntent.getActivity(this, notificationId, reading.open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setDeleteIntent(command(STOP))
             .addAction(action(Resources.drawable.ic_editor_skip_previous, Resources.string.editors_read_aloud_previous, PREVIOUS))
             .addAction(
@@ -142,7 +145,6 @@ internal open class ReadAloudService : Service() {
     companion object {
         private const val TAG = "ReadAloud"
         private const val CHANNEL = "read_aloud"
-        private const val NOTIFICATION = 7301
         private const val PLAY = "play"
         private const val PAUSE = "pause"
         private const val NEXT = "next"
@@ -172,4 +174,6 @@ internal open class ReadAloudService : Service() {
 }
 
 /** The one of the second window's process. */
-internal class ReadAloudSecondService : ReadAloudService()
+internal class ReadAloudSecondService : ReadAloudService() {
+    override val notificationId = 7302
+}
