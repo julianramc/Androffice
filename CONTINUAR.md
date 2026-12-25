@@ -28,7 +28,7 @@ Actualiza la sección "Estado" al terminar cada paso.
     (ver "Fase 7, subfase 1: cómo quedó"). Compilada en GitHub Actions: falta probarla con un S Pen de verdad y la
     confirmación del usuario.
   - [ ] Subfase 2, firma fija del APK: cada versión se instala encima de la anterior, sin perder datos (ver "Fase 7,
-    subfase 2: cómo quedó"). Falta que el usuario guarde su contraseña en GitHub y la confirme.
+    subfase 2: cómo quedó"). El usuario ya guardó su contraseña en GitHub (24 dic 2026). Falta su confirmación.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -292,8 +292,10 @@ Android solo actualiza una app con otra que tenga el mismo certificado. La compi
    (`-sin-firma-fija.apk`), un aviso y el resumen de la corrida. Con una contraseña fácil (menos de 20 caracteres o de 10
    distintos) la corrida se detiene antes de compilar.
 4. **En el PC**: `build/scripts/sign-apk.sh archivo.apk` pide la contraseña y firma igual que GitHub.
-5. **Después de la primera corrida firmada**: guardar el certificado que muestra su resumen (es público) en
-   `build/signing-certificate.sha256`. Desde ahí, otra contraseña detiene la corrida en vez de dar un APK que no se instala.
+5. **El certificado** de la contraseña del usuario está en `build/signing-certificate.sha256` (es público, viene en cada APK).
+   Con otra contraseña la corrida se detiene, en vez de dar un APK que no se instala encima. Solo cambiarlo si el usuario
+   perdió la contraseña y acepta desinstalar una vez.
+6. GitHub lee el secreto cuando se lanza la corrida: si se cambia, hay que lanzar una nueva, no repetir la anterior.
 
 **Lo que hay que saber:** la contraseña es la llave. Quien la tenga o la adivine puede firmar una actualización falsa, y cualquiera
 puede probar contraseñas contra un APK publicado; por eso debe ser larga. GitHub no la vuelve a mostrar: el usuario la guarda en su
