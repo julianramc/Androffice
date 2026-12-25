@@ -82,6 +82,8 @@ class SheetView @JvmOverloads constructor(
         fun onSelectRows(r1: Int, r2: Int)
         /** Long press on a column or row heading. */
         fun onHeadingMenu(isColumn: Boolean, index: Int)
+        /** The arrow at a filter's heading was tapped. */
+        fun onFilter(col: Int, row: Int)
         fun onResizeColumn(col: Int, widthMm: Double)
         fun onResizeRow(row: Int, heightMm: Double)
         /** Keyboard: moves the active cell by the offset; [extend] extends the selection instead. */
@@ -219,6 +221,8 @@ class SheetView @JvmOverloads constructor(
     private var grabY = 0f
     private var lastMoveTime = 0L
     private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private val filterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1 * density }
+    private val filterArrowSize = 22 * density
     private val toScreen = DrawingHandles.ToScreen { _, xMm, yMm -> android.graphics.PointF(viewX(xMm), viewY(yMm)) }
     private var actionMode: ActionMode? = null
 
@@ -357,12 +361,17 @@ class SheetView @JvmOverloads constructor(
                 drawingMenuAfterUpdate = true
                 return true
             }
+            filterArrowAt(e.x, e.y)?.let { (col, row) ->
+                listener.onFilter(col, row)
+                return true
+            }
             val (col, row) = cellAt(e.x, e.y) ?: return true
             val current = state
             if (current != null && col == current.col && row == current.row && current.isSingleCell) {
                 listener.onEditCell()
             } else {
                 listener.onSelectCells(col, row, col, row)
+                onSelected?.invoke()
             }
             return true
         }
@@ -818,6 +827,7 @@ class SheetView @JvmOverloads constructor(
                     val (xMm, yMm) = sheetPoint(event.x, event.y)
                     listener.onTouchDrawing(TouchAction.UP, xMm, yMm, event.isCtrlDown)
                 }
+                if (event.actionMasked == MotionEvent.ACTION_UP) onSelected?.invoke()
             }
         }
         return true
@@ -827,8 +837,13 @@ class SheetView @JvmOverloads constructor(
         if (isColumn) listener.onSelectColumns(min(from, to), max(from, to)) else listener.onSelectRows(min(from, to), max(from, to))
     }
 
-    // The right button: a heading's menu, or the cut, copy and paste menu for the selection (or
-    // for the cell clicked outside of it)
+    /** Something was selected by hand (not by typing or a command). */
+    var onSelected: (() -> Unit)? = null
+
+    /** Pastes the clipboard's text without its format; offered while it has one ([pastesFormat]). */
+    var onPasteText: (() -> Unit)? = null
+    var pastesFormat: () -> Boolean = { false }
+
     /** Shows the menu of a right click or of the menu key at a point of the view. */
     var onContextMenu: ((x: Float, y: Float) -> Unit)? = null
 
@@ -843,6 +858,8 @@ class SheetView @JvmOverloads constructor(
         if (drawing != null) onContextMenu?.invoke(drawing.x, drawing.y) else if (cells != null) onContextMenu?.invoke(cells.right, cells.bottom)
     }
 
+    // The right button: a heading's menu, or the cut, copy and paste menu for the selection (or
+    // for the cell clicked outside of it)
     private fun showContextMenu(listener: SheetListener, x: Float, y: Float) {
         headingAt(x, y)?.let { (isColumn, index) ->
             listener.onHeadingMenu(isColumn, index)
@@ -1121,7 +1138,10 @@ class SheetView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dragging = false
-                if (!sheet.isSingleCell) showActionMenu()
+                if (!sheet.isSingleCell) {
+                    onSelected?.invoke()
+                    showActionMenu()
+                }
             }
         }
     }
@@ -1206,6 +1226,7 @@ class SheetView @JvmOverloads constructor(
             menu.add(Menu.NONE, android.R.id.cut, 0, android.R.string.cut)
             menu.add(Menu.NONE, android.R.id.copy, 1, android.R.string.copy)
             menu.add(Menu.NONE, android.R.id.paste, 2, android.R.string.paste)
+            menu.add(Menu.NONE, MENU_PASTE_TEXT, 2, Resources.string.editors_paste_text)
             menu.add(Menu.NONE, MENU_FILL, 3, Resources.string.editors_cells_fill)
             menu.add(Menu.NONE, MENU_DELETE, 4, Resources.string.editors_delete)
             cellActions.forEachIndexed { index, (label, _) -> menu.add(Menu.NONE, MENU_EXTRA + index, 5 + index, label) }
@@ -1217,6 +1238,7 @@ class SheetView @JvmOverloads constructor(
         override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
             menu.findItem(android.R.id.paste).isVisible =
                 context.getSystemService(ClipboardManager::class.java)?.hasPrimaryClip() == true
+            menu.findItem(MENU_PASTE_TEXT).isVisible = onPasteText != null && pastesFormat()
             menu.findItem(MENU_FILL).isVisible = state?.isSingleCell == false && drawings.isEmpty()
             menu.findItem(MENU_DELETE).isVisible = drawings.isNotEmpty()
             for (index in cellActions.indices) menu.findItem(MENU_EXTRA + index)?.isVisible = drawings.isEmpty()
@@ -1230,6 +1252,7 @@ class SheetView @JvmOverloads constructor(
                 android.R.id.cut -> listener.onCut()
                 android.R.id.copy -> listener.onCopy()
                 android.R.id.paste -> listener.onPaste()
+                MENU_PASTE_TEXT -> onPasteText?.invoke()
                 MENU_FILL -> listener.onFillSelection()
                 // Clearing with drawings selected deletes them
                 MENU_DELETE -> listener.onClearCells()
@@ -1285,6 +1308,7 @@ class SheetView @JvmOverloads constructor(
         }
         if (frozenWidth() > 0) canvas.drawLine(headerWidth + frozenWidth(), headerHeight, headerWidth + frozenWidth(), height.toFloat(), freezePaint)
         if (frozenHeight() > 0) canvas.drawLine(headerWidth, headerHeight + frozenHeight(), width.toFloat(), headerHeight + frozenHeight(), freezePaint)
+        drawFilterArrows(canvas)
         drawCommentMarks(canvas)
         foreignSelections.forEach { drawForeignSelection(canvas, it) }
         if (drawings.isEmpty()) {
@@ -1401,6 +1425,53 @@ class SheetView @JvmOverloads constructor(
         }
         canvas.drawRect(rect, selectionBorder)
         if (listener != null) canvas.drawCircle(rect.right, rect.bottom, handleRadius, handlePaint)
+    }
+
+    // The headings of filters have an arrow at their end, as in Excel; filled while it hides rows
+    private inline fun forEachFilterArrow(action: (col: Int, row: Int, box: RectF, filtered: Boolean) -> Unit) {
+        for (range in state?.filters?.ranges.orEmpty()) {
+            if (range.row >= geometry.rowCount) continue
+            val bottom = rowBottom(range.row)
+            for (col in range.firstCol..minOf(range.lastCol, geometry.colCount - 1)) {
+                val right = columnRight(col)
+                val left = viewX(geometry.cols[col])
+                if (right <= left) continue // hidden
+                val size = minOf(filterArrowSize, right - left, bottom - viewY(geometry.rows[range.row]))
+                action(col, range.row, RectF(right - size, bottom - size, right, bottom), col - range.firstCol in range.filtered)
+            }
+        }
+    }
+
+    private fun drawFilterArrows(canvas: Canvas) = forEachFilterArrow { _, _, box, filtered ->
+        val inset = box.width() * 0.1f
+        box.inset(inset, inset)
+        val corner = box.width() * 0.2f
+        filterPaint.style = Paint.Style.FILL
+        filterPaint.color = if (filtered) selectionBorder.color else cellBackground.color
+        canvas.drawRoundRect(box, corner, corner, filterPaint)
+        filterPaint.style = Paint.Style.STROKE
+        filterPaint.color = selectionBorder.color
+        canvas.drawRoundRect(box, corner, corner, filterPaint)
+        filterPaint.style = Paint.Style.FILL
+        filterPaint.color = if (filtered) cellBackground.color else selectionBorder.color
+        val arrow = Path().apply {
+            moveTo(box.left + box.width() * 0.25f, box.top + box.height() * 0.38f)
+            lineTo(box.left + box.width() * 0.75f, box.top + box.height() * 0.38f)
+            lineTo(box.centerX(), box.top + box.height() * 0.68f)
+            close()
+        }
+        canvas.drawPath(arrow, filterPaint)
+    }
+
+    // With room for the finger, but not over the whole of a narrow heading
+    private fun filterArrowAt(x: Float, y: Float): Pair<Int, Int>? {
+        if (x < headerWidth || y < headerHeight) return null
+        val room = 8 * density
+        forEachFilterArrow { col, row, box, _ ->
+            val left = maxOf(box.left - room, viewX(geometry.cols[col]))
+            if (x in left..box.right && y in viewY(geometry.rows[row])..box.bottom && y >= box.top - room) return col to row
+        }
+        return null
     }
 
     // Commented cells: a triangle in their top right corner, as in Excel
@@ -1578,6 +1649,7 @@ class SheetView @JvmOverloads constructor(
         const val WHEEL_ZOOM_STEP = 0.1f
         const val MENU_FILL = 1
         const val MENU_DELETE = 2
+        const val MENU_PASTE_TEXT = 3
         const val MENU_EXTRA = 100
         const val MENU_DRAWING = 200
 

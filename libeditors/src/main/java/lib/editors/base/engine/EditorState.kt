@@ -94,11 +94,17 @@ class SheetState(
     /** Frozen panes: columns before [frozenCol] and rows before [frozenRow] stay in place (0: none). */
     val frozenCol: Int = 0,
     val frozenRow: Int = 0,
-    /** sdkjs refused the last command with this error code (e.g. shifting cells of a table), or null. */
+    /** sdkjs refused the last command with this error code (e.g. shifting cells of a table), or null; [NO_NUMBERS] is ours. */
     val warning: Int? = null,
-    val cellFormat: CellFormat = CellFormat()
+    val cellFormat: CellFormat = CellFormat(),
+    val filters: FilterState = FilterState()
 ) {
     val isSingleCell get() = c1 == c2 && r1 == r2
+
+    companion object {
+        /** [EditorDocument.insertSum] found no numbers above the cell or left of it. */
+        const val NO_NUMBERS = 1
+    }
 }
 
 /** Paragraph alignment, with sdkjs' values. */
@@ -181,6 +187,8 @@ data class DocumentStructure(
     val differentFirst: Boolean = false,
     val differentOddEven: Boolean = false,
     val inNote: Boolean = false,
+    /** The cursor is in an equation ([EditorDocument.equation]). */
+    val inEquation: Boolean = false,
     val trackChanges: Boolean = false,
     /** The change at the cursor, after going to the next or previous one. */
     val change: TrackedChange? = null
@@ -691,6 +699,7 @@ class EditorState(
             differentFirst = json.optBoolean("differentFirst"),
             differentOddEven = json.optBoolean("differentOddEven"),
             inNote = json.optBoolean("inNote"),
+            inEquation = json.optBoolean("inEquation"),
             trackChanges = json.optBoolean("trackChanges"),
             change = json.optJSONObject("change")?.let {
                 TrackedChange(it.optInt("type"), it.optString("user"), it.optString("date"), it.optString("text"))
@@ -764,7 +773,8 @@ class EditorState(
                         it.optBoolean("wrap"), it.optBoolean("merged"), it.optInt("verticalAlign"), it.optBoolean("border"),
                         it.optInt("angle"), it.optBoolean("rtl")
                     )
-                } ?: CellFormat()
+                } ?: CellFormat(),
+                json.optJSONObject("filter")?.let { FilterState.parse(it) } ?: FilterState()
             )
         }
     }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The link at the cursor (or tapped in a PDF), with a button that opens it -->
+<!-- The link at the cursor (or tapped in a PDF), with a button that opens it, or the equation there; "Edit" changes them -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/linkBar"
     android:layout_width="match_parent"
@@ -12,6 +12,7 @@
     android:visibility="gone">
 
     <ImageView
+        android:id="@+id/linkIcon"
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:importantForAccessibility="no"
@@ -26,6 +27,15 @@
         android:paddingHorizontal="12dp"
         android:singleLine="true"
         android:textColor="@color/editors_selection_handle" />
+
+    <Button
+        android:id="@+id/linkEdit"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:text="@string/editors_link_edit"
+        android:textColor="@color/editors_selection_handle"
+        android:visibility="gone" />
 
     <Button
         android:id="@+id/linkOpen"

@@ -19,7 +19,9 @@ import kotlinx.coroutines.withContext
 import lib.editors.base.engine.ChartPart
 import lib.editors.base.engine.ChartState
 import lib.editors.base.engine.DrawingColors
+import lib.editors.base.engine.DrawingLayout
 import lib.editors.base.engine.DrawingOrder
+import lib.editors.base.engine.DrawingWrap
 import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorEngine
 import lib.editors.base.engine.EditorState
@@ -27,6 +29,7 @@ import lib.editors.base.engine.OutlineDash
 import lib.editors.base.engine.ShapeShadow
 import lib.editors.base.engine.ShapeTextDirection
 import lib.editors.gbase.R
+import lib.editors.gbase.tools.ProportionalSize
 import lib.editors.resources.R as Resources
 
 /**
@@ -50,12 +53,14 @@ internal class ShapePanel(
     private val chart: () -> ChartState?,
     /** Grouping and ungrouping (not in PDFs). */
     private val withGroups: Boolean = true,
+    /** Size, turning and the text around them (documents and presentations). */
+    private val withLayout: Boolean = false,
     /** All kinds of fills (see [FillPanel]), back to the format panel; null without them. */
     private val chooseFill: ((onBack: () -> Unit) -> Unit)? = null
 ) : PanelBuilder<DrawingColors>(context) {
 
     /** The selected drawings: a [chart] or others with [colors]. */
-    class Selected(val chart: ChartState?, val colors: DrawingColors) {
+    class Selected(val chart: ChartState?, val colors: DrawingColors, val layout: DrawingLayout? = null) {
         /** Shapes have text (pictures and charts don't). */
         val hasText get() = chart == null && colors.textDirection != null
 
@@ -71,8 +76,10 @@ internal class ShapePanel(
     fun load(onLoaded: (Selected) -> Unit) {
         val document = document() ?: return
         scope.launch {
-            val colors = withContext(EditorEngine.dispatcher) { runCatching { document.drawingColors() }.getOrNull() }
-            onLoaded(Selected(chart(), colors ?: DrawingColors(null, null)))
+            val (colors, layout) = withContext(EditorEngine.dispatcher) {
+                runCatching { document.drawingColors() }.getOrNull() to if (withLayout) runCatching { document.drawingLayout() }.getOrNull() else null
+            }
+            onLoaded(Selected(chart(), colors ?: DrawingColors(null, null), layout))
         }
     }
 
@@ -166,6 +173,8 @@ internal class ShapePanel(
                 }
             }
 
+            selected.layout?.let { layoutSettings(it, turns = chart == null) }
+
             caption(Resources.string.editors_shape_arrange)
             scrollRow {
                 button(context.getString(Resources.string.editors_shape_front)) { edit { arrange(DrawingOrder.TO_FRONT) } }
@@ -177,6 +186,54 @@ internal class ShapePanel(
             }
         }
         updaters.forEach { it(colors) }
+    }
+
+    // How the text goes around them, their size and turning them (charts don't turn)
+    private fun LinearLayout.layoutSettings(layout: DrawingLayout, turns: Boolean) {
+        val shown = mutableListOf<() -> Unit>()
+        if (layout.inText) {
+            var wrap = layout.wrap
+            caption(Resources.string.editors_drawing_wrap)
+            scrollRow {
+                for ((label, value) in WRAPS) {
+                    val pill = choice(context.getString(label), { false }) {
+                        wrap = value
+                        shown.forEach { it() }
+                        edit { setDrawingWrap(value) }
+                    }
+                    // These don't depend on the colors, which the updaters follow
+                    updaters.removeAt(updaters.lastIndex)
+                    shown += { mark(pill, wrap == value) }
+                }
+            }
+        }
+        var size = ProportionalSize(layout.widthMm, layout.heightMm)
+        fun resize(changed: ProportionalSize) {
+            size = changed
+            shown.forEach { it() }
+            edit { setDrawingSize(size.widthMm, size.heightMm) }
+        }
+        fun centimeters(mm: Double) = context.getString(Resources.string.editors_format_cm_value, trimPoints(Math.round(mm) / 10.0))
+        for ((label, height) in listOf(Resources.string.editors_drawing_width to false, Resources.string.editors_drawing_height to true)) {
+            caption(label)
+            stepper(label, { centimeters(if (height) size.heightMm else size.widthMm) },
+                { resize(if (height) size.stepHeight(false) else size.stepWidth(false)) },
+                { resize(if (height) size.stepHeight(true) else size.stepWidth(true)) })
+            val update = updaters.last()
+            shown += { update(DrawingColors(null, null)) }
+        }
+        val ratio = switchRow(Resources.string.editors_drawing_ratio, { size.keepsRatio }) { size = size.copy(keepsRatio = it) }
+        ratio.isChecked = size.keepsRatio
+        if (turns) {
+            caption(Resources.string.editors_drawing_turn)
+            scrollRow {
+                button(context.getString(Resources.string.editors_drawing_turn_left)) { edit { rotateDrawing(-90) } }
+                button(context.getString(Resources.string.editors_drawing_turn_right)) { edit { rotateDrawing(90) } }
+                button(context.getString(Resources.string.editors_drawing_flip_horizontal)) { edit { flipDrawing(horizontal = true) } }
+                button(context.getString(Resources.string.editors_drawing_flip_vertical)) { edit { flipDrawing(horizontal = false) } }
+            }
+        }
+        shown.forEach { it() }
     }
 
     // The outline being set in its panel (the drawings' colors, changed there)
@@ -334,6 +391,13 @@ internal class ShapePanel(
         if (value == Math.floor(value)) value.toInt().toString() else "%.2f".format(value).trimEnd('0').trimEnd('.')
 
     private companion object {
+        val WRAPS = listOf(
+            Resources.string.editors_drawing_wrap_inline to DrawingWrap.INLINE,
+            Resources.string.editors_drawing_wrap_square to DrawingWrap.SQUARE,
+            Resources.string.editors_drawing_wrap_top_bottom to DrawingWrap.TOP_AND_BOTTOM,
+            Resources.string.editors_drawing_wrap_behind to DrawingWrap.BEHIND,
+            Resources.string.editors_drawing_wrap_front to DrawingWrap.IN_FRONT
+        )
         const val MM_PER_POINT = 25.4 / 72
         const val DEFAULT_OUTLINE_POINTS = 0.75
         const val DEFAULT_OUTLINE_COLOR = "000000"

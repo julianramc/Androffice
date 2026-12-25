@@ -179,8 +179,18 @@ class DocumentView @JvmOverloads constructor(
     /** More actions in the menu while the cursor is in a table, such as adding a row. */
     var tableActions: List<Pair<String, () -> Unit>> = emptyList()
 
+    /** Something was selected by hand (not by typing or a command). */
+    var onSelected: (() -> Unit)? = null
+
+    /** Pastes the clipboard's text without its format; offered while it has one ([pastesFormat]). */
+    var onPasteText: (() -> Unit)? = null
+    var pastesFormat: () -> Boolean = { false }
+
     /** Shows the menu of a right click or of the menu key at a point of the view. */
     var onContextMenu: ((x: Float, y: Float) -> Unit)? = null
+
+    // The mouse let go: what it selected comes with the next state
+    private var mouseSelected = false
 
     // Where to, after the cursor went there
     private var contextMenuAfterUpdate: PointF? = null
@@ -518,6 +528,8 @@ class DocumentView @JvmOverloads constructor(
         if (hasDrawings && state.cursor == null) {
             context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
         }
+        if ((menuAfterUpdate || mouseSelected) && (state.selection.isNotEmpty() || hasDrawings)) onSelected?.invoke()
+        mouseSelected = false
         if (menuAfterUpdate && (state.selection.isNotEmpty() || hasDrawings)) {
             showActionMenu(insertion = false)
         } else if (menuAfterUpdate && spellingActions.isNotEmpty() && !readOnly) {
@@ -841,6 +853,7 @@ class DocumentView @JvmOverloads constructor(
                 val point = toPage(event.x, event.y) ?: return true
                 if (!readOnly) {
                     listener.onTouch(TouchAction.UP, point.page, point.xMm, point.yMm, clickCount, event.isCtrlDown, event.isShiftDown)
+                    mouseSelected = true
                     context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
                 } else if (clickCount > 1) {
                     listener.onTouch(TouchAction.UP, point.page, point.xMm, point.yMm, 2)
@@ -1093,6 +1106,7 @@ class DocumentView @JvmOverloads constructor(
             menu.add(Menu.NONE, android.R.id.cut, first, android.R.string.cut)
             menu.add(Menu.NONE, android.R.id.copy, first + 1, android.R.string.copy)
             menu.add(Menu.NONE, android.R.id.paste, first + 2, android.R.string.paste)
+            menu.add(Menu.NONE, MENU_PASTE_TEXT, first + 2, Resources.string.editors_paste_text)
             menu.add(Menu.NONE, android.R.id.selectAll, first + 3, android.R.string.selectAll)
             menu.add(Menu.NONE, MENU_DELETE, first + 4, Resources.string.editors_delete)
             selectionActions.forEachIndexed { index, (label, _) -> menu.add(Menu.NONE, MENU_EXTRA + index, first + 5 + index, label) }
@@ -1115,6 +1129,7 @@ class DocumentView @JvmOverloads constructor(
             menu.findItem(android.R.id.cut).isVisible = hasSelection && !readOnly
             menu.findItem(android.R.id.copy).isVisible = hasSelection
             menu.findItem(android.R.id.paste).isVisible = canPaste && !readOnly
+            menu.findItem(MENU_PASTE_TEXT).isVisible = canPaste && !readOnly && onPasteText != null && pastesFormat()
             menu.findItem(android.R.id.selectAll).isVisible = !hasDrawings && !readOnly
             menu.findItem(MENU_DELETE).isVisible = hasDrawings && !readOnly
             for (index in selectionActions.indices) menu.findItem(MENU_EXTRA + index)?.isVisible = hasSelection && !hasDrawings
@@ -1130,6 +1145,7 @@ class DocumentView @JvmOverloads constructor(
                 android.R.id.cut -> listener.onCut()
                 android.R.id.copy -> listener.onCopy()
                 android.R.id.paste -> listener.onPaste()
+                MENU_PASTE_TEXT -> onPasteText?.invoke()
                 android.R.id.selectAll -> {
                     listener.onSelectAll()
                     menuAfterUpdate = true
@@ -1731,6 +1747,7 @@ class DocumentView @JvmOverloads constructor(
         const val WHEEL_ZOOM_STEP = 0.1f
         const val WHEEL_DETAILS_DELAY_MS = 150L
         const val MENU_DELETE = 1
+        const val MENU_PASTE_TEXT = 2
         // The first of selectionActions
         const val MENU_EXTRA = 100
         // The first of spellingActions

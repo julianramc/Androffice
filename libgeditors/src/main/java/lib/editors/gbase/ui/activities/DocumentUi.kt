@@ -100,7 +100,7 @@ internal class DocumentUi(
 
     /** Breaks, headers and footers, page numbers, notes and the table of contents: in the "Insert" menu. */
     fun addInsertItems(menu: Menu) {
-        menu.addSubMenu(Resources.string.editors_doc_break).setIcon(Resources.drawable.ic_editor_page_break).let { sub ->
+        menu.addSubMenu(Menu.NONE, Menu.NONE, INSERT_ORDER, Resources.string.editors_doc_break).setIcon(Resources.drawable.ic_editor_page_break).let { sub ->
             item(sub, Resources.string.editors_doc_break_page, Resources.drawable.ic_editor_page_break) { edit { insertBreak("page") } }
             item(sub, Resources.string.editors_doc_break_line, Resources.drawable.ic_editor_line_break) { edit { insertBreak("line") } }
             item(sub, Resources.string.editors_doc_break_column) { edit { insertBreak("column") } }
@@ -111,7 +111,7 @@ internal class DocumentUi(
                 edit { insertBreak("sectionContinuous") }
             }
         }
-        if (!mobileView) menu.addSubMenu(Resources.string.editors_doc_header_footer).setIcon(Resources.drawable.ic_editor_page_number).let { sub ->
+        if (!mobileView) menu.addSubMenu(Menu.NONE, Menu.NONE, INSERT_ORDER, Resources.string.editors_doc_header_footer).setIcon(Resources.drawable.ic_editor_page_number).let { sub ->
             item(sub, Resources.string.editors_doc_edit_header) { type { editHeaderFooter(documentView.visiblePage(), footer = false) } }
             item(sub, Resources.string.editors_doc_edit_footer) { type { editHeaderFooter(documentView.visiblePage(), footer = true) } }
             item(sub, Resources.string.editors_doc_page_number_footer) { edit { insertPageNumber(2, 2) } }
@@ -120,7 +120,7 @@ internal class DocumentUi(
         }
         // Each with its settings
         for (endnote in listOf(false, true)) {
-            menu.addSubMenu(if (endnote) Resources.string.editors_doc_endnote else Resources.string.editors_doc_footnote)
+            menu.addSubMenu(Menu.NONE, Menu.NONE, INSERT_ORDER, if (endnote) Resources.string.editors_doc_endnote else Resources.string.editors_doc_footnote)
                 .setIcon(Resources.drawable.ic_editor_footnote).let { sub ->
                     item(sub, if (endnote) Resources.string.editors_notes_insert_endnote else Resources.string.editors_notes_insert_footnote) {
                         type { addNote(endnote) }
@@ -130,7 +130,7 @@ internal class DocumentUi(
                     }
                 }
         }
-        menu.addSubMenu(Resources.string.editors_doc_toc).setIcon(Resources.drawable.ic_editor_table_contents).let { sub ->
+        menu.addSubMenu(Menu.NONE, Menu.NONE, INSERT_ORDER, Resources.string.editors_doc_toc).setIcon(Resources.drawable.ic_editor_table_contents).let { sub ->
             item(sub, Resources.string.editors_doc_toc_insert) { edit { addTableOfContents() } }
             item(sub, Resources.string.editors_doc_toc_update) { edit { updateTableOfContents() } }
         }
@@ -340,6 +340,8 @@ internal class DocumentUi(
     }
 
     private companion object {
+        // After the drawings and the tools
+        const val INSERT_ORDER = 20
         // All four margins, in mm
         val MARGINS = listOf(
             Resources.string.editors_doc_margins_narrow to 12.7,

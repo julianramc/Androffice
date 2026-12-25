@@ -42,6 +42,8 @@ internal class SpreadsheetUi(
     private val edit: (EditorDocument.() -> EditorState) -> Unit,
     private val clipboard: Clipboard,
     private val showFormat: () -> Unit,
+    /** The arrow of a filter's heading, which is the active cell then: its values. */
+    private val showFilter: () -> Unit,
     /** Function names for suggestions, from the engine (on its thread). */
     private val loadFunctions: (onLoaded: (List<String>) -> Unit) -> Unit
 ) {
@@ -108,6 +110,10 @@ internal class SpreadsheetUi(
                 edit { selectRows(r1, r2, enterText = pending) }
             }
             override fun onHeadingMenu(isColumn: Boolean, index: Int) = headingMenu(isColumn, index)
+            override fun onFilter(col: Int, row: Int) {
+                select(col, row, col, row)
+                showFilter()
+            }
             override fun onResizeColumn(col: Int, widthMm: Double) {
                 edit { selectColumns(col, col) }
                 edit { setColumnWidth(widthMm) }
@@ -206,7 +212,9 @@ internal class SpreadsheetUi(
             sheetView.editingText = null
         }
         updateTabs(newSheet)
-        newSheet.warning?.let { toast(activity.getString(Resources.string.editors_cells_refused, it)) }
+        newSheet.warning?.let {
+            toast(if (it == SheetState.NO_NUMBERS) activity.getString(Resources.string.editors_sum_no_numbers) else activity.getString(Resources.string.editors_cells_refused, it))
+        }
     }
 
     // Text typed into the bar for the active cell and not entered yet
@@ -222,6 +230,17 @@ internal class SpreadsheetUi(
     fun enterPending() {
         val pending = takePending() ?: return
         edit { setCellText(pending) }
+    }
+
+    /** Types [text] at the cursor of the formula bar, or after what the active cell has. */
+    fun insertText(text: String) {
+        if (!cellText.hasFocus()) editCell(null)
+        val editable = cellText.text
+        val start = minOf(cellText.selectionStart, cellText.selectionEnd).coerceIn(0, editable.length)
+        val end = maxOf(cellText.selectionStart, cellText.selectionEnd).coerceIn(0, editable.length)
+        editable.replace(start, end, text)
+        cellText.setSelection(start + text.length)
+        activity.getSystemService(InputMethodManager::class.java)?.restartInput(cellText)
     }
 
     private fun isEditingFormula() = cellText.hasFocus() && cellText.text.startsWith("=")
@@ -274,6 +293,8 @@ internal class SpreadsheetUi(
             SheetAction.PREVIOUS_SHEET -> showSheet(current.active - 1)
             SheetAction.FILL_DOWN -> edit { fillCells(down = true) }
             SheetAction.FILL_RIGHT -> edit { fillCells(down = false) }
+            SheetAction.SUM -> edit { insertSum("SUM") }
+            SheetAction.FILTER -> edit { toggleFilter() }
             SheetAction.TODAY -> edit { insertDate(time = false) }
             SheetAction.NOW -> edit { insertDate(time = true) }
             SheetAction.STRIKEOUT -> edit { setStrikeout(!current.cellFormat.strikeout) }

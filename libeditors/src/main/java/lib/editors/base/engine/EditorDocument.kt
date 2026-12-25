@@ -387,6 +387,79 @@ interface EditorDocument : PagedDocument {
 
     fun endFind(): EditorState = command("eoEngine.endFind()")
 
+    /** What a link would go on, or the one at the cursor or in the active cell; null where there can't be one. */
+    fun linkTarget(): LinkTarget? = LinkTarget.parse(execute("eoEngine.getLinkTarget()"))
+
+    /** Links to [url], showing [text] (null keeps what is there): a new one, or the one of [linkTarget]. */
+    fun setLink(url: String, text: String?): EditorState =
+        command("eoEngine.setLink(${JSONObject.quote(url)}, ${text?.let { JSONObject.quote(it) }})")
+
+    /** Removes the link of [linkTarget]; its text stays. */
+    fun removeLink(): EditorState = command("eoEngine.removeLink()")
+
+    // ---------------------------------------------------------------------------------
+    // Equations, copied formats, case, tables and pictures
+
+    /** Documents and presentations: the equation at the cursor as [setEquation] takes it, or null. */
+    fun equation(linear: Boolean): String? = org.json.JSONTokener(execute("eoEngine.getEquation($linear)")).nextValue() as? String
+
+    /** Documents and presentations: an equation at the cursor, or the one there anew: LaTeX, or as it is typed on a line ([linear]: "x=(a+b)/2"). */
+    fun setEquation(text: String, linear: Boolean): EditorState = command("eoEngine.setEquation(${JSONObject.quote(text)}, $linear)")
+
+    /** Remembers the format of the selection (text, cells or a drawing) for [pasteFormat]. */
+    fun copyFormat(): EditorState = command("eoEngine.copyFormat()")
+
+    /** Gives the selection the format of [copyFormat]. */
+    fun pasteFormat(): EditorState = command("eoEngine.pasteFormat()")
+
+    /** Upper and lower case of the selected text (the word at the cursor) or cells. */
+    fun changeCase(case: TextCase): EditorState = command("eoEngine.changeCase(${case.value})")
+
+    /** Documents and presentations: the fill of the selected cells of a table, "RRGGBB" or a theme color; null for none. */
+    fun setTableCellFill(color: String?): EditorState = command("eoEngine.setTableCellFill(${JSONObject.quote(color.orEmpty())})")
+
+    /** Documents and presentations: borders of the selected cells of a table: "all", "outer", "inner" or "none". */
+    fun setTableBorders(kind: String, color: String = "000000", points: Double = 0.5): EditorState =
+        command("eoEngine.setTableBorders(${JSONObject.quote(kind)}, ${JSONObject.quote(color)}, $points)")
+
+    /** The selected picture's or shape's place and size; null for none (spreadsheets: always). */
+    fun drawingLayout(): DrawingLayout? = DrawingLayout.parse(execute("eoEngine.getDrawingLayout ? eoEngine.getDrawingLayout() : 'null'"))
+
+    /** Text documents: how the text goes around the selected drawings. */
+    fun setDrawingWrap(wrap: DrawingWrap): EditorState = command("eoEngine.setDrawingWrap(${wrap.value})")
+
+    fun setDrawingSize(widthMm: Double, heightMm: Double): EditorState = command("eoEngine.setDrawingSize($widthMm, $heightMm)")
+
+    /** Turns the selected drawings clockwise. */
+    fun rotateDrawing(degrees: Int): EditorState = command("eoEngine.rotateDrawing($degrees)")
+
+    fun flipDrawing(horizontal: Boolean): EditorState = command("eoEngine.flipDrawing($horizontal)")
+
+    /** Text documents: a numbered caption for the selected picture or the table at the cursor: "[label] 1. [text]". */
+    fun addCaption(label: String, text: String, above: Boolean): EditorState =
+        asyncCommand("eoEngine.addCaption(${JSONObject.quote(label)}, ${JSONObject.quote(text)}, $above)")
+
+    // ---------------------------------------------------------------------------------
+    // Spreadsheets: sorting, filters, sums (state: SheetState.filters)
+
+    /** Sorts the rows of the table around the active cell by its column. */
+    fun sortRows(descending: Boolean): EditorState = command("eoEngine.sortRows($descending)")
+
+    /** A filter on the table around the active cell, or none. */
+    fun toggleFilter(): EditorState = command("eoEngine.toggleFilter()")
+
+    /** The filter of the active cell's column, or null. */
+    fun columnFilter(): ColumnFilter? = ColumnFilter.parse(execute("eoEngine.getFilter()"))
+
+    /** Shows the rows of the values of [columnFilter] that are [shown] (in its order). */
+    fun setColumnFilter(shown: List<Boolean>): EditorState = command("eoEngine.setFilter($shown)")
+
+    /** All rows again; the filter stays. */
+    fun clearFilters(): EditorState = command("eoEngine.clearFilter()")
+
+    /** The function [name] ("SUM", "AVERAGE", ...; English) of the numbers next to the active cell (else [SheetState.NO_NUMBERS]). */
+    fun insertSum(name: String): EditorState = command("eoEngine.insertSum(${JSONObject.quote(name)})")
+
     // ---------------------------------------------------------------------------------
     // Forms (documents with form fields)
 

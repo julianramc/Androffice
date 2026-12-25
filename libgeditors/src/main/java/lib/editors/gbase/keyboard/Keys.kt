@@ -69,16 +69,28 @@ fun engineKeyOf(press: KeyPress): EngineKey? {
 private val SIGNS = mapOf(']' to 221, '>' to 221, '[' to 219, '<' to 219, '.' to 190, ',' to 188)
 
 /** What the app itself does on a key. */
-enum class Shortcut { SEARCH, REPLACE, SAVE, SAVE_COPY, PRINT, PASTE_TEXT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, CONTEXT_MENU }
+enum class Shortcut {
+    SEARCH, REPLACE, SAVE, SAVE_COPY, PRINT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, CONTEXT_MENU,
+    PASTE_TEXT, COPY_FORMAT, PASTE_FORMAT, LINK, EQUATION, CASE
+}
 
 fun shortcutOf(press: KeyPress): Shortcut? = when {
     press.keyCode == KeyEvent.KEYCODE_MENU || press.keyCode == KeyEvent.KEYCODE_F10 && press.shift -> Shortcut.CONTEXT_MENU
-    !press.ctrl || press.alt -> null
+    press.keyCode == KeyEvent.KEYCODE_F3 && press.shift -> Shortcut.CASE
+    press.alt && press.ctrl -> when (press.keyCode) {
+        KeyEvent.KEYCODE_C -> Shortcut.COPY_FORMAT
+        KeyEvent.KEYCODE_V -> Shortcut.PASTE_FORMAT
+        else -> null
+    }
+    press.alt -> Shortcut.EQUATION.takeIf { press.char == '=' }
+    !press.ctrl -> null
     press.keyCode == KeyEvent.KEYCODE_F && !press.shift -> Shortcut.SEARCH
     press.keyCode == KeyEvent.KEYCODE_H && !press.shift -> Shortcut.REPLACE
     press.keyCode == KeyEvent.KEYCODE_S -> if (press.shift) Shortcut.SAVE_COPY else Shortcut.SAVE
     press.keyCode == KeyEvent.KEYCODE_P && !press.shift -> Shortcut.PRINT
     press.keyCode == KeyEvent.KEYCODE_V && press.shift -> Shortcut.PASTE_TEXT
+    press.keyCode == KeyEvent.KEYCODE_C && press.shift -> Shortcut.COPY_FORMAT
+    press.keyCode == KeyEvent.KEYCODE_K && !press.shift -> Shortcut.LINK
     press.keyCode == KeyEvent.KEYCODE_0 && !press.shift -> Shortcut.ZOOM_RESET
     press.char == '+' || press.char == '=' && !press.shift -> Shortcut.ZOOM_IN
     press.char == '-' && !press.shift -> Shortcut.ZOOM_OUT
@@ -88,12 +100,12 @@ fun shortcutOf(press: KeyPress): Shortcut? = when {
 /** What keys do on cells, besides moving, typing and the clipboard: as in Excel. */
 enum class SheetAction {
     LAST_CELL, EXTEND_TO_LAST_CELL, SELECT_COLUMNS, SELECT_ROWS, NEXT_SHEET, PREVIOUS_SHEET,
-    FILL_DOWN, FILL_RIGHT, TODAY, NOW, STRIKEOUT, FORMAT,
+    FILL_DOWN, FILL_RIGHT, SUM, FILTER, TODAY, NOW, STRIKEOUT, FORMAT,
     GENERAL, NUMBER, TIME, DATE, CURRENCY, PERCENT
 }
 
 fun sheetActionOf(press: KeyPress): SheetAction? = when {
-    press.alt -> null
+    press.alt -> SheetAction.SUM.takeIf { !press.ctrl && press.char == '=' }
     press.keyCode == KeyEvent.KEYCODE_SPACE && press.shift && !press.ctrl -> SheetAction.SELECT_ROWS
     !press.ctrl -> null
     // Before the digits: some keyboards write them with Shift
@@ -101,6 +113,7 @@ fun sheetActionOf(press: KeyPress): SheetAction? = when {
     press.char == ':' -> SheetAction.NOW
     press.keyCode == KeyEvent.KEYCODE_MOVE_END -> if (press.shift) SheetAction.EXTEND_TO_LAST_CELL else SheetAction.LAST_CELL
     press.shift -> when (press.keyCode) {
+        KeyEvent.KEYCODE_L -> SheetAction.FILTER
         KeyEvent.KEYCODE_GRAVE -> SheetAction.GENERAL
         KeyEvent.KEYCODE_1 -> SheetAction.NUMBER
         KeyEvent.KEYCODE_2 -> SheetAction.TIME

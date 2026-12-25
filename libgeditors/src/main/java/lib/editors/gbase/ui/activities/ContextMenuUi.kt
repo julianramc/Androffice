@@ -30,6 +30,12 @@ internal class ContextMenuUi(
         fun copy()
         fun paste(textOnly: Boolean)
         fun comment()
+        fun link()
+        fun equation()
+        fun copyFormat()
+        fun pasteFormat()
+        fun sort(descending: Boolean)
+        fun filter()
         fun showFormat()
     }
 
@@ -65,6 +71,11 @@ internal class ContextMenuUi(
             val submenu = menu.addSubMenu(group, Menu.NONE, Menu.NONE, title)
             items.forEach { (label, command) -> item(activity.getString(label), submenu) { edit(command) } }
         }
+        fun sortMenu() = menu.addSubMenu(group, Menu.NONE, Menu.NONE, Resources.string.editors_data).let { submenu ->
+            item(activity.getString(Resources.string.editors_data_ascending), submenu) { actions.sort(descending = false) }
+            item(activity.getString(Resources.string.editors_data_descending), submenu) { actions.sort(descending = true) }
+            item(activity.getString(Resources.string.editors_filter_column), submenu, actions::filter)
+        }
         when (action) {
             MenuAction.SPELLING -> spelling.forEach { (label, onClick) -> item(label, menu, onClick) }
             MenuAction.CUT -> item(android.R.string.cut, actions::cut)
@@ -74,6 +85,11 @@ internal class ContextMenuUi(
             MenuAction.SELECT_ALL -> item(android.R.string.selectAll) { edit { selectAll() } }
             MenuAction.DELETE -> item(Resources.string.editors_delete) { edit { keyDown(KEY_DELETE) } }
             MenuAction.COMMENT -> item(Resources.string.editors_comment, actions::comment)
+            MenuAction.LINK -> item(Resources.string.editors_link_insert, actions::link)
+            MenuAction.EQUATION -> item(Resources.string.editors_equation_edit, actions::equation)
+            MenuAction.COPY_FORMAT -> item(Resources.string.editors_painter, actions::copyFormat)
+            MenuAction.PASTE_FORMAT -> item(Resources.string.editors_painter_paste, actions::pasteFormat)
+            MenuAction.SORT_FILTER -> sortMenu()
             MenuAction.TABLE_INSERT -> submenu(
                 Resources.string.editors_insert,
                 Resources.string.editors_doc_row_above to { tableAction("rowAbove") },

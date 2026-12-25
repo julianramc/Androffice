@@ -12,8 +12,20 @@ class ContextMenuTest {
 
     @Test
     fun `at the cursor`() {
-        assertEquals(listOf(listOf(SELECT_ALL), listOf(TEXT_FORMAT)), textMenu(text))
-        assertEquals(listOf(listOf(PASTE, SELECT_ALL), listOf(TEXT_FORMAT)), textMenu(text.copy(canPaste = true)))
+        assertEquals(listOf(listOf(SELECT_ALL), listOf(LINK), listOf(COPY_FORMAT, TEXT_FORMAT)), textMenu(text))
+        assertEquals(listOf(PASTE, SELECT_ALL), textMenu(text.copy(canPaste = true)).first())
+    }
+
+    @Test
+    fun `a copied format can be given to what is there`() {
+        assertEquals(listOf(COPY_FORMAT, PASTE_FORMAT, TEXT_FORMAT), textMenu(text.copy(formatCopied = true)).last())
+        assertEquals(listOf(COPY_FORMAT, PASTE_FORMAT, CELL_FORMAT), cellMenu(text.copy(formatCopied = true)).last())
+    }
+
+    @Test
+    fun `an equation is changed from its menu`() {
+        assertTrue(textMenu(text.copy(equation = true)).contains(listOf(EQUATION)))
+        assertFalse(textMenu(text).contains(listOf(EQUATION)))
     }
 
     @Test
@@ -24,7 +36,7 @@ class ContextMenuTest {
     @Test
     fun `on selected text`() {
         val menu = textMenu(text.copy(selection = true, canPaste = true, canComment = true))
-        assertEquals(listOf(listOf(CUT, COPY, PASTE, SELECT_ALL), listOf(COMMENT), listOf(TEXT_FORMAT)), menu)
+        assertEquals(listOf(listOf(CUT, COPY, PASTE, SELECT_ALL), listOf(LINK, COMMENT), listOf(COPY_FORMAT, TEXT_FORMAT)), menu)
     }
 
     @Test
@@ -43,7 +55,7 @@ class ContextMenuTest {
     @Test
     fun `a picture`() {
         val menu = textMenu(text.copy(selection = true, drawing = true, canPaste = true))
-        assertEquals(listOf(listOf(CUT, COPY, PASTE), listOf(DELETE), listOf(DRAWING_FORMAT)), menu)
+        assertEquals(listOf(listOf(CUT, COPY, PASTE), listOf(DELETE), listOf(LINK), listOf(COPY_FORMAT, DRAWING_FORMAT)), menu)
     }
 
     @Test
@@ -55,7 +67,7 @@ class ContextMenuTest {
     @Test
     fun `on cells`() {
         assertEquals(
-            listOf(listOf(CUT, COPY, PASTE), listOf(CELLS_INSERT, CELLS_DELETE, CLEAR), listOf(COMMENT), listOf(CELL_FORMAT)),
+            listOf(listOf(CUT, COPY, PASTE), listOf(CELLS_INSERT, CELLS_DELETE, CLEAR), listOf(SORT_FILTER), listOf(LINK, COMMENT), listOf(COPY_FORMAT, CELL_FORMAT)),
             cellMenu(MenuPlace(editable = true, canPaste = true, canComment = true))
         )
         assertTrue(cellMenu(MenuPlace(editable = true, selection = true)).contains(listOf(CELLS_INSERT, CELLS_DELETE, FILL, CLEAR)))
