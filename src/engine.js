@@ -3003,6 +3003,24 @@ window["eoStartEngine"] = function () {
 	};
 
 	// ---------------------------------------------------------------------------------
+	// Formatting copied from one text to another, upper and lower case
+
+	engine["copyFormat"] = function () { logicDocument.Document_Format_Copy(); };
+	engine["pasteFormat"] = function () {
+		if (logicDocument.Document_Is_SelectionLocked(isPresentation ? AscCommon.changestype_Drawing_Props : AscCommon.changestype_Paragraph_Content))
+			return;
+		logicDocument.StartAction(AscDFH.historydescription_Document_FormatPasteHotKey);
+		logicDocument.Document_Format_Paste();
+		logicDocument.FinalizeAction();
+		allPagesChanged();
+	};
+	// Asc.c_oAscChangeTextCaseType: 0 sentence, 1 lower, 2 upper, 3 each word, 4 toggle
+	engine["changeCase"] = function (type) {
+		api.asc_ChangeTextCase(type);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
 	// Document structure (documents): tables, breaks, headers and footers, page setup,
 	// notes, table of contents, outline, statistics, track changes
 
@@ -4961,6 +4979,26 @@ function spreadsheetEngine(window, api) {
 		api.asc_insertHyperlink(link);
 	});
 	engine["removeLink"] = edit(function () { api.asc_removeHyperlink(); });
+
+	// The format of the selected cells goes to other ones
+	engine["copyFormat"] = function () { api.checkFormatPainterData(); };
+	engine["pasteFormat"] = edit(function () {
+		var data = api.getFormatPainterData(), onShape = !!view().isSelectOnShape;
+		if (!data || data.isDrawingData() !== onShape)
+			return;
+		if (onShape) {
+			drawingController().pasteFormattingWithPoint(data.getDocData());
+			return;
+		}
+		// Only while the brush is on the copied sheet is known
+		api.getFormatPainter().putState(AscCommon.c_oAscFormatPainterState.kMultiple);
+		try {
+			view().applyFormatPainter();
+		} finally {
+			api.getFormatPainter().putState(AscCommon.c_oAscFormatPainterState.kOff);
+		}
+	});
+	engine["changeCase"] = edit(function (type) { api.asc_ChangeTextCase(type); });
 
 	// As in documents: the sheet's geometry again
 	engine["showAgain"] = function () {
