@@ -815,6 +815,12 @@ function pdfEngine(api) {
 		state["openUrl"] = url;
 	});
 
+	// As in documents: another view shows the PDF from now on
+	engine["showAgain"] = function () {
+		engine["finishComposingText"]();
+		state["layoutChanged"] = true;
+	};
+
 	engine["reportError"] = function (e) {
 		state["error"] = String(e) + (e && e.stack ? "\n" + e.stack : "");
 	};

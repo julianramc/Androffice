@@ -2283,6 +2283,13 @@ window["eoStartEngine"] = function () {
 		return result;
 	};
 
+	// Another view shows the document from now on (the app's window was made anew): what the state
+	// tells only when it changes, again
+	engine["showAgain"] = function () {
+		engine["finishComposingText"]();
+		state["layoutChanged"] = true;
+	};
+
 	// Commands run in try/catch (EditorDocument): an exception in sdkjs is reported with the
 	// state instead of losing it
 	engine["reportError"] = function (e) {
@@ -4821,6 +4828,12 @@ function spreadsheetEngine(window, api) {
 		else
 			openUrl = link.asc_getHyperlinkUrl();
 	});
+
+	// As in documents: the sheet's geometry again
+	engine["showAgain"] = function () {
+		engine["finishComposingText"]();
+		geometryChanged = true;
+	};
 
 	engine["reportError"] = function (e) {
 		lastError = String(e) + (e && e.stack ? "\n" + e.stack : "");
