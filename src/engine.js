@@ -3047,6 +3047,10 @@ window["eoStartEngine"] = function () {
 	engine["pasteFormat"] = function () {
 		if (logicDocument.Document_Is_SelectionLocked(isPresentation ? AscCommon.changestype_Drawing_Props : AscCommon.changestype_Paragraph_Content))
 			return;
+		// The text keeps its language: the format's, often none of its own, would leave it without one
+		var data = api.getFormatPainterData();
+		if (data && data.TextPr)
+			data.TextPr.Lang = undefined;
 		logicDocument.StartAction(AscDFH.historydescription_Document_FormatPasteHotKey);
 		logicDocument.Document_Format_Paste();
 		logicDocument.FinalizeAction();
@@ -4523,7 +4527,8 @@ window["eoStartEngine"] = function () {
 		checkDictionary: function (lang) {
 			if (spelling.languages[lang])
 				return true;
-			spelling.missing[lang] = true;
+			if (typeof lang === "number")
+				spelling.missing[lang] = true;
 			return false;
 		},
 		spellCheck: function (data) { spelling.queue.push(data); },

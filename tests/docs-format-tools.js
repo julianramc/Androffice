@@ -17,12 +17,16 @@ t.run("a format goes to other text", function () {
 	eoEngine.enterText("second text");
 	eoEngine.keyDown(36, true, false);
 	t.eq("other before", t.state().format.FontSize, 11);
+	var language = logicDocument.GetCalculatedTextPr().Lang.Val;
 	eoEngine.pasteFormat();
 	t.noError("pasting");
 	var state = t.state();
 	t.eq("bold", state["interface"].Bold, true);
 	t.eq("its size", state.format.FontSize, 20);
 	t.eq("its color", state.format.Color, "E53935");
+	t.ok("a language", typeof language === "number");
+	t.eq("in its language", logicDocument.GetCalculatedTextPr().Lang.Val, language);
+	t.ok("no text without one", JSON.stringify(state.spelling || {}).indexOf("[null") < 0);
 	eoEngine.undo();
 	t.eq("undone", t.state().format.FontSize, 11);
 });
