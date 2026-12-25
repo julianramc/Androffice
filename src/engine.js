@@ -3584,7 +3584,12 @@ window["eoStartEngine"] = function () {
 			logicDocument.DrawingObjects.resetSelection();
 			logicDocument.LoadDocumentState(place);
 		},
-		changed: function (page) { state["dirtyPages"][page] = true; }
+		changed: function (page) {
+			state["dirtyPages"][page] = true;
+			// Presentations don't report a change (undo, modified) when an action ends, as documents do
+			if (isPresentation)
+				logicDocument.Document_UpdateUndoRedoState();
+		}
 	});
 
 	// Comments: [{id, text, user, time, quote, solved, replies, page, x, y}] (page -1: on the presentation)

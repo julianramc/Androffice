@@ -11,6 +11,7 @@ t.run("adds a stroke", function () {
 	var state = t.state();
 	t.eq("without error", state.error, null);
 	t.eq("ink", inks().length, 1);
+	t.ok("modified", state.modified);
 	t.eq("a drawing of the sheet", state.sheet.objects.length, before + 1);
 	t.ok("the sheet to draw again", state.dirtyPages[0] === true);
 	t.eq("nothing selected", state.drawings.length, 0);

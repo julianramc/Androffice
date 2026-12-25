@@ -14,6 +14,7 @@ t.run("adds a stroke", function () {
 	var state = t.state();
 	t.eq("without error", state.error, null);
 	t.eq("one more", inks().length, before + 1);
+	t.ok("modified", state.modified);
 	t.ok("its page to draw again", state.dirtyPages[0] === true);
 	t.eq("nothing selected", state.drawings.length, 0);
 	t.ok("the cursor stays in the text", !!state.cursor && Math.abs(state.cursor.y1 - cursor.y1) < 1);

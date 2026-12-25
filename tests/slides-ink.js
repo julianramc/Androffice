@@ -4,11 +4,16 @@
 var presentation = Asc.editor.WordControl.m_oLogicDocument;
 function inks(slide) { return presentation.Slides[slide].graphicObjects.getDrawingObjects(slide).filter(function (drawing) { return inkLines(drawing); }); }
 t.run("adds strokes to the slide drawn on", function () {
-	eoEngine.addSlide();
 	eoEngine.gotoSlide(0);
+	t.ok("not modified yet", !t.state().modified);
 	eoEngine.addInk(0, [40, 40, 50, 30, 60, 30, 70, 40], "E53935", 0.7, 1);
 	t.noError("a stroke");
 	t.eq("on the first", inks(0).length, 1);
+	// The app asks to save only what is reported
+	t.ok("modified", t.state().modified);
+	t.ok("can be undone", t.state().interface.CanUndo);
+	eoEngine.addSlide();
+	eoEngine.gotoSlide(0);
 	eoEngine.addInk(1, [40, 60, 50, 50, 60, 50, 70, 60], "E53935", 0.7, 1);
 	var state = t.state();
 	t.eq("on the second", inks(1).length, 1);

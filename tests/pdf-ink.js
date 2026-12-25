@@ -9,6 +9,7 @@ t.run("adds a stroke", function () {
 	var state = t.state();
 	t.eq("without error", state.error, null);
 	t.eq("an annotation", inks().length, before + 1);
+	t.ok("modified", state.modified);
 	t.ok("the page to draw again", state.dirtyPages[0] === true);
 	t.eq("the pen is off", state.pdf.ink, false);
 	var path = inks()[before].GetInkPoints()[0], last = path.length - 2, mm = 25.4 / 72;
