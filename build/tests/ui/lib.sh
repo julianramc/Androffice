@@ -111,6 +111,17 @@ file_contains() {
     unzip -p "$OUT/$NAME" '*.xml' 2>/dev/null | grep -q -F "$1" || fail "$NAME doesn't contain \"$1\""
 }
 
+# As file_contains, for text that is in several runs (words typed at different times)
+file_has_text() {
+    unzip -p "$OUT/$NAME" "$1" 2>/dev/null | sed 's/<[^>]*>//g' | grep -q -F "$2" || fail "$NAME doesn't have the text \"$2\""
+}
+
+# How often the saved Office file has the pattern in the part given
+count_in_file() { unzip -p "$OUT/$NAME" "$1" 2>/dev/null | grep -o -E "$2" | wc -l; }
+
+# The keys given at once
+key() { adb shell input keycombination "$@"; sleep 1; }
+
 # A pen's stroke (adb's "input swipe" is a finger's), from a point to another in screen pixels, in
 # the milliseconds given
 pen_line() { adb shell input stylus swipe "$1" "$2" "$3" "$4" "${5:-300}"; }

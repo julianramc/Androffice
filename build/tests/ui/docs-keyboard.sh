@@ -1,8 +1,6 @@
 # A physical keyboard on documents: the desktop editors' shortcuts, pasting only the text, and the
 # menu of the menu key
 
-key() { adb shell input keycombination "$@"; sleep 1; }
-
 open_document /src/document-templates/sample/sample.docx || return
 adb shell input tap 540 1300
 sleep 2
@@ -36,5 +34,5 @@ key KEYCODE_CTRL_LEFT KEYCODE_EQUALS
 shot docs-keyboard-zoom
 key KEYCODE_CTRL_LEFT KEYCODE_0
 close_and_pull
-file_contains "KeyHeadingPasted"
+file_has_text word/document.xml "KeyHeadingPasted"
 unzip -p "$OUT/$NAME" word/document.xml | tr '>' '\n' | grep -q 'w:pStyle w:val="Heading2"\|w:pStyle w:val="[0-9]*"' || fail "no heading was saved"

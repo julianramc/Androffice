@@ -7,6 +7,7 @@ screen_changes() {
     sleep 6
     editor_shown || fail "the editor closed after: $1"
     screen | grep -F 'content-desc="Undo"' | grep -q 'enabled="true"' || fail "the change was lost after: $1"
+    screen | grep -F 'content-desc="Redo"' | grep -q 'enabled="false"' || fail "something to redo after: $1"
     shot "docs-window-$2"
 }
 

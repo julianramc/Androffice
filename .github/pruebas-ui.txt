@@ -1,6 +1,7 @@
-build/tests/ui/docs-window.sh
-build/tests/ui/cells-window.sh
-build/tests/ui/docs-keyboard.sh
-build/tests/ui/cells-keyboard.sh
-build/tests/ui/docs-typing.sh
-build/tests/ui/cells-typing.sh
+cells-window
+docs-keyboard
+cells-keyboard
+docs-tables
+docs-tools
+cells-data
+docs-window
