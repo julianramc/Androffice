@@ -43,7 +43,7 @@ internal class DocumentSpeech(
         val start = if (cursor()) ask { speechStart() } else null
         if (start != null && start.id.isNotEmpty()) return Reading.Start(start.page, start.id, start.offset)
         // A slide is read from its start
-        if (isPresentation) return Reading.Start(view.visibleCenter()?.first ?: 0)
+        if (isPresentation) return Reading.Start(view.firstSeenPage())
         val (page, top) = view.visibleTop()
         return Reading.Start(page, top = top)
     }

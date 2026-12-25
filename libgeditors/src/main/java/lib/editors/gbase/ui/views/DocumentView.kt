@@ -688,6 +688,13 @@ class DocumentView @JvmOverloads constructor(
         return page to maxOf(0.0, -pageTop(page) / scale(page))
     }
 
+    /** The first page with at least half of it on the screen, or the one in the middle. */
+    fun firstSeenPage(): Int = pageSizes.indices.firstOrNull { page ->
+        val top = pageTop(page)
+        val pageHeight = pageHeights[page] * zoom
+        minOf(top + pageHeight, height.toFloat()) - maxOf(top, 0f) >= pageHeight / 2
+    } ?: visibleCenter()?.first ?: 0
+
     /** Where the selection starts: its first line. */
     val selectionStart: SelectionArea? get() = editorState?.selection?.firstOrNull()
 
