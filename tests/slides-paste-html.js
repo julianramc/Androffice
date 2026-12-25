@@ -14,7 +14,15 @@ t.run("as a text box", function () {
 	var bold = [];
 	content.Content[0].CheckRunContent(function (run) { if (run.Get_CompiledPr(false).Bold) bold.push(run.GetText()); });
 	t.eq("bold", bold.join(""), "two");
-	t.ok("copied with format", /<b>|bold/.test(JSON.parse(eoEngine.copy()).html));
+	// A box whole goes to other apps as its text; its text selected, with its format
+	eoEngine.insertTextBox(0, 100, 60);
+	eoEngine.enterText("plain ");
+	eoEngine.setBold(true);
+	eoEngine.enterText("strong");
+	eoEngine.selectAll();
+	var copied = JSON.parse(eoEngine.copy());
+	t.eq("copied", copied.text.trim(), "plain strong");
+	t.ok("copied with format: " + copied.html, /<b>|bold/.test(copied.html));
 });
 t.run("a table and a picture", function () {
 	var before = shapes().length;

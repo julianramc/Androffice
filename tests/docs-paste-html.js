@@ -53,7 +53,7 @@ t.run("lists", function () {
 	eoEngine.keyDown(13, false, false);
 	paste("<ul><li>apples</li><li>pears<ol><li>green</li></ol></li></ul>");
 	var items = logicDocument.Content.filter(function (element) { return element.GetNumPr && element.GetNumPr(); });
-	t.eq("items", items.map(function (item) { return item.GetText().trim() + item.GetNumPr().Lvl; }).join(), "apples0,pears0,green1");
+	t.eq("items", items.map(function (item) { return item.GetText({ "Numbering": false }).trim() + item.GetNumPr().Lvl; }).join(), "apples0,pears0,green1");
 });
 t.run("a table", function () {
 	eoEngine.keyDown(35, true, false);
@@ -73,13 +73,16 @@ t.run("a link", function () {
 	eoEngine.keyDown(35, true, false);
 	eoEngine.keyDown(13, false, false);
 	paste("<p>see <a href='https://example.com/a?b=1&amp;c=2'>the page</a></p>");
-	var links = [];
-	logicDocument.Content.forEach(function (element) {
-		(element.Content || []).forEach(function (item) {
+	// In whatever the cursor was
+	var links = [], all = [];
+	logicDocument.GetAllParagraphs().forEach(function (paragraph) {
+		all.push(paragraph.Content.map(function (item) { return item.constructor.name + "'" + (item.GetText ? item.GetText() : "") + "'"; }).join("+"));
+		paragraph.Content.forEach(function (item) {
 			if (item.GetValue && item.GetToolTip)
 				links.push(item.GetValue());
 		});
 	});
+	t.ok("text: " + all.join(" / "), links.length === 1);
 	t.eq("its address", links.join(), "https://example.com/a?b=1&c=2");
 });
 t.run("a picture", function () {
@@ -90,6 +93,25 @@ t.run("a picture", function () {
 	t.eq("a picture", drawings.length, 1);
 	t.ok("its size", Math.abs(drawings[0].Extent.W - 25.4) < 0.5 && Math.abs(drawings[0].Extent.H - 12.7) < 0.5);
 	t.ok("its file: " + drawings[0].GraphicObj.getImageUrl(), /^scan-.*\.png$/.test(drawings[0].GraphicObj.getImageUrl()));
+});
+t.run("a picture between documents", function () {
+	function names() { return logicDocument.GetAllDrawingObjects().map(function (drawing) { return drawing.GraphicObj.getImageUrl(); }); }
+	eoEngine.keyDown(36, true, false);
+	var copied = JSON.parse(eoEngine.copy()), name = names()[0];
+	t.eq("its file is told", copied.pictures.join(), name);
+	eoEngine.keyDown(35, false, true);
+	eoEngine.keyDown(13, false, false);
+	eoEngine.paste(copied.text, copied.internal, copied.html);
+	t.noError("pasting in the same document");
+	t.eq("the same file", names().join(), name + "," + name);
+	eoEngine.undo();
+	var files = {};
+	files[name] = "eo_other.png";
+	eoEngine.paste(copied.text, copied.internal, copied.html, files);
+	t.noError("pasting in another one");
+	t.eq("the file it became there", names().join(), name + ",eo_other.png");
+	eoEngine.undo();
+	t.eq("undone", names().join(), name);
 });
 t.run("what holds nothing", function () {
 	eoEngine.keyDown(35, true, false);
@@ -109,6 +131,6 @@ t.run("copying", function () {
 	t.ok("bold", back.getElementsByTagName("b").some(function (node) { return node.textContent === "two"; }));
 	t.eq("a table", back.getElementsByTagName("table").length, 1);
 	t.eq("items", back.getElementsByTagName("li").length, 3);
-	t.ok("a link", back.getElementsByTagName("a").some(function (node) { return node.href === "https://example.com/a?b=1&c=2"; }));
+	t.ok("a link: " + (/<a\b[^>]*>/.exec(copied.html) || [""])[0], back.getElementsByTagName("a").some(function (node) { return node.href === "https://example.com/a?b=1&c=2"; }));
 });
 t.done();
