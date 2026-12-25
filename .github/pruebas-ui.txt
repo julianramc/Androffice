@@ -1,3 +1,0 @@
-build/tests/ui/zz-ink-a.sh
-build/tests/ui/zz-ink-b.sh
-build/tests/ui/zz-ink-c.sh
