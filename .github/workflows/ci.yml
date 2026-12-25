@@ -140,6 +140,13 @@ jobs:
     needs: core-android
     runs-on: ubuntu-latest
     steps:
+      # Packaging the APKs failed once without telling why; the disk is what this job fills. The
+      # Android SDK stays: its apksigner signs them
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk
+          docker image prune -af
+          df -h /
       - uses: actions/checkout@v4
         with:
           submodules: recursive
