@@ -14,6 +14,9 @@ enum class PageColors(val matrix: FloatArray?) {
     /** Light and dark swapped, with colours keeping their hue; neither goes to the extreme, which glares. */
     NIGHT(swapLightness(darkest = 24f, lightest = 226f)),
 
+    /** As [NIGHT], with black paper: OLED screens turn those pixels off. */
+    AMOLED(swapLightness(darkest = 0f, lightest = 226f)),
+
     /** Warm paper, as in books. */
     SEPIA(
         floatArrayOf(
@@ -35,7 +38,12 @@ enum class PageColors(val matrix: FloatArray?) {
         return (part(3) shl 24) or (part(0) shl 16) or (part(1) shl 8) or part(2)
     }
 
+    /** The colour around the pages, given the screen's usual one. */
+    fun surroundings(usual: Int): Int = if (this == AMOLED) BLACK else usual
+
     companion object {
+        private const val BLACK = 0xFF000000.toInt()
+
         fun from(name: String?): PageColors = entries.find { it.name == name } ?: ORIGINAL
     }
 }

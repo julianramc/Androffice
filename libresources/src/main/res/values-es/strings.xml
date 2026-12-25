@@ -1048,6 +1048,7 @@
     <string name="editors_page_colors">Color de las páginas</string>
     <string name="editors_page_colors_original">Original</string>
     <string name="editors_page_colors_night">Noche</string>
+    <string name="editors_page_colors_amoled">Negro puro (AMOLED)</string>
     <string name="editors_page_colors_sepia">Sepia</string>
     <string name="editors_assistant">Asistente IA</string>
     <string name="editors_assistant_no_text">El documento no tiene texto para leer.</string>

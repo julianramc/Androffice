@@ -2358,6 +2358,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 when (it) {
                     PageColors.ORIGINAL -> Resources.string.editors_page_colors_original
                     PageColors.NIGHT -> Resources.string.editors_page_colors_night
+                    PageColors.AMOLED -> Resources.string.editors_page_colors_amoled
                     PageColors.SEPIA -> Resources.string.editors_page_colors_sepia
                 }
             )

@@ -1450,7 +1450,7 @@ class DocumentView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawColor(background)
+        canvas.drawColor(pageColors.surroundings(background))
         if (pageSizes.isEmpty()) return
 
         canvas.save()
