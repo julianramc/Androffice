@@ -61,6 +61,7 @@ internal class ReadAloud(
     private var language = Locale.getDefault().language
     private var starting: Job? = null
     private var showing: Job? = null
+    private var jump = false
 
     private val audio get() = activity.getSystemService(AudioManager::class.java)
     // Paused by a call or a message: it goes on after it
@@ -150,7 +151,12 @@ internal class ReadAloud(
         override fun show(sentence: Sentence, word: IntRange?, jumped: Boolean) {
             val shown = source ?: return
             showing?.cancel()
-            showing = scope.launch { shown.show(sentence, word, jumped) }
+            // The next word can come before the sentence it went to is shown
+            jump = jump || jumped
+            showing = scope.launch {
+                shown.show(sentence, word, jump)
+                jump = false
+            }
             // Renews what keeps the device awake
             if (word == null) ReadAloudService.update(activity, service, this@ReadAloud)
         }
