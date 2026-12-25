@@ -1,4 +1,7 @@
-windows-two
-docs-typing
-cells-typing
-slides-typing
+build/tests/ui/cells-window.sh
+build/tests/ui/docs-keyboard.sh
+build/tests/ui/cells-keyboard.sh
+build/tests/ui/docs-tables.sh
+build/tests/ui/docs-tools.sh
+build/tests/ui/cells-data.sh
+build/tests/ui/docs-window.sh

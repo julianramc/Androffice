@@ -6,6 +6,7 @@ on:
     branches: ['pruebas/fase-7-edicion']
 permissions:
   contents: read
+  actions: read
 env:
   BUILDX_NO_DEFAULT_ATTESTATIONS: 1
   DOCKER_BUILD_SUMMARY: false
@@ -93,16 +94,28 @@ jobs:
             build/out/*arm64-v8a*.apk
             build/out/*x86_64*.apk
 
+  # .github/pruebas-apk-run.txt: the run whose APK is tried, this one if it's empty
   ui:
     needs: core
-    if: contains(github.event.head_commit.message, '[ui]')
+    if: always() && contains(github.event.head_commit.message, '[ui]') && (needs.core.result == 'success' || needs.core.result == 'skipped')
+    name: ui-${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2] }
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
+      - run: |
+          echo "RUN=$(cat .github/pruebas-apk-run.txt)" | sed "s/=$/=$GITHUB_RUN_ID/" >>"$GITHUB_ENV"
+          echo "TESTS=$(awk "NF && n++ % 3 == ${{ matrix.part }}" .github/pruebas-ui.txt | tr '\n' ' ')" >>"$GITHUB_ENV"
       - uses: actions/download-artifact@v4
-        with: { name: apk, path: build/out }
+        with:
+          name: apk
+          path: build/out
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
       - name: KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -122,7 +135,7 @@ jobs:
       - name: UI tests
         run: |
           docker run --rm --device /dev/kvm -v "$PWD":/src -w /src -e UI_TESTS ghcr.io/euro-office/android-emulator \
-              build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)" $(cat .github/pruebas-ui.txt 2>/dev/null)
+              build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)" ${TESTS:-build/tests/ui/docs-typing.sh}
       - name: Editor's log
         if: always()
         run: |
