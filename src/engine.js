@@ -3327,6 +3327,54 @@ window["eoStartEngine"] = function () {
 	};
 
 	// ---------------------------------------------------------------------------------
+	// Documents: the ruler of the page with the cursor, in mm from its left (top) edge
+
+	// {page, width, height, the margins' places left, right, top, bottom, the paragraph's indents (from
+	// the margins; first: from its left indent) indentLeft, indentRight, first, tabs: [{at (from the
+	// left margin), type (Asc.c_oAscTabType)}], everyTab}
+	engine["getRuler"] = function () {
+		if (isPresentation)
+			return JSON.stringify(null);
+		var section = api.asc_GetSectionProps(), paraPr = logicDocument.GetCalculatedParaPr(), page = logicDocument.CurPage;
+		var paragraph = logicDocument.GetCurrentParagraph();
+		if (paragraph)
+			page = paragraph.GetAbsolutePage(paragraph.CurPos.PagesPos);
+		var left = section.get_LeftMargin(), right = section.get_W() - section.get_RightMargin();
+		// In a cell, a column or a text box, its own sides
+		var place = paragraph && paragraph.Pages[paragraph.CurPos.PagesPos];
+		if (place) {
+			left = place.X;
+			right = place.XLimit;
+		}
+		var indents = paraPr && paraPr.Ind ? paraPr.Ind : {};
+		return JSON.stringify({
+			"page": page, "width": section.get_W(), "height": section.get_H(),
+			"left": left, "right": right, "top": section.get_TopMargin(), "bottom": section.get_H() - section.get_BottomMargin(),
+			"pageLeft": section.get_LeftMargin(), "pageRight": section.get_W() - section.get_RightMargin(),
+			"indentLeft": indents.Left || 0, "indentRight": indents.Right || 0, "first": indents.FirstLine || 0,
+			"tabs": (paraPr && paraPr.Tabs ? paraPr.Tabs.Tabs : []).map(function (tab) { return { "at": tab.Pos, "type": tab.Value }; }),
+			"everyTab": AscCommonWord.Default_Tab_Stop
+		});
+	};
+	// The indents of the selected paragraphs (as getRuler's)
+	engine["setIndents"] = function (left, right, first) {
+		var properties = paragraphProperties(), indents = properties.get_Ind();
+		indents.put_Left(left);
+		indents.put_Right(right);
+		indents.put_FirstLine(first);
+		api.paraApply(properties);
+		allPagesChanged();
+	};
+	// Their tabs, instead of the ones they have
+	engine["setTabs"] = function (tabs) {
+		var properties = paragraphProperties(), all = new Asc.asc_CParagraphTabs();
+		tabs.forEach(function (tab) { all.asc_addTab(new Asc.asc_CParagraphTab(tab["at"], tab["type"])); });
+		properties.asc_putTabs(all);
+		api.paraApply(properties);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
 	// Document structure (documents): tables, breaks, headers and footers, page setup,
 	// notes, table of contents, outline, statistics, track changes
 
