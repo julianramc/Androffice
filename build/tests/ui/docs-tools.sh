@@ -21,7 +21,7 @@ sleep 2
 adb shell "input text 'x=(a+b)/2'"
 sleep 1
 shot docs-tools-equation
-tap_text "OK"
+tap_text "Insert"
 sleep 3
 adb shell input keyevent ENTER
 # A link

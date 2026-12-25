@@ -1,3 +1,6 @@
-build/tests/ui/windows-two.sh
 build/tests/ui/docs-tools.sh
 build/tests/ui/docs-window.sh
+build/tests/ui/windows-two.sh
+build/tests/ui/cells-keyboard.sh
+build/tests/ui/cells-data.sh
+build/tests/ui/cells-ribbon.sh
