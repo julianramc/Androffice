@@ -1,0 +1,3 @@
+build/tests/ui/docs-read-aloud.sh
+build/tests/ui/cells-read-aloud.sh
+build/tests/ui/docs-ink.sh
