@@ -1,5 +1,5 @@
-# Temporary: signs the APK of an earlier build with the repository's secret and says which
-# certificate it gives (public: it is in each APK). This branch isn't merged.
+# Temporary: signs the APKs of two builds with a password only for this test (it is no secret and
+# signs nothing for use) and updates one with the other on the emulator. This branch isn't merged.
 name: Pruebas firma
 on:
   push:
@@ -10,14 +10,49 @@ permissions:
 jobs:
   firma:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with: { submodules: recursive }
       - uses: actions/download-artifact@v4
         with: { name: apk, path: a, run-id: 51692776288, github-token: "${{ github.token }}" }
+      # a: an earlier build, signed here with the repository's secret; b: the final APK, as it is
       - name: Signature
         env:
           ANDROFFICE_SIGNING_PASSWORD: ${{ secrets.ANDROFFICE_SIGNING_PASSWORD }}
-        run: build/scripts/sign-apk.sh a/*x86_64*.apk 2>&1 | grep -v "^WARNING\|^$"
-      - run: |
-          ls a
-          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs a/*x86_64*.apk 2>/dev/null | grep "SHA-256"
+        run: |
+          mkdir -p build/out
+          cp a/*x86_64*.apk build/out/sin-firma.apk
+          build/scripts/sign-apk.sh a/*x86_64*.apk 2>&1 | grep -v "^WARNING\|^$"
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: build
+          targets: emulator
+          load: true
+          set: |
+            android-ndk.cache-from=type=gha,scope=android-ndk
+            emulator.cache-from=type=gha,scope=emulator
+            emulator.cache-from=type=gha,scope=f7-emulator
+      - name: Wait for the final APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 90); do
+              gh run download 51708890694 -R "$GITHUB_REPOSITORY" -n apk -D b 2> /dev/null && break
+              sleep 15
+          done
+          ls b
+      - name: Certificates
+        run: |
+          ls -l a b
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          for apk in a/*x86_64*.apk b/*.apk; do echo "$apk"; "$signer" verify --print-certs "$apk" 2>/dev/null | grep "certificate SHA-256"; done
+          cp a/*x86_64*.apk build/out/a.apk; cp b/*x86_64*.apk build/out/b.apk
+      - name: Update on the emulator
+        run: docker run --rm --device /dev/kvm -v "$PWD":/src -w /src ghcr.io/euro-office/android-emulator bash build/tests/actualizar.sh
