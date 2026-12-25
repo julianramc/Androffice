@@ -28,7 +28,11 @@ Actualiza la sección "Estado" al terminar cada paso.
     (ver "Fase 7, subfase 1: cómo quedó"). Compilada en GitHub Actions: falta probarla con un S Pen de verdad y la
     confirmación del usuario.
   - [ ] Subfase 2, firma fija del APK: cada versión se instala encima de la anterior, sin perder datos (ver "Fase 7,
-    subfase 2: cómo quedó"). El usuario ya guardó su contraseña en GitHub (24 dic 2026). Falta su confirmación.
+    subfase 2: cómo quedó"). El usuario ya guardó su contraseña en GitHub y pidió seguir (24 dic 2026).
+  - [ ] Subfases 3, 4, 5, 8, 10 y 12, edición como en un computador: atajos, clic derecho y ventanas; enlaces, formatos
+    copiados y ecuaciones; tablas y estilos; barra por pestañas; regla; dos documentos a la vez (ver "Fase 7, edición: cómo
+    quedó"). El usuario pidió hacerlas de corrido con un solo APK al final. Falta que las pruebe en el celular y su
+    confirmación. Las que siguen (IA, PDF y Releases) no se empiezan sin preguntarle.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -37,6 +41,8 @@ La fase 6 (encima de la 5) está en las ramas `fase-6`, `fase-6-app` y `fase-6-e
 La subfase 1 de la fase 7 (encima de la 6) está en las ramas `fase-7-spen`, `fase-7-spen-editores` (`editors-android`) y
 `fase-7-spen-motor` (`editors-engine`, que hasta aquí era el de Euro-Office sin cambios); la app sigue en `fase-6-app`.
 La subfase 2 (encima de la 1) solo cambia la raíz: rama `fase-7-firma`.
+La edición (encima de la 2) está en las ramas `fase-7-edicion` (raíz), `fase-7-edicion-editores` (`editors-android`),
+`fase-7-edicion-motor` (`editors-engine`) y `fase-7-edicion-app` (`documents-app-android`).
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -233,7 +239,8 @@ sin conexión. Si la nube no deja escribir en un archivo, se guarda como archivo
 
 ## Fase 7: subfases
 
-Orden propuesto al usuario el 24 dic 2026, con lo que ya existe y lo que falta de su plan. Solo confirmó la primera.
+Orden propuesto al usuario el 24 dic 2026, con lo que ya existe y lo que falta de su plan. Confirmó la 1, la 2 y las de
+edición (3, 4, 5, 8, 10 y 12). La letra a mano convertida en texto (ML Kit de Google) la decide él: no está integrada.
 Nada de esto obliga a tocar `core` ni `sdkjs`; lo que pide órdenes nuevas (`eoEngine.*`) va en `editors-engine`.
 
 1. S Pen en los cuatro editores. 2. Firma fija del APK. 3. Atajos de teclado, clic derecho, ventanas, negro AMOLED y botón
@@ -266,7 +273,7 @@ elige en la barra.
    un trazo es una forma libre como las del lápiz de `sdkjs`; en PDF, una anotación de tinta: se ven en otros programas.
 
 **`.gitmodules`:** `editors-engine` apunta ahora al repositorio del usuario, porque su motor ya tiene cambios. En el PC, después
-de bajar la rama: `git submodule sync editors-engine`, y dentro de `editors-engine`, `git fetch origin fase-7-spen-motor` y
+de bajar la rama: `git submodule sync editors-engine`, y dentro de `editors-engine`, `git fetch origin fase-7-edicion-motor` y
 `git checkout` del commit que fija la raíz (`git ls-tree HEAD editors-engine`). No usar `git submodule update` (regla 9).
 
 **Pruebas:** 28 de lógica en `ink/*Test.kt`, cuatro del motor (`docs-ink`, `slides-ink`, `cells-ink`, `pdf-ink`, cada una vuelve
@@ -306,3 +313,76 @@ versión tendrá otra firma y habrá que desinstalar una vez más. Nunca pedirla
 guion de firma), también en CI. En un emulador con Android 14, un APK se instaló encima del de otra compilación, firmados los
 dos con la contraseña del usuario: los datos siguieron, la app abrió y un APK con otra firma fue rechazado. Primer APK con la
 firma fija: corrida 51708890694 de CI, commit `c296bd545`.
+
+## Fase 7, edición: cómo quedó (subfases 3, 4, 5, 8, 10 y 12)
+
+Todo se hizo sin tocar `core`, `sdkjs` ni los demás módulos vedados: las órdenes nuevas (`eoEngine.*`) están en
+`editors-engine/src`, cada una con su prueba, que guarda y vuelve a abrir el archivo.
+
+**3. Atajos, clic derecho y ventanas**
+
+1. Al girar, partir la pantalla, pasar a modo oscuro o cambiar la densidad ya no se pierde lo que no se ha guardado ni
+   deshacer: antes el documento se volvía a leer del archivo. `window/OpenEditor.kt` lleva el documento abierto de una actividad
+   a la que la reemplaza (`Handover`, pura, con pruebas), y la mayoría de los tamaños solo se vuelven a acomodar. En hojas
+   también se guarda la celda a medio escribir.
+2. Atajos (`keyboard/Keys.kt`, y `eoEngine.keyDown` en el motor): los del plan (`Ctrl+H`, `Ctrl+K`, `Ctrl+Enter`, `Ctrl+Shift+V`,
+   `Ctrl+Shift+C`, `Ctrl+Alt+1/2/3`, `Ctrl+Shift+L`, `Ctrl+]` y `Ctrl+[`, zoom con Ctrl y la rueda), los de siempre en Word y, en
+   hojas, los de Excel (flechas y Tab al escribir, F2, Ctrl+flechas, Ctrl+D, Ctrl+R, Ctrl+;). Lo que se teclea enseguida de una
+   flecha, Tab o Enter ya es de la celda siguiente, aunque el motor no haya respondido (`tools/CellBar.kt`, pura, con pruebas).
+3. Clic derecho o la tecla de menú (`menu/ContextMenu.kt`): cortar, copiar, pegar, pegar solo el texto, sugerencias de
+   ortografía, copiar formato, enlace, comentario y lo de tablas, imágenes o celdas, según dónde se toca.
+4. Página "Negro" en los colores de página (`PageColors.kt`, `darkest = 0f`), y el botón del OCR en el aviso del asistente
+   cuando el PDF es escaneado.
+
+**4. Enlaces, formatos copiados, ecuaciones y símbolos** (`EditingToolsUi.kt`, `tools/*`)
+
+1. Enlaces en texto, imágenes y celdas: poner, cambiar, quitar y abrir. `LinkAddress` arregla la dirección escrita.
+2. Copiar formato: se toca la brocha y se selecciona dónde pegarlo; si se deja oprimida, sigue para varios sitios.
+3. Pegar solo el texto, mayúsculas y minúsculas, símbolos, y ecuaciones propias de Word escritas en una línea o en LaTeX, con
+   ejemplos listos. Se vuelven a editar al tocarlas.
+4. Imágenes: tamaño exacto, giro, reflejo, posición con el texto y título numerado.
+5. Hojas: ordenar, filtrar por valores y suma, promedio, conteo, máximo y mínimo con un toque.
+
+**5. Tablas, estilos e índice** (`page/TableGrips.kt`, `StylePanel.kt`)
+
+1. Los bordes de las tablas se arrastran con el dedo o el ratón, con la medida en centímetros.
+2. Panel de tabla: ancho y alto, repartir por igual, dividir y unir celdas, repetir el encabezado en cada página, franjas,
+   relleno y bordes.
+3. Cambiar un estilo cambia todos sus párrafos: a mano, "como el texto del cursor" o como estilo nuevo.
+4. Con el cursor en el índice sale el botón para actualizarlo. Texto justificado.
+
+**8. Barra por pestañas** (`ribbon/Ribbon.kt`, pura, con pruebas; `RibbonUi.kt`): en ventanas de 840 dp o más (tableta, DeX,
+celular plegable abierto), Inicio, Insertar, Diseño y Revisar, y Datos en hojas, arriba y en vez de la barra de abajo. Tocar la
+pestaña abierta esconde sus herramientas. En el celular todo sigue abajo.
+
+**10. Regla** (`page/RulerModel.kt`, pura, con pruebas; `RulerView.kt`): horizontal siempre y vertical en ventanas grandes, con los
+márgenes de la página, las sangrías y los tabuladores. Se mueven de a cuarto de centímetro con una línea sobre la página.
+Un toque pone un tabulador, otro toque elige su tipo y arrastrarlo hacia abajo lo quita. No sale en la vista móvil.
+
+**12. Dos documentos a la vez**
+
+1. El motor tiene un solo documento por proceso y borra su carpeta temporal al abrir otro. Por eso la segunda ventana corre en
+   otro proceso (`android:process=":second"` en las actividades `DocsSecondActivity`, `CellsSecondActivity`, `SlidesSecondActivity`
+   y `PdfSecondActivity`), con su propia carpeta temporal (`getCacheDir` de `BaseEditorActivity`).
+2. `EditorWindows.kt` (libtoolkit, con pruebas) reparte las ventanas: cada una tiene el candado de un archivo mientras tiene un
+   documento, y Android lo suelta si el proceso se cierra por lo que sea. El mismo documento no se abre dos veces, y un tercero
+   avisa que hay que cerrar uno. Antes, abrir otro documento desde otra app con uno ya abierto le borraba los temporales al
+   primero: eso también quedó arreglado.
+3. "Abrir otro al lado" en el menú del editor pide el archivo y lo abre en la otra mitad de la pantalla
+   (`EditorsContract.ACTION_OPEN_BESIDE`, que recibe `IncomingFileActivity`).
+
+**En el PC**, después de bajar la rama `fase-7-edicion` de la raíz: `git submodule sync editors-engine` y, dentro de
+`editors-engine`, `editors-android` y `documents-app-android`, `git fetch` de la rama nueva (arriba, en "Estado") desde el
+repositorio del usuario y `git checkout` del commit que fija la raíz (`git ls-tree HEAD <carpeta>`). No usar
+`git submodule update` (regla 9).
+
+**Pruebas:** de lógica en `keyboard`, `menu`, `tools`, `page`, `ribbon`, `window` y `EditorWindowsTest`; del motor en
+`editors-engine/tests`; en pantalla, en el emulador, `build/tests/ui/{docs,cells}-{window,keyboard,ribbon}.sh`, `docs-tables.sh`,
+`docs-tools.sh`, `cells-data.sh` y `windows-two.sh`.
+
+**Límites:**
+
+- El portapapeles hacia y desde otras apps lleva solo texto: el formato se conserva dentro del mismo documento.
+- Un archivo del celular se reconoce como el mismo por cualquier camino. Uno de la nube, solo si se abre dos veces por el mismo.
+- La memoria se reparte: dos documentos grandes a la vez pueden hacer que Android cierre el que no se ve.
+- El clic derecho, la pantalla partida y la suavidad con el dedo solo se han probado en un emulador.
