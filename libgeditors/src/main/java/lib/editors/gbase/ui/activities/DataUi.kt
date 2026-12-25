@@ -21,6 +21,7 @@ import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorEngine
 import lib.editors.base.engine.EditorState
 import lib.editors.base.engine.FilterState
+import lib.editors.gbase.R
 import lib.editors.gbase.tools.FilterChoice
 import lib.editors.resources.R as Resources
 
@@ -78,7 +79,7 @@ internal class DataUi(
         lateinit var panel: PanelHost.Panel
         val choice = FilterChoice(filter.values)
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val apply = Button(context).apply {
+        val apply = Button(context, null, 0, R.style.EditorMainButton).apply {
             setText(Resources.string.editors_filter_apply)
             setOnClickListener {
                 panel.dismiss()

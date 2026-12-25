@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 48dp in 56dp to touch -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="4dp"
+    android:insetBottom="4dp">
+    <ripple android:color="#33FFFFFF">
+        <item>
+            <shape android:shape="rectangle">
+                <solid android:color="@color/editors_accent" />
+                <corners android:radius="24dp" />
+            </shape>
+        </item>
+    </ripple>
+</inset>

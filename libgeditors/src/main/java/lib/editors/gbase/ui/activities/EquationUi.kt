@@ -65,7 +65,7 @@ internal class EquationUi(
                 key("⇥", context.getString(Resources.string.editors_equation_next)) { apply(Equations.nextSlot(written())) }
             }
             keys { for (sign in Equations.SIGNS) key(sign) { apply(Equations.insert(written(), sign)) } }
-            addView(Button(context).apply {
+            addView(Button(context, null, 0, R.style.EditorMainButton).apply {
                 setText(if (current == null) Resources.string.editors_insert else Resources.string.editors_filter_apply)
                 setOnClickListener {
                     val text = Equations.clean(field.text.toString())

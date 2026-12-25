@@ -231,6 +231,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        theme.applyStyle(R.style.EditorAccent, true)
         super.onCreate(savedInstanceState)
         if (intent.getBooleanExtra(EditorsContract.KEY_KEEP_SCREEN_ON, false) || viewPreferences.getBoolean(KEEP_SCREEN_ON, false)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -1852,7 +1853,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         if (!fillsForms()) {
             findViewById<View>(R.id.toolPainter).isVisible = true
             findViewById<View>(R.id.toolAlignJustify).isVisible = !isSpreadsheet
-            documentView.onMoveTableBorder = { isColumn, index, mm -> edit { moveTableBorder(isColumn, index, mm) } }
+            if (!isSpreadsheet) documentView.onMoveTableBorder = { isColumn, index, mm -> edit { moveTableBorder(isColumn, index, mm) } }
             if (isSpreadsheet) sheetView.onSelected = editingTools::onSelected else documentView.onSelected = editingTools::onSelected
             val pasteText = { paste(textOnly = true) }
             if (isSpreadsheet) sheetView.onPasteText = pasteText else documentView.onPasteText = pasteText
