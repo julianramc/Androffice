@@ -448,6 +448,7 @@ class DocumentView @JvmOverloads constructor(
     fun setPages(sizes: List<PageSize>, renderer: Renderer, scope: CoroutineScope) {
         this.renderer = renderer
         this.scope = scope
+        ink.clear()
         updatePages(sizes)
     }
 

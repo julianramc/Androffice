@@ -391,6 +391,7 @@ class SheetView @JvmOverloads constructor(
     }
 
     fun setRenderer(renderer: DocumentView.Renderer, scope: CoroutineScope) {
+        ink.clear()
         this.renderer = renderer
         this.scope = scope
     }
