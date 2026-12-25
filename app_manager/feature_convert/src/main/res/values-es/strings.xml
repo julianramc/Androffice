@@ -27,4 +27,5 @@
     <string name="convert_error">No se pudo convertir. Si el archivo tiene contraseña, ábrelo primero.</string>
     <string name="convert_error_memory">No hay suficiente memoria para convertirlo.</string>
     <string name="convert_no_editors">Esta compilación de la app no tiene editores para convertir.</string>
+    <string name="convert_two_open">Hay dos documentos abiertos. Cierra uno para convertir este archivo.</string>
 </resources>

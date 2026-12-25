@@ -1045,6 +1045,8 @@
     <!-- Files other apps open with or share to this one -->
     <string name="incoming_private_file">No se puede abrir este archivo.</string>
     <string name="incoming_unsupported">Androffice no puede abrir este tipo de archivo.</string>
+    <string name="incoming_already_open">Este documento ya está abierto en otra ventana.</string>
+    <string name="incoming_two_open">Ya hay dos documentos abiertos. Cierra uno para abrir otro.</string>
     <string name="incoming_shared_text">Texto compartido</string>
     <string name="incoming_documents">Abrir un documento</string>
     <string name="incoming_save_all">Guardar todos</string>

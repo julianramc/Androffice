@@ -33,9 +33,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.toolkit.base.managers.tools.FileExtensions
 import lib.toolkit.base.managers.tools.LocalContentTools
+import lib.toolkit.base.managers.utils.ActivitiesUtils
 import lib.toolkit.base.managers.utils.CloudDocuments
 import lib.toolkit.base.managers.utils.ContentResolverUtils
 import lib.toolkit.base.managers.utils.EditType
+import lib.toolkit.base.managers.utils.EditorWindowLocks
+import lib.toolkit.base.managers.utils.EditorWindows
 import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.IncomingFile
 import java.io.File
@@ -67,6 +70,11 @@ class IncomingFileActivity : BaseAppActivity() {
     private val editor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == EditorsContract.RESULT_FAILED_OPEN) fail(R.string.errors_open_document)
         else onEditorClosed(result.data)
+    }
+
+    // The document to open beside the one that is open (EditorsContract.ACTION_OPEN_BESIDE)
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) finish() else open(uri)
     }
 
     private val saver = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -122,6 +130,10 @@ class IncomingFileActivity : BaseAppActivity() {
     }
 
     private fun start() {
+        if (intent.action == EditorsContract.ACTION_OPEN_BESIDE) {
+            pick()
+            return
+        }
         val shared = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         val uris = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
@@ -134,6 +146,15 @@ class IncomingFileActivity : BaseAppActivity() {
             uris.size == 1 -> open(uris.first())
             !text.isNullOrBlank() -> openText(text.toString())
             else -> fail(R.string.errors_open_document)
+        }
+    }
+
+    private fun pick() {
+        if (EditorWindows.locks(this).choose("") == EditorWindowLocks.Choice.None) return fail(R.string.incoming_two_open)
+        try {
+            picker.launch(arrayOf(ActivitiesUtils.PICKER_NO_FILTER))
+        } catch (_: ActivityNotFoundException) {
+            fail(R.string.errors_unknown_error)
         }
     }
 
@@ -194,6 +215,7 @@ class IncomingFileActivity : BaseAppActivity() {
         ) ?: return fail(R.string.incoming_unsupported)
         intent.putExtra(EditorsContract.KEY_KEEP_SCREEN_ON, appComponent.preference.keepScreenOn)
         intent.putExtra(EditorsContract.KEY_EXTERNAL_FILE, true)
+        EditorsUtils.chooseWindow(this, intent)?.let { return fail(it) }
         editor.launch(intent)
     }
 

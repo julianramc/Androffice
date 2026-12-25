@@ -1253,6 +1253,8 @@ In online mode, use real-time co-editing features of Euro-Office to work on docu
     <!-- Files other apps open with or share to this one -->
     <string name="incoming_private_file">This file can\'t be opened.</string>
     <string name="incoming_unsupported">Androffice can\'t open this type of file.</string>
+    <string name="incoming_already_open">This document is already open in another window.</string>
+    <string name="incoming_two_open">Two documents are already open. Close one to open another.</string>
     <string name="incoming_shared_text">Shared text</string>
     <string name="incoming_documents">Open a document</string>
     <string name="incoming_save_all">Save all</string>

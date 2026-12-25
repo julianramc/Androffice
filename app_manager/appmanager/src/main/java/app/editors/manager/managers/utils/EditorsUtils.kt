@@ -4,9 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.documents.core.model.cloud.Access
+import app.editors.manager.R
 import lib.toolkit.base.managers.tools.FileExtensions
 import lib.toolkit.base.managers.tools.FileGroup
 import lib.toolkit.base.managers.utils.EditType
+import lib.toolkit.base.managers.utils.EditorWindowLocks
+import lib.toolkit.base.managers.utils.EditorWindows
 import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.EditorsType
 import lib.toolkit.base.managers.utils.StringUtils
@@ -30,6 +33,16 @@ object EditorsUtils {
             access = access,
             info = editorConfig
         )
+    }
+
+    /**
+     * Sends the [intent] for an editor to a window without a document ([EditorWindows]). If there is
+     * none, or the document is open already, the message that says so.
+     */
+    fun chooseWindow(context: Context, intent: Intent): Int? = when (EditorWindows.choose(context, intent)) {
+        is EditorWindowLocks.Choice.Free -> null
+        EditorWindowLocks.Choice.AlreadyOpen -> R.string.incoming_already_open
+        EditorWindowLocks.Choice.None -> R.string.incoming_two_open
     }
 
     fun getDocumentServerEditorIntent(

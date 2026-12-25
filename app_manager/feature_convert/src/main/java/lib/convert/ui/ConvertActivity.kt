@@ -19,6 +19,8 @@ import lib.convert.Editor
 import lib.convert.R
 import lib.convert.Way
 import lib.toolkit.base.managers.utils.EditType
+import lib.toolkit.base.managers.utils.EditorWindowLocks
+import lib.toolkit.base.managers.utils.EditorWindows
 import lib.toolkit.base.managers.utils.EditorsContract
 
 /**
@@ -94,6 +96,11 @@ class ConvertActivity : AppCompatActivity() {
             .putExtra(EditorsContract.KEY_CONVERT_RESULT_FILE, viewModel.editorResult.path)
         if (intent.resolveActivity(packageManager) == null) {
             viewModel.failed(R.string.convert_no_editors)
+            return
+        }
+        // Not where a document is being edited
+        if (EditorWindows.choose(this, intent) !is EditorWindowLocks.Choice.Free) {
+            viewModel.failed(R.string.convert_two_open)
             return
         }
         editor.launch(intent)

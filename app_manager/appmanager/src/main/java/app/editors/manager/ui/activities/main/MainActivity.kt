@@ -757,6 +757,10 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
     }
 
     private fun showEditors(intent: Intent, onResultListener: ((Int, Intent?) -> Unit)?) {
+        EditorsUtils.chooseWindow(this, intent)?.let { message ->
+            showSnackBar(message)
+            return
+        }
         intent.putExtra(EditorsContract.KEY_KEEP_SCREEN_ON, presenter.preferenceTool.keepScreenOn)
         editorsLauncherListener = onResultListener ?: ::onEditorActivityResult
         editorsLauncher.launch(intent)

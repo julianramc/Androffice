@@ -58,6 +58,15 @@ object EditorsContract {
     const val EDITOR_CELLS = "lib.editors.gcells.ui.activities.CellsActivity"
     const val EDITOR_SLIDES = "lib.editors.gslides.ui.activities.SlidesActivity"
     const val PDF = "lib.editors.gbase.ui.activities.PdfActivity"
+    /** The same editors in the second window ([EditorWindow]). */
+    const val EDITOR_DOCUMENTS_SECOND = "lib.editors.gdocs.ui.activities.DocsSecondActivity"
+    const val EDITOR_CELLS_SECOND = "lib.editors.gcells.ui.activities.CellsSecondActivity"
+    const val EDITOR_SLIDES_SECOND = "lib.editors.gslides.ui.activities.SlidesSecondActivity"
+    const val PDF_SECOND = "lib.editors.gbase.ui.activities.PdfSecondActivity"
+
+    /** Choosing a document to open beside the one that is open ([EditorWindow]). */
+    const val INCOMING_CLASSNAME = "app.editors.manager.ui.activities.main.IncomingFileActivity"
+    const val ACTION_OPEN_BESIDE = "app.androffice.action.OPEN_BESIDE"
 
     const val START_FILLING_CLASSNAME = "app.editors.manager.ui.activities.main.StartFillingActivity"
     const val SHARE_CLASSNAME = "app.editors.manager.ui.activities.main.ShareActivity"
