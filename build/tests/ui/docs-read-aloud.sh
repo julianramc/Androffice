@@ -42,7 +42,12 @@ adb shell dumpsys media_session | grep -q "$PACKAGE" || fail "no media session"
 adb shell cmd statusbar expand-notifications
 sleep 3
 shot docs-read-aloud-notification
-adb shell cmd statusbar collapse
+# Its title brings the document back
+tap_text "sample.docx"
+sleep 4
+editor_shown || { fail "the notification doesn't open the document"; adb shell cmd statusbar collapse; }
+adb shell input keyevent HOME
+sleep 1
 adb shell input keyevent KEYCODE_MEDIA_PAUSE
 sleep 2
 said=$(reading)
@@ -50,7 +55,9 @@ sleep 4
 [ "$(reading)" -eq "$said" ] || fail "the headphones' button doesn't pause it"
 adb shell input keyevent KEYCODE_MEDIA_PLAY
 wait_said $((said + 1))
-adb shell am start -n "$PACKAGE/lib.editors.gdocs.ui.activities.DocsActivity" -f 0x30020000 > /dev/null
+adb shell input keyevent APP_SWITCH
+sleep 2
+adb shell input tap 540 1000
 sleep 3
 expect 'text="sample.docx"'
 tap_desc "Stop reading"
