@@ -82,4 +82,23 @@ t.run("delete a chart", function () {
 	eoEngine.keyDown(46, false, false);
 	t.eq("chart deleted", charts().length, before - 1);
 });
+t.run("the table of contents brought up to date", function () {
+	eoEngine.keyDown(35, false, true);
+	eoEngine.keyDown(13, false, false);
+	eoEngine.commitText("A heading more");
+	eoEngine.setStyle("Heading 1");
+	t.ok("not in one", !t.state()["structure"]["inContents"]);
+	eoEngine.keyDown(36, false, true);
+	eoEngine.addTableOfContents();
+	eoEngine.keyDown(36, false, true);
+	eoEngine.keyDown(40, false, false);
+	t.ok("the cursor is in it", t.state()["structure"]["inContents"]);
+	eoEngine.keyDown(35, false, true);
+	eoEngine.commitText(" than before");
+	eoEngine.keyDown(36, false, true);
+	eoEngine.keyDown(40, false, false);
+	eoEngine.updateTableOfContents();
+	t.noError("updating");
+	t.eq("with the new text", documentText().split("A heading more than before").length, 3);
+});
 t.done();

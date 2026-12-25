@@ -2959,7 +2959,7 @@ window["eoStartEngine"] = function () {
 			return !name || name === run ? run : run.slice(0, -name.length) + " " + name;
 		}).replace(/([\^_]\d+)(?=[A-Za-z\u0370-\u03FF])/g, "$1 ")
 			// What a sum or an integral is of (see readableEquation)
-			.replace(/▒〖([^〖〗]*)〗/g, " $1").replace(/▒/g, " ");
+			.replace(/▒〖([^〖〗]*)〗(?=[A-Za-z0-9\u0370-\u03FF])/g, " $1 ").replace(/▒〖([^〖〗]*)〗/g, " $1").replace(/▒/g, " ");
 	}
 	// What sdkjs reads otherwise than others do. LaTeX: columns need spaces around &, and \% is a
 	// sign. On a line: without ▒ what follows the limits of a sum or an integral isn't its, and an
@@ -3316,9 +3316,10 @@ window["eoStartEngine"] = function () {
 			if (changes["underline"] !== undefined)
 				textPr.Underline = changes["underline"];
 			if (changes["color"] !== undefined) {
-				var value = parseInt(changes["color"], 16);
-				textPr.Color = new AscCommonWord.CDocumentColor(value >> 16 & 255, value >> 8 & 255, value & 255, false);
-				textPr.Unifill = undefined;
+				// "" for the automatic one, "theme:N" (see ascColor) to follow the document's colors
+				var value = parseInt(changes["color"] || "0", 16), theme = /^theme:/.test(changes["color"]);
+				textPr.Color = theme ? undefined : new AscCommonWord.CDocumentColor(value >> 16 & 255, value >> 8 & 255, value & 255, !changes["color"]);
+				textPr.Unifill = theme ? AscFormat.CreateUnifillFromAscColor(ascColor(changes["color"]), 1) : undefined;
 			}
 			return textPr;
 		}
@@ -3633,7 +3634,10 @@ window["eoStartEngine"] = function () {
 	};
 
 	engine["addTableOfContents"] = function () { api.asc_AddTableOfContents(null); };
-	engine["updateTableOfContents"] = function () { api.asc_UpdateTableOfContents(false); };
+	// The one at the cursor, else the document's first
+	engine["updateTableOfContents"] = function () {
+		api.asc_UpdateTableOfContents(false, logicDocument.GetTableOfContents(true) || undefined);
+	};
 
 	// Headings: [{text, level}]
 	engine["getOutline"] = function () {
@@ -3856,6 +3860,7 @@ window["eoStartEngine"] = function () {
 			"differentFirst": !!(header && header.get_DifferentFirst && header.get_DifferentFirst()),
 			"differentOddEven": !!(header && header.get_DifferentEvenOdd && header.get_DifferentEvenOdd()),
 			"inNote": !!(api.asc_IsCursorInFootnote() || api.asc_IsCursorInEndnote()),
+			"inContents": !!logicDocument.GetTableOfContents(true),
 			"trackChanges": !!api.asc_IsTrackRevisions(),
 			"hasChanges": !!api.asc_HaveRevisionsChanges(),
 			"change": change ? {

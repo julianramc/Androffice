@@ -35,6 +35,16 @@ t.run("changing it for all", function () {
 	eoEngine.keyDown(36, false, true);
 	t.eq("and back", format()["FontSize"], 33);
 });
+t.run("with the theme's colors", function () {
+	var theme = JSON.parse(eoEngine.getThemeColors()).theme;
+	eoEngine.setStyleFormat("Heading 1", { "color": "theme:24" });
+	t.noError("changing");
+	t.eq("the style's", style("Heading 1")["color"], theme[24]);
+	eoEngine.keyDown(36, false, true);
+	t.eq("the text's", format()["Color"], theme[24]);
+	eoEngine.setStyleFormat("Heading 1", { "color": "1E63D6" });
+	t.eq("and one of its own again", style("Heading 1")["color"], "1E63D6");
+});
 t.run("the usual text", function () {
 	eoEngine.setStyleFormat("Normal", { "size": 14 });
 	t.noError("changing");
