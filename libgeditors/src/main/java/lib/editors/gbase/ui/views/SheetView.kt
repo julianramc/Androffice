@@ -482,6 +482,7 @@ class SheetView @JvmOverloads constructor(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         ink.excludeGestures()
+        requestTiles()
     }
 
     override fun onDetachedFromWindow() {

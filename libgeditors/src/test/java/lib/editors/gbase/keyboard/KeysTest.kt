@@ -120,4 +120,28 @@ class KeysTest {
         assertEquals(listOf(SheetAction.NUMBER, SheetAction.TIME, SheetAction.DATE, SheetAction.CURRENCY, SheetAction.PERCENT), formats)
         assertEquals(SheetAction.GENERAL, sheet(KEYCODE_GRAVE, '~', shift = true))
     }
+
+    private fun cell(keyCode: Int, overCell: Boolean = true, shift: Boolean = false, alt: Boolean = false, ctrl: Boolean = false) =
+        cellKeyOf(KeyPress(keyCode, null, ctrl, shift, alt), overCell)
+
+    @Test
+    fun `leaving a cell that is typed into`() {
+        assertEquals(CellKey.DOWN, cell(KEYCODE_ENTER))
+        assertEquals(CellKey.UP, cell(KEYCODE_ENTER, shift = true))
+        assertEquals(CellKey.NEW_LINE, cell(KEYCODE_ENTER, alt = true))
+        assertEquals(CellKey.RIGHT, cell(KEYCODE_TAB, overCell = false))
+        assertEquals(CellKey.LEFT, cell(KEYCODE_TAB, shift = true))
+        assertEquals(CellKey.CANCEL, cell(KEYCODE_ESCAPE))
+        assertNull(cell(KEYCODE_A))
+    }
+
+    @Test
+    fun `arrows go on to the next cell only over one`() {
+        assertEquals(CellKey.LEFT, cell(KEYCODE_DPAD_LEFT))
+        assertEquals(CellKey.UP, cell(KEYCODE_DPAD_UP))
+        // In the text of a cell that is changed, they move the cursor; and with Shift they select
+        assertNull(cell(KEYCODE_DPAD_LEFT, overCell = false))
+        assertNull(cell(KEYCODE_DPAD_LEFT, shift = true))
+        assertNull(cell(KEYCODE_DPAD_LEFT, ctrl = true))
+    }
 }

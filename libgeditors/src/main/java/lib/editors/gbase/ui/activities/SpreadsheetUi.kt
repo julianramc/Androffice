@@ -25,7 +25,10 @@ import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.ToolbarState
 import lib.editors.base.engine.TouchAction
 import lib.editors.gbase.R
+import lib.editors.gbase.keyboard.CellKey
 import lib.editors.gbase.keyboard.SheetAction
+import lib.editors.gbase.keyboard.cellKeyOf
+import lib.editors.gbase.keyboard.press
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.cellReference
 import lib.editors.gbase.ui.views.columnName
@@ -73,6 +76,9 @@ internal class SpreadsheetUi(
     // Text was sent to be entered; until the state comes back it is not pending any more, so a
     // second command can't enter it again into the cell that is active by then
     private var entering = false
+
+    // What is being typed replaces the cell (it began on the sheet), so arrows go on to the next one
+    private var typedOver = false
 
     /** Read-only again: co-editing ended. */
     fun disableEditing() {
@@ -147,12 +153,14 @@ internal class SpreadsheetUi(
             override fun onComposingText(text: String) = edit { setComposingText(text) }
             override fun onFinishComposingText() = edit { finishComposingText() }
         }
-        // Alt+Enter: a line more in the cell
+        // Physical keyboards; the screen's has its own action
         cellText.setOnKeyListener { _, keyCode, event ->
-            if (keyCode != KeyEvent.KEYCODE_ENTER || !event.isAltPressed) return@setOnKeyListener false
-            if (event.action == KeyEvent.ACTION_DOWN) {
-                cellText.text.replace(minOf(cellText.selectionStart, cellText.selectionEnd), maxOf(cellText.selectionStart, cellText.selectionEnd), "\n")
-            }
+            if (event.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0) return@setOnKeyListener false
+            val down = event.action == KeyEvent.ACTION_DOWN
+            val list = suggestions?.takeIf { it.isShowing }
+            if (list != null && (if (down) list.onKeyDown(keyCode, event) else list.onKeyUp(keyCode, event))) return@setOnKeyListener true
+            val key = cellKeyOf(event.press(), typedOver && !isEditingFormula()) ?: return@setOnKeyListener false
+            if (down) cellKey(key)
             true
         }
         cellText.setOnEditorActionListener { _, actionId, event ->
@@ -172,7 +180,9 @@ internal class SpreadsheetUi(
                 cellText.post { suggest() }
             }
         })
+        cellText.setOnClickListener { typedOver = false }
         cellText.setOnFocusChangeListener { _, hasFocus ->
+            typedOver = false
             if (!hasFocus) {
                 sheetView.editingText = null
                 suggestions?.dismiss()
@@ -226,6 +236,9 @@ internal class SpreadsheetUi(
 
     private fun takePending(): String? = pendingText()?.also { entering = true }
 
+    /** The text being typed, for another activity to go on with: it is not entered here any more. */
+    fun handOver(): String? = takePending()
+
     /** Enters the text being typed into its cell. */
     fun enterPending() {
         val pending = takePending() ?: return
@@ -277,6 +290,23 @@ internal class SpreadsheetUi(
         edit { selectCells(current.col, current.row + 1, current.col, current.row + 1, enterText = pending) }
     }
 
+    // The sheet has the keys again after them: for the next cell's text, moving and the shortcuts
+    private fun cellKey(key: CellKey) {
+        when (key) {
+            CellKey.UP -> move(0, -1, extend = false)
+            CellKey.DOWN -> move(0, 1, extend = false)
+            CellKey.LEFT -> move(-1, 0, extend = false)
+            CellKey.RIGHT -> move(1, 0, extend = false)
+            CellKey.CANCEL -> cellText.setText(sheet?.text.orEmpty())
+            CellKey.NEW_LINE -> {
+                cellText.text.replace(minOf(cellText.selectionStart, cellText.selectionEnd), maxOf(cellText.selectionStart, cellText.selectionEnd), "\n")
+                return
+            }
+        }
+        suggestions?.dismiss()
+        sheetView.requestFocus()
+    }
+
     // Keyboard: arrows, Tab and Enter; Shift extends the selection from the active cell
     private fun keyAction(action: SheetAction) {
         val current = sheet ?: return
@@ -325,6 +355,7 @@ internal class SpreadsheetUi(
     /** Edits the active cell in the formula bar; [typed] replaces its content (typing on the sheet). */
     private fun editCell(typed: String?) {
         cellText.requestFocus()
+        typedOver = typed != null
         if (typed != null) cellText.setText(typed)
         cellText.setSelection(cellText.length())
         sheetView.editingText = pendingText()

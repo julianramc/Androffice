@@ -227,7 +227,6 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        // Before the activity's work ends: what is typed into a cell still goes there
         val kept = if (isChangingConfigurations) openEditor() else null
         super.onDestroy()
         stopCoEditing()
@@ -274,7 +273,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun openEditor(): OpenEditor? {
         val uri = documentUri ?: return null
         if (document == null && drawingDocument == null || coEditingUi != null || convertTo != null) return null
-        spreadsheetUi?.enterPending()
+        // The activity's own work has ended by now
+        document?.let { document ->
+            spreadsheetUi?.handOver()?.let { text -> CoroutineScope(EditorEngine.dispatcher).launch { runCatching { document.setCellText(text) } } }
+        }
         return OpenEditor(
             document, drawingDocument, uri, extension, baseName, findViewById<TextView>(R.id.editorTitle).text.toString(),
             documentPassword, isPdfEditor, inputFolder, textFile, textOptions, pdfFile, pdfPassword, pdfEdited,
