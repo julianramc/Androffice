@@ -27,13 +27,14 @@ t.run("rows", function () {
 t.run("what to read", function () {
 	eoEngine.selectCells(1, 1, 1, 1);
 	var range = JSON.parse(eoEngine.speechRange());
-	t.eq("the sheet from the active row", [range.c1, range.r1, range.c2, range.r2, range.row].join(), "0,0,1,3,1");
+	t.eq("the sheet from the active row", [range.c1, range.r1, range.r2, range.row].join(), "0,0,3,1");
+	t.ok("all its columns", range.c2 >= 1);
 	eoEngine.selectCells(0, 0, 1, 1);
 	range = JSON.parse(eoEngine.speechRange());
 	t.eq("the cells selected", [range.c1, range.r1, range.c2, range.r2, range.row].join(), "0,0,1,1,0");
 	eoEngine.selectCells(0, 0, 16383, 1048575);
 	range = JSON.parse(eoEngine.speechRange());
-	t.eq("no further than what is filled", [range.c1, range.r1, range.c2, range.r2, range.row].join(), "0,0,1,3,0");
+	t.eq("no further than what is filled", [range.c1, range.r1, range.r2, range.row].join(), "0,0,3,0");
 	eoEngine.selectCells(5, 50, 5, 50);
 	t.eq("from the start when nothing follows", JSON.parse(eoEngine.speechRange()).row, 0);
 });

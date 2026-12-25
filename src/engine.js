@@ -5245,13 +5245,10 @@ function spreadsheetEngine(window, api) {
 	engine["speechRange"] = function () {
 		var model = view().model, selection = model.selectionRange;
 		var range = selection.getLast(), active = selection.activeCell;
-		// Past the last cells with content there may be some with format only
-		function filled(r1, c1, r2, c2) { return JSON.parse(engine["speechRows"](r1, r2, c1, c2)).length > 0; }
+		// Below the last cells with content there may be some with format only (not too many looked at)
 		var lastRow = model.getRowsCount() - 1, lastCol = model.getColsCount() - 1;
-		while (lastRow > 0 && !filled(lastRow, 0, lastRow, lastCol))
+		for (var tries = 0; tries < 2000 && lastRow > 0 && engine["speechRows"](lastRow, lastRow, 0, lastCol) === "[]"; tries++)
 			lastRow--;
-		while (lastCol > 0 && !filled(0, lastCol, lastRow, lastCol))
-			lastCol--;
 		var several = !range.isOneCell();
 		return JSON.stringify({
 			"c1": several ? range.c1 : 0, "r1": several ? range.r1 : 0,
