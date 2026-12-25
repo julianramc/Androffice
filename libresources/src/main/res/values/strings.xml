@@ -1247,4 +1247,6 @@
     <string name="editors_ruler_tab_right">Right tab</string>
     <string name="editors_ruler_tab_decimal">Decimal tab</string>
     <string name="editors_ruler_tab_remove">Remove tab</string>
+    <!-- Two documents at once -->
+    <string name="editors_open_beside">Open another one beside</string>
 </resources>

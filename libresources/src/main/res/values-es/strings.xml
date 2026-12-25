@@ -1225,4 +1225,6 @@
     <string name="editors_ruler_tab_right">Tabulación a la derecha</string>
     <string name="editors_ruler_tab_decimal">Tabulación decimal</string>
     <string name="editors_ruler_tab_remove">Quitar tabulación</string>
+    <!-- Two documents at once -->
+    <string name="editors_open_beside">Abrir otro al lado</string>
 </resources>

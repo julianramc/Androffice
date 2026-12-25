@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import lib.x2t.X2t
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -35,6 +36,12 @@ object EditorEngine {
     fun initialize(context: Context): Boolean {
         if (isInitialized) return true
 
+        // The second window's process may start while the first one still unpacks
+        val lockFile = File(context.filesDir, "editors.lock")
+        return RandomAccessFile(lockFile, "rw").use { file -> file.channel.lock().use { initializeAlone(context) } }
+    }
+
+    private fun initializeAlone(context: Context): Boolean {
         val runtimeDir = runtimeDir(context)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
         val marker = File(runtimeDir, "version")

@@ -6,6 +6,12 @@
             android:name="lib.editors.gslides.ui.activities.SlidesActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
             android:exported="false" />
+        <!-- A second document at the same time: the engine has one in a process -->
+        <activity
+            android:name="lib.editors.gslides.ui.activities.SlidesSecondActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
+            android:exported="false"
+            android:process=":second" />
     </application>
 
 </manifest>

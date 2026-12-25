@@ -110,6 +110,8 @@ import lib.editors.gbase.window.OpenEditor
 import lib.toolkit.base.managers.utils.CrashLog
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.EditorDictionaries
+import lib.toolkit.base.managers.utils.EditorWindow
+import lib.toolkit.base.managers.utils.EditorWindows
 import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.EditorsType
 import lib.toolkit.base.managers.utils.IncomingFile
@@ -205,6 +207,29 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private val dictionaryProgress = mutableMapOf<String, Float>()
     private val downloadIndicator by lazy { DownloadIndicator(documentView.parent as FrameLayout) }
 
+    /** Which of the two windows with a document this is; the second one runs in a process of its own. */
+    protected open val editorWindow get() = EditorWindow.FIRST
+
+    // Each window's process has its own temporary files: opening a document clears the engine's
+    override fun getCacheDir(): File =
+        if (editorWindow == EditorWindow.FIRST) super.getCacheDir() else File(super.getCacheDir(), editorWindow.key).apply { mkdirs() }
+
+    // Another document in a window beside this one: the app asks which (its IncomingFileActivity)
+    private val besideIntent by lazy {
+        Intent(EditorsContract.ACTION_OPEN_BESIDE).setClassName(packageName, EditorsContract.INCOMING_CLASSNAME).takeIf { it.resolveActivity(packageManager) != null }
+    }
+
+    private fun openBeside() {
+        val intent = besideIntent ?: return
+        startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Closing: the window is free for the next document
+        if (isFinishing) EditorWindows.locks(this).release(editorWindow, this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.getBooleanExtra(EditorsContract.KEY_KEEP_SCREEN_ON, false) || viewPreferences.getBoolean(KEEP_SCREEN_ON, false)) {
@@ -213,6 +238,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         setResult(EditorsContract.RESULT_FAILED_OPEN)
 
         sideLayout = sideStrips
+        EditorWindows.locks(this).hold(editorWindow, this, intent.data?.toString().orEmpty())
         handover.take()?.let { kept ->
             showKept(kept)
             return
@@ -234,6 +260,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     override fun onDestroy() {
         val kept = if (isChangingConfigurations) openEditor() else null
         super.onDestroy()
+        EditorWindows.locks(this).release(editorWindow, this)
         stopCoEditing()
         val documents = listOfNotNull(document, drawingDocument)
         document = null
@@ -1957,6 +1984,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     else -> item(Resources.string.editors_format_style, Resources.drawable.ic_editor_format_text) { chooseParagraphStyle(appliedState?.format?.style.orEmpty(), null) }
                 }
                 documentUi?.addContents(menu)
+                if (besideIntent != null) item(Resources.string.editors_open_beside, Resources.drawable.ic_editor_beside) { openBeside() }
                 if (canUseMobileView()) {
                     item(Resources.string.editors_doc_mobile_view, Resources.drawable.ic_editor_mobile_view) { toggleMobileView() }.checked(mobileViewWanted)
                 }
@@ -2718,6 +2746,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     if (scannedPdf != null) item(Resources.string.editors_ocr_pdf, Resources.drawable.ic_editor_ocr) { showOcr() }
                     else if (canInsertOcr) item(Resources.string.editors_ocr_photo, Resources.drawable.ic_editor_ocr) { showOcr() }
                 }
+                if (besideIntent != null) item(Resources.string.editors_open_beside, Resources.drawable.ic_editor_beside) { openBeside() }
                 if (canSave()) item(Resources.string.editors_save, Resources.drawable.ic_editor_save) { saveNow() }.isEnabled = modified
                 if (canSave() && !isPdfEditor && extension in ENCRYPTABLE_FORMATS) {
                     val label = if (documentPassword.isEmpty()) Resources.string.editors_password_protect else Resources.string.editors_password_change

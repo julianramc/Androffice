@@ -168,6 +168,7 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_text_color.xml",
     "libresources/src/main/res/drawable/ic_editor_fill.xml",
     "libresources/src/main/res/drawable/ic_editor_ruler.xml",
+    "libresources/src/main/res/drawable/ic_editor_beside.xml",
     "libresources/src/main/res/drawable/ic_editor_up.xml"
 ]
 SPDX-FileCopyrightText = "Google LLC"
