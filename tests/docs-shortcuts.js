@@ -32,7 +32,7 @@ t.run("Ctrl+] and Ctrl+[ change the size", function () {
 	pressed(219, false, true);
 	t.eq("as before", format()["FontSize"], size);
 	pressed(188, false, true); // Ctrl+,
-	t.eq("superscript", format()["VertAlign"], 1);
+	t.eq("superscript", format()["VertAlign"], AscCommon.vertalign_SuperScript);
 	pressed(32, false, true); // Ctrl+Space: the style's format
 	t.eq("without it", format()["VertAlign"], 0);
 });
