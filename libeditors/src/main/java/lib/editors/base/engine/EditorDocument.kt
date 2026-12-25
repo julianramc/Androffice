@@ -38,6 +38,12 @@ interface EditorDocument : PagedDocument {
     fun state(): EditorState = EditorState.parse(execute("eoEngine.getState()"))
 
     /**
+     * Another view shows the document from now on: ends composing a word, and the state has what
+     * it tells only when it changes (a sheet's geometry).
+     */
+    fun showAgain(): EditorState = command("eoEngine.showAgain()")
+
+    /**
      * Touch at page coordinates in millimeters; [clickCount] 2 selects a word. Pictures and shapes
      * are selected, moved, resized and rotated by touching them and their handles (see
      * [EditorState.drawings]); [addToSelection] adds one to the selected ones, like Ctrl+click.

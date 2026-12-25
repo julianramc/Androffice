@@ -3,6 +3,7 @@ package lib.editors.gbase.ui.activities
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -42,10 +43,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -90,6 +93,8 @@ import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.views.BadgeButton
 import lib.editors.gbase.ui.views.DocumentView
 import lib.editors.gbase.ui.views.SheetView
+import lib.editors.gbase.window.EditorHandover
+import lib.editors.gbase.window.OpenEditor
 import lib.toolkit.base.managers.utils.CrashLog
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.EditorDictionaries
@@ -121,6 +126,15 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // PDF, XPS and DjVu files (PdfActivity), read-only
     @Volatile
     private var drawingDocument: PagedDocument? = null
+
+    // Opened on the engine's thread, until the activity has it: closed if it is gone by then
+    private var openedDocument: PagedDocument? = null
+
+    // Android starts the activity again for some changes of the screen: the open document goes
+    // to the next one as it is, with changes that aren't saved yet
+    private val handover by lazy { ViewModelProvider(this)[EditorHandover::class.java].open }
+    private var sideLayout = false
+    private var hasStrip = false
 
     private lateinit var documentView: DocumentView
     // Spreadsheets: the sheet instead of the document view
@@ -185,6 +199,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         setResult(EditorsContract.RESULT_FAILED_OPEN)
 
+        sideLayout = sideStrips
+        handover.take()?.let { kept ->
+            showKept(kept)
+            return
+        }
         val uri = intent.data
         // Opened again with other text options (reopenWith): what was saved before still counts
         documentSaved = intent.getBooleanExtra(EXTRA_REOPEN_SAVED, false)
@@ -200,16 +219,96 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        // Before the activity's work ends: what is typed into a cell still goes there
+        val kept = if (isChangingConfigurations) openEditor() else null
         super.onDestroy()
         stopCoEditing()
         val documents = listOfNotNull(document, drawingDocument)
         document = null
         drawingDocument = null
+        if (kept != null) {
+            handover.keep(kept)
+            return
+        }
         val input = inputFolder.takeIf { isFinishing }
         // After the saves that still run on the engine's thread
         CoroutineScope(EditorEngine.dispatcher).launch {
-            documents.forEach { it.close() }
+            (documents + listOfNotNull(openedDocument)).distinct().forEach { it.close() }
+            openedDocument = null
             input?.deleteRecursively()
+        }
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Another screen: density, dark mode, a window that became as wide as a tablet or a phone.
+    // Other sizes are only laid out again (configChanges in the manifest)
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        adaptLayout()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        adaptLayout()
+    }
+
+    // Strips and panels are elsewhere on a wide window. Once nothing is open over the editor: a
+    // dialog would close with what was typed into it, and so would a slideshow
+    private fun adaptLayout() {
+        if (sideStrips == sideLayout || !hasWindowFocus()) return
+        sideLayout = sideStrips
+        if (hasStrip) recreate() else if (document != null || drawingDocument != null) panels.dismiss()
+    }
+
+    // What the next activity goes on with. Co-editing, it joins the session again: the server
+    // has the changes
+    private fun openEditor(): OpenEditor? {
+        val uri = documentUri ?: return null
+        if (document == null && drawingDocument == null || coEditingUi != null || convertTo != null) return null
+        spreadsheetUi?.enterPending()
+        return OpenEditor(
+            document, drawingDocument, uri, extension, baseName, findViewById<TextView>(R.id.editorTitle).text.toString(),
+            documentPassword, isPdfEditor, inputFolder, textFile, textOptions, pdfFile, pdfPassword, pdfEdited,
+            savedCopies.toList(), documentSaved, editing, pagesForInk && inkUi?.hasDrawn == true,
+            if (isSpreadsheet) null else documentView.topPlace()?.let { OpenEditor.Place(it.first, it.third) }
+        )
+    }
+
+    private fun showKept(kept: OpenEditor) {
+        setUpViewer()
+        findViewById<TextView>(R.id.editorTitle).text = kept.title
+        // At once: another activity's result (a picture chosen) may be next
+        document = kept.document
+        drawingDocument = kept.drawing
+        documentUri = kept.uri
+        extension = kept.extension
+        baseName = kept.baseName
+        documentPassword = kept.password
+        isPdfEditor = kept.isPdfEditor
+        inputFolder = kept.inputFolder
+        textFile = kept.textFile
+        textOptions = kept.textOptions
+        pdfFile = kept.pdfFile
+        pdfPassword = kept.pdfPassword
+        pdfEdited = kept.pdfEdited
+        savedCopies += kept.savedCopies
+        documentSaved = kept.documentSaved
+        pagesForInk = kept.pagesForInk
+        updateResult()
+        lifecycleScope.launch {
+            val (pages, state) = withContext(EditorEngine.dispatcher) {
+                val state = kept.document?.showAgain()
+                val document = kept.document ?: kept.drawing!!
+                (0 until document.pageCount).map { document.pageSize(it) } to state
+            }
+            if (kept.document != null && state != null) showOpened(kept.document, pages, state, kept.editing)
+            else if (kept.drawing != null) showDrawingFile(kept.drawing, pages)
+            if (!isSpreadsheet) documentView.doOnLayout {
+                kept.place?.let { place -> documentView.goToPage(place.page, place.yMm.toFloat()) }
+                // Laid out for another width or density
+                if (canUseMobileView() && mobileViewWanted) applyMobileView()
+            }
         }
     }
 
@@ -264,9 +363,6 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Encrypted files ask for their password and are opened again with it. Plain text is read
     // with text (guessed by the engine where it's -1).
     private fun openDocument(uri: Uri, file: File, password: String, text: TextOptions = TextOptions()) {
-        val progress = findViewById<View>(R.id.documentProgress)
-        val isEditable = isEditable()
-
         lifecycleScope.launch {
             var needsPassword = false
             var openedText: TextOptions? = null
@@ -284,6 +380,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     }
                     DocumentResult.Failed -> return@withContext null
                 }
+                openedDocument = document
                 document.setTranslations(EditorTranslations.sdkjs(this@BaseEditorActivity))
                 isPdfEditor = document.isPdf
                 openedText = document.textOptions
@@ -319,114 +416,118 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 convertAndClose(opened.first)
                 return@launch
             }
-            progress.isVisible = false
-            if (isSpreadsheet) {
-                val sheetView = findViewById<SheetView>(R.id.sheetView)
-                sheetView.setRenderer(::renderTile, lifecycleScope)
-                val openedDocument = opened.first
-                spreadsheetUi = SpreadsheetUi(this@BaseEditorActivity, sheetView, { command -> edit(command = command) }, object : SpreadsheetUi.Clipboard {
-                    override fun cut() = this@BaseEditorActivity.copy(cut = true)
-                    override fun copy() = this@BaseEditorActivity.copy(cut = false)
-                    override fun paste() = editListener.onPaste()
-                }, loadFunctions = { onLoaded ->
-                    lifecycleScope.launch { onLoaded(withContext(EditorEngine.dispatcher) { openedDocument.functions() }) }
-                })
-                sheetView.requestFocus()
-            } else {
-                documentView.setPages(opened.second, ::renderTile, lifecycleScope)
-                documentView.textBlocks = ::textBlocks
-                // A hardware keyboard works right away
-                documentView.requestFocus()
-            }
-            // Viewing: text can still be selected, copied and found
-            if (!isSpreadsheet) {
-                documentView.editListener = editListener
-                documentView.readOnly = true
-            }
-            showToolbar(editable = false)
-            showFileTools()
-            // Comments: written when editing or with comment access (KEY_EDIT_ACCESS), read otherwise
-            val comments = CommentsUi(
-                this@BaseEditorActivity, lifecycleScope, { document }, { command -> edit(command = command) },
-                canComment = isEditable || editAccess() == EditorsContract.INTERNAL_EDIT_ACCESS_COMMENT,
-                fileId = intent.getStringExtra(EditorsContract.EXTRA_ITEM_ID),
-                panels = panels,
-                reveal = { comment ->
-                    if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).revealNextCell() else documentView.reveal(comment.page, comment.y)
-                },
-                onComments = ::showComments
-            )
-            commentsUi = comments
-            comments.onState()
-            // Tapping a comment's mark shows it
-            if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).onCellComment = comments::showThread
-            else documentView.onCommentMarker = comments::showThread
-            findViewById<View>(R.id.toolComments).isVisible = true
-            findViewById<View>(R.id.toolComments).setOnClickListener { comments.show() }
-            // Commenting the selected text or cells from their menu
-            commentAction()?.let { action ->
-                if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).cellActions = listOf(action)
-                else documentView.selectionActions = listOf(action)
-            }
-            if (editorsType == EditorsType.PRESENTATION) {
-                val firstSlide = opened.second.firstOrNull()
-                val ui = SlidesUi(
-                    this@BaseEditorActivity, lifecycleScope, { document }, { command -> edit(command = command) },
-                    render = { page, width, height -> renderTile(page, width, height, 0, 0, width, height) },
-                    slideAspect = { firstSlide?.let { (it.widthMm / it.heightMm).toFloat() } ?: (16f / 9f) },
-                    editable = false,
-                    vertical = sideStrips,
-                    previews = previewPicker,
-                    panels = panels
-                )
-                addStrip(ui.strip)
-                slidesUi = ui
-                documentView.onDrawingsDroppedOnPage = { slide, offsetMm -> edit { moveToSlide(slide, offsetMm) } }
-                findViewById<View>(R.id.toolSlideshow).isVisible = true
-                findViewById<View>(R.id.toolSlideshow).setOnClickListener { ui.startSlideshow() }
-            }
-            addSearchBar(object : SearchBar.Target {
-                override val canReplace get() = editing
-                override fun find(text: String, matchCase: Boolean, wholeWords: Boolean, forward: Boolean) =
-                    edit { find(text, matchCase, wholeWords, forward) }
-                override fun replace(text: String, replacement: String, matchCase: Boolean, wholeWords: Boolean, all: Boolean) =
-                    edit { replace(text, replacement, matchCase, wholeWords, all) }
-                override fun close() = edit { endFind() }
-            })
-            applyState(opened.third)
-            if (isPdfEditor) showPdfTools(opened.first, opened.second)
-            // PDF forms (in the document editor): their pages as other PDFs'
-            else if (extension == "pdf") showPageTools(opened.first, opened.second)
-            if (editorsType == EditorsType.DOCS && isEditable && !isPdfEditor) {
-                val forms = FormsUi(this@BaseEditorActivity, { command -> edit(command = command) },
-                    pickPicture = { field ->
-                        pictureField = field
-                        pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                    onStartFilling = if (startsFilling()) ({ startFilling() }) else null)
-                val root = findViewById<ViewGroup>(R.id.editorRoot)
-                root.addView(forms.bar, root.indexOfChild(findViewById(R.id.editorToolbar)))
-                formsUi = forms
-            }
-            // Co-editing through the integration's Document Server (Nextcloud): the copy just
-            // opened is replaced by the session's version, and editing starts right away (the
-            // others are editing already). Viewing, one joins as a viewer and sees the others'
-            // changes as they come.
-            // PDFs only in the PDF editor: the session is the web PDF editor's (forms open in the document editor here)
-            val editorConfig = intent.getStringExtra(EditorsContract.KEY_DOC_SERVER)?.takeIf {
-                editorsType in CO_EDITORS && (isPdfEditor || runCatching { org.json.JSONObject(it).optString("documentType") }.getOrNull() != "pdf")
-            }
-            // The app may ask to show the document first (EditType.Edit.initialView): editing then starts with a button
-            // PDFs: their tools right away (annotations don't change the PDF's content)
-            val wasEditing = intent.getBooleanExtra(EXTRA_REOPEN_EDITING, false)
-            if (isEditable && (editorConfig != null || !startsInView() || fillsForms() || startsFilling() || isPdfEditor || wasEditing)) {
-                enableEditing()
-            } else if (isEditable) {
-                findViewById<View>(R.id.toolEdit).isVisible = true
-                findViewById<View>(R.id.toolEdit).setOnClickListener { enableEditing() }
-            }
-            if (editorConfig != null) startCoEditing(if (isEditable) editorConfig else viewerConfig(editorConfig))
+            showOpened(opened.first, opened.second, opened.third, wasEditing = intent.getBooleanExtra(EXTRA_REOPEN_EDITING, false))
         }
+    }
+
+    // The document that was opened, or taken over from the activity before (wasEditing it)
+    private fun showOpened(opened: EditorDocument, pages: List<PageSize>, state: EditorState, wasEditing: Boolean) {
+        val isEditable = isEditable()
+        findViewById<View>(R.id.documentProgress).isVisible = false
+        if (isSpreadsheet) {
+            val sheetView = findViewById<SheetView>(R.id.sheetView)
+            sheetView.setRenderer(::renderTile, lifecycleScope)
+            spreadsheetUi = SpreadsheetUi(this@BaseEditorActivity, sheetView, { command -> edit(command = command) }, object : SpreadsheetUi.Clipboard {
+                override fun cut() = this@BaseEditorActivity.copy(cut = true)
+                override fun copy() = this@BaseEditorActivity.copy(cut = false)
+                override fun paste() = editListener.onPaste()
+            }, loadFunctions = { onLoaded ->
+                lifecycleScope.launch { onLoaded(withContext(EditorEngine.dispatcher) { opened.functions() }) }
+            })
+            sheetView.requestFocus()
+        } else {
+            documentView.setPages(pages, ::renderTile, lifecycleScope)
+            documentView.textBlocks = ::textBlocks
+            // A hardware keyboard works right away
+            documentView.requestFocus()
+        }
+        // Viewing: text can still be selected, copied and found
+        if (!isSpreadsheet) {
+            documentView.editListener = editListener
+            documentView.readOnly = true
+        }
+        showToolbar(editable = false)
+        showFileTools()
+        // Comments: written when editing or with comment access (KEY_EDIT_ACCESS), read otherwise
+        val comments = CommentsUi(
+            this@BaseEditorActivity, lifecycleScope, { document }, { command -> edit(command = command) },
+            canComment = isEditable || editAccess() == EditorsContract.INTERNAL_EDIT_ACCESS_COMMENT,
+            fileId = intent.getStringExtra(EditorsContract.EXTRA_ITEM_ID),
+            panels = panels,
+            reveal = { comment ->
+                if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).revealNextCell() else documentView.reveal(comment.page, comment.y)
+            },
+            onComments = ::showComments
+        )
+        commentsUi = comments
+        comments.onState()
+        // Tapping a comment's mark shows it
+        if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).onCellComment = comments::showThread
+        else documentView.onCommentMarker = comments::showThread
+        findViewById<View>(R.id.toolComments).isVisible = true
+        findViewById<View>(R.id.toolComments).setOnClickListener { comments.show() }
+        // Commenting the selected text or cells from their menu
+        commentAction()?.let { action ->
+            if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).cellActions = listOf(action)
+            else documentView.selectionActions = listOf(action)
+        }
+        if (editorsType == EditorsType.PRESENTATION) {
+            val firstSlide = pages.firstOrNull()
+            val ui = SlidesUi(
+                this@BaseEditorActivity, lifecycleScope, { document }, { command -> edit(command = command) },
+                render = { page, width, height -> renderTile(page, width, height, 0, 0, width, height) },
+                slideAspect = { firstSlide?.let { (it.widthMm / it.heightMm).toFloat() } ?: (16f / 9f) },
+                editable = false,
+                vertical = sideStrips,
+                previews = previewPicker,
+                panels = panels
+            )
+            addStrip(ui.strip)
+            slidesUi = ui
+            documentView.onDrawingsDroppedOnPage = { slide, offsetMm -> edit { moveToSlide(slide, offsetMm) } }
+            findViewById<View>(R.id.toolSlideshow).isVisible = true
+            findViewById<View>(R.id.toolSlideshow).setOnClickListener { ui.startSlideshow() }
+        }
+        addSearchBar(object : SearchBar.Target {
+            override val canReplace get() = editing
+            override fun find(text: String, matchCase: Boolean, wholeWords: Boolean, forward: Boolean) =
+                edit { find(text, matchCase, wholeWords, forward) }
+            override fun replace(text: String, replacement: String, matchCase: Boolean, wholeWords: Boolean, all: Boolean) =
+                edit { replace(text, replacement, matchCase, wholeWords, all) }
+            override fun close() = edit { endFind() }
+        })
+        applyState(state)
+        if (isPdfEditor) showPdfTools(opened, pages)
+        // PDF forms (in the document editor): their pages as other PDFs'
+        else if (extension == "pdf") showPageTools(opened, pages)
+        if (editorsType == EditorsType.DOCS && isEditable && !isPdfEditor) {
+            val forms = FormsUi(this@BaseEditorActivity, { command -> edit(command = command) },
+                pickPicture = { field ->
+                    pictureField = field
+                    pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onStartFilling = if (startsFilling()) ({ startFilling() }) else null)
+            val root = findViewById<ViewGroup>(R.id.editorRoot)
+            root.addView(forms.bar, root.indexOfChild(findViewById(R.id.editorToolbar)))
+            formsUi = forms
+        }
+        // Co-editing through the integration's Document Server (Nextcloud): the copy just
+        // opened is replaced by the session's version, and editing starts right away (the
+        // others are editing already). Viewing, one joins as a viewer and sees the others'
+        // changes as they come.
+        // PDFs only in the PDF editor: the session is the web PDF editor's (forms open in the document editor here)
+        val editorConfig = intent.getStringExtra(EditorsContract.KEY_DOC_SERVER)?.takeIf {
+            editorsType in CO_EDITORS && (isPdfEditor || runCatching { org.json.JSONObject(it).optString("documentType") }.getOrNull() != "pdf")
+        }
+        // The app may ask to show the document first (EditType.Edit.initialView): editing then starts with a button
+        // PDFs: their tools right away (annotations don't change the PDF's content)
+        if (isEditable && (editorConfig != null || !startsInView() || fillsForms() || startsFilling() || isPdfEditor || wasEditing)) {
+            enableEditing()
+        } else if (isEditable) {
+            findViewById<View>(R.id.toolEdit).isVisible = true
+            findViewById<View>(R.id.toolEdit).setOnClickListener { enableEditing() }
+        }
+        if (editorConfig != null) startCoEditing(if (isEditable) editorConfig else viewerConfig(editorConfig))
     }
 
     // ---------------------------------------------------------------------------------
@@ -772,6 +873,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 val start = SystemClock.elapsedRealtime()
                 val result = EditorEngine.openDrawingFile(this@BaseEditorActivity, file, password)
                 val pages = (result as? DrawingFileResult.Opened)?.document?.let { document ->
+                    openedDocument = document
                     (0 until document.pageCount).map { document.pageSize(it) }
                 }
                 Log.i(TAG, "open ${file.extension}: ${SystemClock.elapsedRealtime() - start} ms, ${pages?.size} pages")
@@ -779,10 +881,6 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             }
             when (val result = opened.first) {
                 is DrawingFileResult.Opened -> {
-                    if (isDestroyed) {
-                        withContext(EditorEngine.dispatcher) { result.document.close() }
-                        return@launch
-                    }
                     drawingDocument = result.document
                     documentUri = uri
                     extension = file.extension.lowercase()
@@ -790,41 +888,44 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     pdfFile = file
                     pdfPassword = password
                     setResult(RESULT_OK, Intent().setData(uri).putExtra(EditorsContract.EXTRA_IS_MODIFIED, false))
-                    findViewById<View>(R.id.documentProgress).isVisible = false
-                    val pages = opened.second.orEmpty()
-                    documentView.setPages(pages, ::renderTile, lifecycleScope)
-                    documentView.textBlocks = ::textBlocks
-                    val pdfText = PdfText(lifecycleScope, result.document, pages.size,
-                        onState = { state ->
-                            documentView.setEditorState(state)
-                            searchBar?.update(state.search)
-                        },
-                        // Places in the file are shown at once; web addresses in the link bar
-                        onLink = { link ->
-                            if (link != null && link.destPage >= 0) {
-                                showLink(null, null)
-                                documentView.goToPage(link.destPage, link.destY)
-                            } else {
-                                showLink(link?.url, link?.url?.let { url -> { openUrl(url) } })
-                            }
-                        },
-                        onCopy = { text ->
-                            getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(null, text))
-                        })
-                    documentView.editListener = pdfText
-                    documentView.readOnly = true
-                    documentView.requestFocus()
-                    addSearchBar(pdfText)
-                    showToolbar(editable = false)
-                    showPageTools(result.document, pages)
-                    showFileTools()
-                    this@BaseEditorActivity.pdfText = pdfText
-                    if (file.extension.equals("pdf", ignoreCase = true) && isEditable()) enablePdfChanges(pdfText)
+                    showDrawingFile(result.document, opened.second.orEmpty())
                 }
                 DrawingFileResult.NeedsPassword -> askPassword(wrong = password.isNotEmpty()) { openDrawingFile(uri, file, it) }
                 DrawingFileResult.Failed -> finish()
             }
         }
+    }
+
+    private fun showDrawingFile(opened: PagedDocument, pages: List<PageSize>) {
+        findViewById<View>(R.id.documentProgress).isVisible = false
+        documentView.setPages(pages, ::renderTile, lifecycleScope)
+        documentView.textBlocks = ::textBlocks
+        val pdfText = PdfText(lifecycleScope, opened, pages.size,
+            onState = { state ->
+                documentView.setEditorState(state)
+                searchBar?.update(state.search)
+            },
+            // Places in the file are shown at once; web addresses in the link bar
+            onLink = { link ->
+                if (link != null && link.destPage >= 0) {
+                    showLink(null, null)
+                    documentView.goToPage(link.destPage, link.destY)
+                } else {
+                    showLink(link?.url, link?.url?.let { url -> { openUrl(url) } })
+                }
+            },
+            onCopy = { text ->
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(null, text))
+            })
+        documentView.editListener = pdfText
+        documentView.readOnly = true
+        documentView.requestFocus()
+        addSearchBar(pdfText)
+        showToolbar(editable = false)
+        showPageTools(opened, pages)
+        showFileTools()
+        this@BaseEditorActivity.pdfText = pdfText
+        if (extension == "pdf" && isEditable()) enablePdfChanges(pdfText)
     }
 
     // A new password, typed twice: the document is saved with it from now on
@@ -990,9 +1091,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         onDone: ((EditorState?) -> Unit)? = null,
         command: EditorDocument.() -> EditorState
     ) {
+        val document = document ?: return
         lifecycleScope.launch {
-            val result = withContext(EditorEngine.dispatcher) {
-                val document = document ?: return@withContext null
+            // Also when the activity ends meanwhile: it is closed after this, or goes to the next one
+            val result = withContext(NonCancellable + EditorEngine.dispatcher) {
                 // A failed command changes nothing; editing goes on
                 // Errors are kept for crash reports (CrashLog)
                 val state = runCatching { document.command() }.onFailure { CrashLog.note(it) }.getOrNull()
@@ -1002,6 +1104,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 val pages = if (state.layoutChanged) (0 until document.pageCount).map { document.pageSize(it) } else null
                 state to pages
             }
+            if (isDestroyed) return@launch
             if (isLayoutSlice) layingOut = false
             if (isSpellSlice) spellChecking = false
             if (result == null) {
@@ -1907,6 +2010,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private val sideStrips get() = resources.getBoolean(R.bool.editor_side_panels)
 
     private fun addStrip(strip: View) {
+        hasStrip = true
         if (sideStrips) {
             findViewById<ViewGroup>(R.id.editorStartPane).apply {
                 addView(strip, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))

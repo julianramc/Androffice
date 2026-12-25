@@ -78,6 +78,11 @@ internal class PanelHost(private val context: Context, private val sidePane: Vie
         return panel
     }
 
+    /** Closes the panel that is open. */
+    fun dismiss() {
+        current?.dismiss()
+    }
+
     /** Options shown first under their own heading ("Recently used"), by their indices. */
     class Section(val title: String, val options: List<Int>)
 

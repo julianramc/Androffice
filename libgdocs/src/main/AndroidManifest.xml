@@ -4,7 +4,7 @@
     <application>
         <activity
             android:name="lib.editors.gdocs.ui.activities.DocsActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
             android:exported="false" />
     </application>
 
