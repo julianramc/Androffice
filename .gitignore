@@ -5,3 +5,4 @@ build/out/
 build/work/
 build/core-prebuilt/
 build/ccache-seed/
+__pycache__/
