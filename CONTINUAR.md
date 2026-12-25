@@ -381,7 +381,8 @@ repositorio del usuario y `git checkout` del commit que fija la raíz (`git ls-t
 
 **Pruebas:** de lógica en `keyboard`, `menu`, `tools`, `page`, `ribbon`, `window` y `EditorWindowsTest`; del motor en
 `editors-engine/tests`; en pantalla, en el emulador, `build/tests/ui/{docs,cells}-{window,keyboard,ribbon}.sh`, `docs-tables.sh`,
-`docs-tools.sh`, `cells-data.sh` y `windows-two.sh`.
+`docs-tools.sh`, `cells-data.sh` y `windows-two.sh`. Todas pasaron en la corrida 51752385677 de CI, commit `0b72e41db`, que es la
+del APK entregado.
 
 **Límites:**
 
