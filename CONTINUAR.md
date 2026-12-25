@@ -269,6 +269,8 @@ elige en la barra.
    el documento tenga todo lo escrito.
 3. `StrokeFitter` (puntos a curvas suaves), `ShapeGuess` (figuras limpias) e `InkGeometry` (distancias): puras, con pruebas.
 4. `InkUi`: la barra. Guarda el color, el grosor y si el dedo dibuja en `SharedPreferences` `editor_ink`.
+   `TapOrder` (pura, con pruebas): lo que se toca en la barra justo antes de apoyar el lápiz cuenta para ese trazo, aunque
+   Android entregue el toque después.
 5. Motor (`editors-engine/src/engine.js` y `src/pdf.js`): `eoEngine.addInk` y `eoEngine.eraseInk`. En Word, Excel y PowerPoint
    un trazo es una forma libre como las del lápiz de `sdkjs`; en PDF, una anotación de tinta: se ven en otros programas.
 
@@ -329,6 +331,7 @@ Todo se hizo sin tocar `core`, `sdkjs` ni los demás módulos vedados: las órde
    `Ctrl+Shift+C`, `Ctrl+Alt+1/2/3`, `Ctrl+Shift+L`, `Ctrl+]` y `Ctrl+[`, zoom con Ctrl y la rueda), los de siempre en Word y, en
    hojas, los de Excel (flechas y Tab al escribir, F2, Ctrl+flechas, Ctrl+D, Ctrl+R, Ctrl+;). Lo que se teclea enseguida de una
    flecha, Tab o Enter ya es de la celda siguiente, aunque el motor no haya respondido (`tools/CellBar.kt`, pura, con pruebas).
+   El primer Escape descarta lo escrito en la celda: el teclado de pantalla se lo quedaba para cerrarse (`views/CellText.kt`).
 3. Clic derecho o la tecla de menú (`menu/ContextMenu.kt`): cortar, copiar, pegar, pegar solo el texto, sugerencias de
    ortografía, copiar formato, enlace, comentario y lo de tablas, imágenes o celdas, según dónde se toca.
 4. Página "Negro" en los colores de página (`PageColors.kt`, `darkest = 0f`), y el botón del OCR en el aviso del asistente

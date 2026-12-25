@@ -9,8 +9,7 @@ pen_line 300 1100 800 1200
 wait_changed
 sleep 3
 shot cells-ink-drawn
-tap_desc "Eraser"
-pen_line 550 1000 550 1300
+tap_then_pen "Eraser" 550 1000 550 1300
 sleep 3
 shot cells-ink-erased
 adb shell input swipe 500 1500 700 1200 300
