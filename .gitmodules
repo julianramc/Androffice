@@ -27,7 +27,7 @@
 [submodule "editors-engine"]
 	path = editors-engine
 	url = https://github.com/julianramc/Androffice.git
-	branch = fase-7-edicion-motor
+	branch = fase-7-voz-motor
 [submodule "editors-ios"]
 	path = editors-ios
 	url = https://github.com/Euro-Office/editors-ios.git

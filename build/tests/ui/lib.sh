@@ -59,6 +59,8 @@ center() {
 tap_node() {
     node=$1
     set -- $(center "$node")
+    # A busy screen (a document read aloud) may not tell everything it has at once
+    for _ in 1 2 3; do [ $# -eq 2 ] && break; sleep 1; set -- $(center "$node"); done
     [ $# -eq 2 ] && adb shell input tap "$1" "$2" || fail "not on screen: $node"
 }
 
@@ -83,7 +85,8 @@ tap_tool() { tap_in_row 'id/editorToolbar"' "$1"; }
 
 # The node is on the screen (shown, or read by screen readers)
 expect() {
-    screen | grep -q -F "$1" || fail "expected on screen: $1"
+    for _ in 1 2 3; do screen | grep -q -F "$1" && return 0; sleep 1; done
+    fail "expected on screen: $1"
 }
 
 shot() {

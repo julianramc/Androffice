@@ -32,7 +32,10 @@ Actualiza la sección "Estado" al terminar cada paso.
   - [ ] Subfases 3, 4, 5, 8, 10 y 12, edición como en un computador: atajos, clic derecho y ventanas; enlaces, formatos
     copiados y ecuaciones; tablas y estilos; barra por pestañas; regla; dos documentos a la vez (ver "Fase 7, edición: cómo
     quedó"). El usuario pidió hacerlas de corrido con un solo APK al final. Falta que las pruebe en el celular y su
-    confirmación. Las que siguen (IA, PDF y Releases) no se empiezan sin preguntarle.
+    confirmación.
+  - [ ] Leer en voz alta y copiar y pegar con formato entre apps: lo eligió el 25 dic 2026 (ver "Fase 7, voz y portapapeles:
+    cómo quedó"). Falta que lo pruebe en el celular y su confirmación. Las que siguen (IA, PDF y Releases) no se empiezan
+    sin preguntarle.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -43,6 +46,8 @@ La subfase 1 de la fase 7 (encima de la 6) está en las ramas `fase-7-spen`, `fa
 La subfase 2 (encima de la 1) solo cambia la raíz: rama `fase-7-firma`.
 La edición (encima de la 2) está en las ramas `fase-7-edicion` (raíz), `fase-7-edicion-editores` (`editors-android`),
 `fase-7-edicion-motor` (`editors-engine`) y `fase-7-edicion-app` (`documents-app-android`).
+La voz y el portapapeles (encima de la edición) están en las ramas `fase-7-voz` (raíz), `fase-7-voz-editores` (`editors-android`)
+y `fase-7-voz-motor` (`editors-engine`); la app sigue en `fase-7-edicion-app`.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -386,7 +391,55 @@ del APK entregado.
 
 **Límites:**
 
-- El portapapeles hacia y desde otras apps lleva solo texto: el formato se conserva dentro del mismo documento.
 - Un archivo del celular se reconoce como el mismo por cualquier camino. Uno de la nube, solo si se abre dos veces por el mismo.
 - La memoria se reparte: dos documentos grandes a la vez pueden hacer que Android cierre el que no se ve.
 - El clic derecho, la pantalla partida y la suavidad con el dedo solo se han probado en un emulador.
+
+## Fase 7, voz y portapapeles: cómo quedó
+
+Todo sin internet y sin tocar los módulos vedados. No usa llaves ni servicios: la voz es la del celular.
+
+**Leer en voz alta** (`speech/`, puro y con pruebas; `ui/speech/`, lo de Android)
+
+1. Se empieza desde el menú del documento, la pestaña Revisar, el menú de lo seleccionado, el clic derecho o `Ctrl+Alt+Espacio`.
+   Lee desde el cursor o la selección; si no hay, desde lo que se ve. En hojas lee por filas, desde la celda activa, o solo las
+   celdas seleccionadas.
+2. `Reading.kt` da el orden (frase por frase, por páginas, hacia adelante y hacia atrás) y `Player.kt` lo va diciendo: la frase
+   que sigue ya espera en la cola de la voz, y al pausar retoma en la palabra donde iba. `Sentences.kt` parte el texto en frases
+   sin cortar en "Dr.", "No. 5" o "EE. UU.". `PageParagraphs.kt` junta los renglones de los PDF, une las palabras cortadas con
+   guion y salta los números de página y los encabezados repetidos.
+3. El motor da el texto y el lugar de cada parte sin mover el cursor (`eoEngine.speechBlocks`, `speechAreas`, `speechStart`,
+   `speechPage`; en hojas, `speechRows` y `speechRange`). La frase se marca en amarillo y la palabra en naranja, y la vista la
+   sigue mientras la persona no se vaya a otra parte.
+4. `SpokenLanguage.kt` reconoce el idioma por el texto, y `Voices.kt` elige una voz de ese idioma que no necesite internet. Si no
+   hay, avisa y lleva a los ajustes de voz del celular. La velocidad y la voz elegida se recuerdan.
+5. `ReadAloudService` (y `ReadAloudSecondService`, para la segunda ventana) sigue leyendo con la pantalla apagada o con otra app
+   al frente, con botones en la notificación, la pantalla de bloqueo y los audífonos. Se pausa con las llamadas y al
+   desconectar los audífonos. Android manda los botones de los audífonos a la app que suena, y la que suena es la voz del
+   celular: por eso el servicio toca un silencio propio mientras lee.
+
+**Copiar y pegar con formato** (`editors-engine/src/html.js`; `clipboard/`, puro y con pruebas; `ui/clipboard/EditorClipboard.kt`)
+
+1. Lo copiado va al portapapeles de Android como texto y como HTML con sus imágenes adentro. Lo copiado entre las dos ventanas
+   de Androffice usa además el formato propio de sdkjs, que no pierde nada (`CopyStore.kt` lo guarda con sus imágenes en la
+   carpeta temporal de la app).
+2. Lo que se copia en otra app se pega con negritas, colores, tamaños, listas, tablas, enlaces e imágenes. sdkjs lee el HTML de
+   los elementos de una página, que el motor no tiene: `html.js` se los arma. Una imagen sola también se pega.
+3. "Pegar solo el texto" sigue igual. El HTML no ejecuta nada: se quitan los programas, los marcos y las imágenes por dirección.
+
+**En el PC**, igual que en la edición: bajar la rama `fase-7-voz` de la raíz, `git submodule sync editors-engine` y, en
+`editors-engine` y `editors-android`, `git fetch` de su rama nueva y `git checkout` del commit que fija la raíz. No usar
+`git submodule update` (regla 9).
+
+**Pruebas:** de lógica en `speech`, `clipboard`, `menu` y `keyboard`; del motor, `html-reading.js`, `*-paste-html.js` y
+`*-speech.js`; en pantalla, `docs-read-aloud.sh`, `cells-read-aloud.sh` (hojas, presentaciones y PDF) y `docs-clipboard.sh` (con Chrome).
+
+**Límites:**
+
+- Android no deja pasar más de 1 MB por el portapapeles: un texto muy largo va sin formato a otras apps, y si ni así cabe, avisa.
+  Entre las dos ventanas de Androffice no hay ese límite.
+- Al editar en grupo, las imágenes copiadas en otra app no se pegan.
+- En presentaciones, un cuadro copiado entero va a otras apps como texto; su texto seleccionado va con formato.
+- Los PDF escaneados no tienen texto: hay que sacarlo antes con el OCR. En el editor de PDF se lee el archivo como se abrió, sin
+  lo que se le haya agregado después.
+- Las voces de cada celular son distintas. Algunas no avisan en qué palabra van: ahí solo se marca la frase.
