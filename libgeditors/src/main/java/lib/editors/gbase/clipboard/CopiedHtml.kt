@@ -51,6 +51,11 @@ fun embedPictures(html: String, room: Int, read: (name: String, bytes: Int) -> E
 
 private const val DATA_PREFIX = 30
 
+/** [html] of another app without pictures: while co-editing the others wouldn't get them. */
+fun withoutPictures(html: String): String = ANY_PICTURE.replace(html, "")
+
+private val ANY_PICTURE = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
+
 private fun unescape(name: String) =
     name.replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 

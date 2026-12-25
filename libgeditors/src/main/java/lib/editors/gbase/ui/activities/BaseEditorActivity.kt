@@ -87,6 +87,7 @@ import lib.editors.base.engine.TouchAction
 import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
 import lib.editors.gbase.clipboard.CopyStore
+import lib.editors.gbase.clipboard.withoutPictures
 import lib.editors.gbase.ink.PenFilter
 import lib.editors.gbase.keyboard.Shortcut
 import lib.editors.gbase.keyboard.press
@@ -1286,7 +1287,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         when {
             textOnly -> if (content.text.isNotEmpty()) edit { paste(content.text) }
             content.picture != null -> insertPicture(content.picture)
-            copy == null -> edit { paste(content.text, html = content.html) }
+            copy == null -> edit { paste(content.text, html = if (coConnection != null) withoutPictures(content.html) else content.html) }
             coConnection != null && copy.pictures.isNotEmpty() -> pasteUploading(content.text, copy)
             else -> edit { paste(content.text, copy.internal, pictures = EditorClipboard.bringPictures(copy, this)) }
         }

@@ -44,7 +44,11 @@ internal class DeviceVoice(context: Context, private val listener: Listener) : P
 
     init {
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String) = tell { onStart(id) }
+            override fun onStart(id: String) {
+                // Not what it says: logs are no place for a document's text
+                Log.i(TAG, "says $id")
+                tell { onStart(id) }
+            }
             override fun onDone(id: String) = tell { onDone(id) }
             override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) = tell { onWord(id, start, end) }
             override fun onError(id: String, errorCode: Int) {
@@ -77,6 +81,7 @@ internal class DeviceVoice(context: Context, private val listener: Listener) : P
                 Voices.Voice(it.toLanguageTag(), it.language, it.country)
             }
         }
+        Log.i(TAG, "${voices.size} voices, ${voices.count { !it.needsNetwork && it.installed }} on the device")
         return voices.isNotEmpty()
     }
 

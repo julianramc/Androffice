@@ -49,6 +49,12 @@ class CopiedHtmlTest {
     }
 
     @Test
+    fun `without its pictures`() {
+        assertEquals("<p>ab</p><b>c</b>", withoutPictures("""<p>a<img alt="x" src="data:image/png;base64,AQID">b</p><IMG src='y.png'/><b>c</b>"""))
+        assertEquals("<image>a</image>", withoutPictures("<image>a</image>"))
+    }
+
+    @Test
     fun `how it goes to the clipboard`() {
         assertEquals(listOf(ClipForm("ab", "<b>ab</b>"), ClipForm("ab", null)), clipForms("ab", "<b>ab</b>"))
         assertEquals(listOf(ClipForm("ab", null)), clipForms("ab", ""))
