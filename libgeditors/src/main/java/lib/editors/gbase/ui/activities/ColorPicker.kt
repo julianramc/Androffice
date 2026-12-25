@@ -68,7 +68,12 @@ internal class ColorPicker(
      * colors (the standard ones without a theme), then a button for all colors, under [title],
      * which come back to the panel with [onBack].
      */
-    inner class Row(private val title: Int, private val none: Int?, private val onBack: () -> Unit, private val onColor: (String?) -> Unit) {
+    inner class Row(
+        private val title: Int, private val none: Int?, private val onBack: () -> Unit,
+        /** Before all colors take the panels' place. */
+        private val onMore: () -> Unit = {},
+        private val onColor: (String?) -> Unit
+    ) {
 
         private val swatches = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val view: View = HorizontalScrollView(context).apply {
@@ -105,7 +110,10 @@ internal class ColorPicker(
                 TooltipCompat.setTooltipText(this, contentDescription)
                 scaleType = ImageView.ScaleType.CENTER
                 setBackgroundResource(R.drawable.editor_tool_background)
-                setOnClickListener { choose(context.getString(title), current, none, onBack, onColor) }
+                setOnClickListener {
+                    onMore()
+                    choose(context.getString(title), current, none, onBack, onColor)
+                }
             }, LinearLayout.LayoutParams(dp(48), dp(48)))
             mark(current)
         }

@@ -163,6 +163,11 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_case.xml",
     "libresources/src/main/res/drawable/ic_editor_date.xml",
     "libresources/src/main/res/drawable/ic_editor_align_justify.xml",
+    "libresources/src/main/res/drawable/ic_editor_paste.xml",
+    "libresources/src/main/res/drawable/ic_editor_paste_text.xml",
+    "libresources/src/main/res/drawable/ic_editor_text_color.xml",
+    "libresources/src/main/res/drawable/ic_editor_fill.xml",
+    "libresources/src/main/res/drawable/ic_editor_ruler.xml",
     "libresources/src/main/res/drawable/ic_editor_up.xml"
 ]
 SPDX-FileCopyrightText = "Google LLC"

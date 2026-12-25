@@ -104,6 +104,8 @@ internal class FormatPanel(
 
     fun show() = open()
 
+    fun showSpacing() = openSettings(Resources.string.editors_format_spacing) { spacingSettings() }
+
     // Again after the panels opened from it, and when a drawing is selected or no more
     private fun open() {
         loadFonts { loadedFonts, loadedDocumentFonts ->
@@ -510,53 +512,53 @@ internal class FormatPanel(
 
     // A row of colors, all of them in the panel's place (see ColorPicker)
     private fun LinearLayout.colorRow(title: Int, none: Int?, onColor: (String?) -> Unit): ColorPicker.Row =
-        colorPicker.Row(title, none, ::open, onColor).also {
+        colorPicker.Row(title, none, ::open, onColor = onColor).also {
             addView(it.view)
             colorRows += it
         }
 
     private fun trimNumber(value: Double) = Steps.text(value)
 
-    private companion object {
+    companion object {
         // Word's highlight colors, as web-apps offers them; "" is none
         val HIGHLIGHTS = listOf(
             "", "FFFF00", "00FF00", "00FFFF", "FF00FF", "0000FF", "FF0000", "000080", "008080",
             "008000", "800080", "800000", "808000", "808080", "C0C0C0", "000000"
         )
         // EditorDocument.setLineSpacing's rules
-        const val LINE_AT_LEAST = 0
-        const val LINE_EXACTLY = 2
-        const val LINE_STEP = 0.25
-        const val MAX_LINE_MULTIPLE = 10.0
-        const val DEFAULT_LINE_POINTS = 12.0
-        val ALIGNMENTS = listOf(
+        private const val LINE_AT_LEAST = 0
+        private const val LINE_EXACTLY = 2
+        private const val LINE_STEP = 0.25
+        private const val MAX_LINE_MULTIPLE = 10.0
+        private const val DEFAULT_LINE_POINTS = 12.0
+        private val ALIGNMENTS = listOf(
             Triple(Alignment.LEFT, Resources.drawable.ic_editor_align_left, Resources.string.editors_align_left),
             Triple(Alignment.CENTER, Resources.drawable.ic_editor_align_center, Resources.string.editors_align_center),
             Triple(Alignment.RIGHT, Resources.drawable.ic_editor_align_right, Resources.string.editors_align_right),
             Triple(Alignment.JUSTIFY, Resources.drawable.ic_editor_align_justify, Resources.string.editors_align_justify)
         )
-        val TABLE_BORDERS = listOf(
+        private val TABLE_BORDERS = listOf(
             Triple(Resources.drawable.ic_editor_border_all, Resources.string.editors_cells_borders_all, "all"),
             Triple(Resources.drawable.ic_editor_border_outer, Resources.string.editors_cells_borders_outer, "outer"),
             Triple(Resources.drawable.ic_editor_border_inner, Resources.string.editors_cells_borders_inner, "inner"),
             Triple(Resources.drawable.ic_editor_border_none, Resources.string.editors_cells_borders_none, "none")
         )
-        val TABLE_PARTS = listOf(
+        private val TABLE_PARTS = listOf(
             TablePart.HEADER_ROW to Resources.string.editors_table_part_header, TablePart.TOTAL_ROW to Resources.string.editors_table_part_total,
             TablePart.BANDED_ROWS to Resources.string.editors_table_part_banded_rows, TablePart.FIRST_COLUMN to Resources.string.editors_table_part_first_column,
             TablePart.LAST_COLUMN to Resources.string.editors_table_part_last_column, TablePart.BANDED_COLUMNS to Resources.string.editors_table_part_banded_columns
         )
-        const val CELL_STEP_MM = 2.5
-        const val DEFAULT_CELL_MM = 10.0
-        const val MAX_CELL_MM = 500.0
-        const val MAX_SPLIT = 20
-        val TEXT_CASES = listOf(
+        private const val CELL_STEP_MM = 2.5
+        private const val DEFAULT_CELL_MM = 10.0
+        private const val MAX_CELL_MM = 500.0
+        private const val MAX_SPLIT = 20
+        private val TEXT_CASES = listOf(
             Resources.string.editors_case_sentence to TextCase.SENTENCE, Resources.string.editors_case_lower to TextCase.LOWER,
             Resources.string.editors_case_upper to TextCase.UPPER, Resources.string.editors_case_words to TextCase.EACH_WORD
         )
-        const val INDENT_STEP_MM = 2.5
-        const val MAX_INDENT_MM = 100.0
-        val PARAGRAPH_OPTIONS = listOf(
+        private const val INDENT_STEP_MM = 2.5
+        private const val MAX_INDENT_MM = 100.0
+        private val PARAGRAPH_OPTIONS = listOf(
             ParagraphOption.CONTEXTUAL_SPACING to Resources.string.editors_format_contextual_spacing,
             ParagraphOption.PAGE_BREAK_BEFORE to Resources.string.editors_format_page_break_before,
             ParagraphOption.WIDOW_CONTROL to Resources.string.editors_format_orphan_control,

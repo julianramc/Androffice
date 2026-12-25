@@ -44,30 +44,23 @@ internal class DrawingUi(
 
     fun showInsertMenu(anchor: View) {
         PopupMenu(context, anchor).apply {
-            menu.add(0, 0, 0, Resources.string.editors_insert_picture).setIcon(Resources.drawable.ic_editor_image)
-            menu.add(0, 1, 1, Resources.string.editors_insert_photo).setIcon(Resources.drawable.ic_editor_camera)
-            menu.add(0, 2, 2, Resources.string.editors_insert_shape).setIcon(Resources.drawable.ic_editor_shapes)
-            menu.add(0, 3, 3, Resources.string.editors_chart_insert).setIcon(Resources.drawable.ic_editor_chart)
-            menu.add(0, 4, 4, Resources.string.editors_smartart_insert).setIcon(Resources.drawable.ic_editor_smartart)
-            if (insertTextBox != null) menu.add(0, 5, 2, Resources.string.editors_text_box).setIcon(Resources.drawable.ic_editor_text_box)
-            if (tablePicker != null) menu.add(0, 6, 3, Resources.string.editors_table_insert).setIcon(Resources.drawable.ic_editor_table)
-            moreInsertItems(menu)
+            fillInsertMenu(menu)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setForceShowIcon(true)
-            setOnMenuItemClickListener { item ->
-                // Opening a submenu of moreInsertItems (their ids aren't these)
-                if (item.hasSubMenu()) return@setOnMenuItemClickListener false
-                when (item.itemId) {
-                    5 -> insertTextBox?.invoke()
-                    6 -> chooseTable()
-                    0 -> pickPicture()
-                    1 -> takePhoto()
-                    2 -> chooseShape()
-                    3 -> chartUi.chooseType(Resources.string.editors_chart_insert) { type -> edit { insertChart(type) } }
-                    else -> chartUi.chooseSmartArt()
-                }
-                true
-            }
         }.show()
+    }
+
+    fun fillInsertMenu(menu: Menu) {
+        fun item(label: Int, icon: Int, order: Int, action: () -> Unit) = menu.item(context.getString(label), icon, order, action)
+        item(Resources.string.editors_insert_picture, Resources.drawable.ic_editor_image, 0) { pickPicture() }
+        item(Resources.string.editors_insert_photo, Resources.drawable.ic_editor_camera, 1) { takePhoto() }
+        item(Resources.string.editors_insert_shape, Resources.drawable.ic_editor_shapes, 2) { chooseShape() }
+        insertTextBox?.let { insert -> item(Resources.string.editors_text_box, Resources.drawable.ic_editor_text_box, 2) { insert() } }
+        item(Resources.string.editors_chart_insert, Resources.drawable.ic_editor_chart, 3) {
+            chartUi.chooseType(Resources.string.editors_chart_insert) { type -> edit { insertChart(type) } }
+        }
+        if (tablePicker != null) item(Resources.string.editors_table_insert, Resources.drawable.ic_editor_table, 3) { chooseTable() }
+        item(Resources.string.editors_smartart_insert, Resources.drawable.ic_editor_smartart, 4) { chartUi.chooseSmartArt() }
+        moreInsertItems(menu)
     }
 
     // The table's size above pictures of the styles; a style inserts it

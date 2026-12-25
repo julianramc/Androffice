@@ -100,6 +100,11 @@ import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.views.BadgeButton
 import lib.editors.gbase.ui.views.DocumentView
 import lib.editors.gbase.ui.views.SheetView
+import lib.editors.gbase.ribbon.Ribbon
+import lib.editors.gbase.ribbon.RibbonFormat
+import lib.editors.gbase.ribbon.RibbonKind
+import lib.editors.gbase.ribbon.RibbonTab
+import lib.editors.gbase.ribbon.RibbonTool
 import lib.editors.gbase.window.EditorHandover
 import lib.editors.gbase.window.OpenEditor
 import lib.toolkit.base.managers.utils.CrashLog
@@ -263,6 +268,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Strips and panels are elsewhere on a wide window. Once nothing is open over the editor: a
     // dialog would close with what was typed into it, and so would a slideshow
     private fun adaptLayout() {
+        adaptToolbar()
         if (sideStrips == sideLayout || !hasWindowFocus()) return
         sideLayout = sideStrips
         if (hasStrip) recreate() else if (document != null || drawingDocument != null) panels.dismiss()
@@ -633,6 +639,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         documentUi?.bar?.isVisible = false
         inkUi?.close()
         ink.startsWithPen = false
+        adaptToolbar()
     }
 
     /** From viewing to editing the document. */
@@ -667,6 +674,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             // Only the form's fields take input: inserting and formatting don't apply
             FILLING_HIDDEN_TOOLS.forEach { findViewById<View>(it).isVisible = false }
         }
+        adaptToolbar()
         if (editorsType == EditorsType.DOCS || editorsType == EditorsType.PRESENTATION) startSpelling()
     }
 
@@ -1308,6 +1316,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         state.sheet?.let {
             cellFormatPanel.update(it.cellFormat.copy(bold = toolbar.bold, italic = toolbar.italic, underline = toolbar.underline, alignment = toolbar.alignment), drawingSelected)
         }
+        ribbon?.update(state.sheet?.let { sheet ->
+            RibbonFormat.of(sheet.cellFormat.copy(bold = toolbar.bold, italic = toolbar.italic, underline = toolbar.underline, alignment = toolbar.alignment))
+        } ?: RibbonFormat.of(textFormat))
         searchBar?.update(state.search)
         slidesUi?.update(state)
         drawingUi.chart = state.chart
@@ -1517,7 +1528,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // Text documents: the paragraph style by pictures of the styles (their names in them, in the
     // app's language), the current one marked
-    private fun chooseParagraphStyle(current: String, onBack: () -> Unit) {
+    private fun chooseParagraphStyle(current: String, onBack: (() -> Unit)?) {
         val context = this
         read({ setStyleLabels(styles().associateWith { EditorTranslations.styleName(context, it) }) }) {
             previewPicker.show(
@@ -1844,6 +1855,95 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
     }
 
+    // ---------------------------------------------------------------------------------
+    // The ribbon: the toolbar of wide windows, while editing
+
+    private var ribbon: RibbonUi? = null
+
+    // Which of the two shows; again after another width, and when editing or the pens start or end
+    private fun adaptToolbar() {
+        val toolbar = findViewById<View?>(R.id.editorToolbar) ?: return
+        val wide = editing && !isPdfEditor && !fillsForms() && document != null && Ribbon.fits(resources.configuration.screenWidthDp)
+        if (wide && ribbon == null) ribbon = createRibbon().also { ribbon ->
+            val topBar = findViewById<ViewGroup>(R.id.editorTopBar)
+            topBar.addView(ribbon.tabs, topBar.indexOfChild(findViewById(R.id.editorTopButtons)))
+            val root = findViewById<ViewGroup>(R.id.editorRoot)
+            root.addView(ribbon.tools, root.indexOfChild(topBar) + 1)
+        }
+        val ribbon = ribbon
+        if (ribbon != null && ribbon.isShown != wide) ribbon.isShown = wide
+        if (editing) toolbar.isVisible = !wide && inkUi?.isShown != true
+    }
+
+    private fun createRibbon() = RibbonUi(
+        this, if (isSpreadsheet) RibbonKind.SHEET else if (editorsType == EditorsType.PRESENTATION) RibbonKind.SLIDES else RibbonKind.DOCUMENT,
+        colorPicker,
+        object : RibbonUi.Host {
+            override fun paste(textOnly: Boolean) = this@BaseEditorActivity.paste(textOnly)
+            override fun showFormat() = this@BaseEditorActivity.showFormat()
+            override fun showSpacing() = formatPanel.showSpacing()
+            override fun chooseStyle(current: String) = chooseParagraphStyle(current, null)
+            override fun chooseFont(current: String) = read({ fonts() to documentFonts() }) { lists ->
+                if (lists != null) fontChooser.choose(lists.first, lists.second, current, panels::dismiss) { name -> edit { setFontName(name) } }
+            }
+            override fun button(tool: RibbonTool): View? = when (tool) {
+                RibbonTool.PAINTER -> findViewById(R.id.toolPainter)
+                RibbonTool.PEN -> findViewById(R.id.toolPen)
+                else -> null
+            }
+            override fun showSumMenu(anchor: View) = dataUi.showSumMenu(anchor)
+            override fun showDataMenu(anchor: View) = dataUi.showDataMenu(anchor)
+            override fun fillMenu(tab: RibbonTab, menu: Menu) = fillRibbon(tab, menu)
+            override fun menuState(): Any = listOf(
+                appliedState?.structure?.trackChanges, mobileViewWanted, commentsUi?.canComment, spellCheckOn, dataUi.filters.copy(ranges = emptyList())
+            )
+        }
+    ) { command -> edit(command = command) }
+
+    private val fontChooser by lazy { FontChooser(this, panels) }
+
+    private fun fillRibbon(tab: RibbonTab, menu: Menu) {
+        fun item(label: Int, icon: Int, action: () -> Unit) = menu.item(getString(label), icon, action = action)
+        when (tab) {
+            RibbonTab.HOME -> Unit
+            RibbonTab.INSERT -> drawingUi.fillInsertMenu(menu)
+            RibbonTab.DATA -> {
+                dataUi.fillSumMenu(menu.addSubMenu(Resources.string.editors_sum).setIcon(Resources.drawable.ic_editor_sum))
+                dataUi.fillDataMenu(menu)
+            }
+            RibbonTab.LAYOUT -> {
+                documentUi?.addPageSetup(menu)
+                when (editorsType) {
+                    EditorsType.PRESENTATION -> {
+                        item(Resources.string.editors_slide_design, Resources.drawable.ic_editor_palette) { chooseDesign(null) }
+                        item(Resources.string.editors_slides_layout, Resources.drawable.ic_editor_pages) { slidesUi?.chooseLayout(forNewSlide = false) }
+                        item(Resources.string.editors_slides_transition, Resources.drawable.ic_editor_transition_fade) { slidesUi?.chooseTransition() }
+                        item(Resources.string.editors_doc_page_setup, Resources.drawable.ic_editor_page_setup) { pageSettingsUi.showSlides() }
+                    }
+                    EditorsType.CELLS -> item(Resources.string.editors_doc_page_setup, Resources.drawable.ic_editor_page_setup) { pageSettingsUi.showSheet() }
+                    else -> item(Resources.string.editors_format_style, Resources.drawable.ic_editor_format_text) { chooseParagraphStyle(appliedState?.format?.style.orEmpty(), null) }
+                }
+                documentUi?.addContents(menu)
+                if (canUseMobileView()) {
+                    item(Resources.string.editors_doc_mobile_view, Resources.drawable.ic_editor_mobile_view) { toggleMobileView() }.checked(mobileViewWanted)
+                }
+                if (!isSpreadsheet) item(Resources.string.editors_page_colors, Resources.drawable.ic_editor_night) { choosePageColors() }
+            }
+            RibbonTab.REVIEW -> {
+                commentAction()?.let { (_, add) -> item(Resources.string.editors_comment, Resources.drawable.ic_editor_comment) { add() } }
+                commentsUi?.let { comments -> item(Resources.string.editors_comments_show, Resources.drawable.ic_editor_outline) { comments.show() } }
+                documentUi?.addReviewing(menu)
+                if (!isSpreadsheet) {
+                    item(Resources.string.editors_spell_check, Resources.drawable.ic_editor_spellcheck) { setSpellCheck(!spellCheckOn) }.checked(spellCheckOn)
+                    item(Resources.string.editors_document_language, Resources.drawable.ic_editor_language) { chooseDocumentLanguage() }
+                }
+                documentUi?.addStatistics(menu)
+                if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { searchBar?.show() }
+                if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
+            }
+        }
+    }
+
     // The format button formats what is selected: pictures, shapes and charts while some are,
     // otherwise text or cells. Its picture tells which, and it pulses when it changes to them.
     private var formatsDrawings = false
@@ -2025,7 +2125,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // The pens take the toolbar's place
     private fun onInkShown(shown: Boolean) {
-        findViewById<View>(R.id.editorToolbar).isVisible = !shown
+        adaptToolbar()
         if (shown) {
             spreadsheetUi?.enterPending()
             currentFocus?.let { getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(it.windowToken, 0) }

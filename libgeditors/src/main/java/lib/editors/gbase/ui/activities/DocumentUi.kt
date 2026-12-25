@@ -130,16 +130,32 @@ internal class DocumentUi(
                     }
                 }
         }
+        addContents(menu)
+    }
+
+    /** Page setup, word count and reviewing: in the file menu. */
+    fun addDocumentItems(menu: Menu) {
+        addPageSetup(menu)
+        addStatistics(menu)
+        addReviewing(menu)
+    }
+
+    fun addPageSetup(menu: Menu) {
+        if (!mobileView) item(menu, Resources.string.editors_doc_page_setup, Resources.drawable.ic_editor_page_setup) { showPageSetup() }
+    }
+
+    fun addStatistics(menu: Menu) {
+        item(menu, Resources.string.editors_doc_statistics, Resources.drawable.ic_editor_info) { showStatistics() }
+    }
+
+    fun addContents(menu: Menu) {
         menu.addSubMenu(Menu.NONE, Menu.NONE, INSERT_ORDER, Resources.string.editors_doc_toc).setIcon(Resources.drawable.ic_editor_table_contents).let { sub ->
             item(sub, Resources.string.editors_doc_toc_insert) { edit { addTableOfContents() } }
             item(sub, Resources.string.editors_doc_toc_update) { edit { updateTableOfContents() } }
         }
     }
 
-    /** Page setup, word count and reviewing: in the file menu. */
-    fun addDocumentItems(menu: Menu) {
-        if (!mobileView) item(menu, Resources.string.editors_doc_page_setup, Resources.drawable.ic_editor_page_setup) { showPageSetup() }
-        item(menu, Resources.string.editors_doc_statistics, Resources.drawable.ic_editor_info) { showStatistics() }
+    fun addReviewing(menu: Menu) {
         menu.addSubMenu(Resources.string.editors_doc_review).setIcon(Resources.drawable.ic_editor_review).let { sub ->
             if (!trackChangesForced) {
                 item(sub, Resources.string.editors_doc_track_changes) { edit { setTrackChanges(!structure.trackChanges) } }.apply {
@@ -158,11 +174,7 @@ internal class DocumentUi(
     }
 
     // An item that does its action itself, whichever menu it is in
-    private fun item(parent: Menu, label: Int, icon: Int? = null, action: () -> Unit): MenuItem =
-        parent.add(Menu.NONE, Menu.NONE, Menu.NONE, label).setOnMenuItemClickListener {
-            action()
-            true
-        }.also { item -> icon?.let { item.setIcon(it) } }
+    private fun item(parent: Menu, label: Int, icon: Int? = null, action: () -> Unit): MenuItem = parent.item(context.getString(label), icon, action = action)
 
     // A command that moves the cursor somewhere to type: a header, footer or note
     private fun type(command: EditorDocument.() -> EditorState) {

@@ -112,10 +112,7 @@ internal class EditingToolsUi(
     )
 
     private fun item(menu: Menu, label: Int, icon: Int, action: () -> Unit) {
-        menu.add(Menu.NONE, INSERT_ITEM, INSERT_ORDER, label).setIcon(icon).setOnMenuItemClickListener {
-            action()
-            true
-        }
+        menu.item(activity.getString(label), icon, INSERT_ORDER, action)
     }
 
     // ---------------------------------------------------------------------------------

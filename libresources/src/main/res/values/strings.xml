@@ -1232,4 +1232,12 @@
     <string name="editors_style_match">Make it like the text at the cursor</string>
     <string name="editors_style_new">New style from the text at the cursor</string>
     <string name="editors_style_new_name">Name of the style</string>
+    <!-- The tabs of wide windows -->
+    <string name="editors_ribbon">Tools</string>
+    <string name="editors_ribbon_home">Home</string>
+    <string name="editors_ribbon_layout">Layout</string>
+    <string name="editors_ribbon_design">Design</string>
+    <string name="editors_ribbon_data">Data</string>
+    <string name="editors_ribbon_review">Review</string>
+    <string name="editors_comments_show">Show comments</string>
 </resources>

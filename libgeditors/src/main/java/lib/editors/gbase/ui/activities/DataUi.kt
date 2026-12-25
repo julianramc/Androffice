@@ -36,7 +36,11 @@ internal class DataUi(
 
     var filters = FilterState()
 
-    fun showSumMenu(anchor: View) = menu(anchor) {
+    fun showSumMenu(anchor: View) = menu(anchor, ::fillSumMenu)
+
+    fun showDataMenu(anchor: View) = menu(anchor, ::fillDataMenu)
+
+    fun fillSumMenu(menu: Menu) = with(Items(menu)) {
         item(Resources.string.editors_sum_sum) { edit { insertSum("SUM") } }
         item(Resources.string.editors_sum_average) { edit { insertSum("AVERAGE") } }
         item(Resources.string.editors_sum_count) { edit { insertSum("COUNT") } }
@@ -47,7 +51,7 @@ internal class DataUi(
     /** The rows around the active cell, by its column. */
     fun sort(descending: Boolean) = edit { sortRows(descending) }
 
-    fun showDataMenu(anchor: View) = menu(anchor) {
+    fun fillDataMenu(menu: Menu) = with(Items(menu)) {
         item(Resources.string.editors_data_ascending) { edit { sortRows(descending = false) } }
         item(Resources.string.editors_data_descending) { edit { sortRows(descending = true) } }
         if (filters.here) item(Resources.string.editors_filter_column) { showFilter() }
@@ -146,16 +150,13 @@ internal class DataUi(
         panel = panels.show(context.getString(Resources.string.editors_filter_of, filter.name), content) {}
     }
 
-    private class Items(val menu: Menu) {
+    private inner class Items(val menu: Menu) {
         fun item(label: Int, action: () -> Unit) {
-            menu.add(label).setOnMenuItemClickListener {
-                action()
-                true
-            }
+            menu.item(context.getString(label), action = action)
         }
     }
 
-    private fun menu(anchor: View, build: Items.() -> Unit) = PopupMenu(context, anchor).apply { Items(menu).build() }.show()
+    private fun menu(anchor: View, fill: (Menu) -> Unit) = PopupMenu(context, anchor).apply { fill(menu) }.show()
 
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
 
