@@ -129,6 +129,12 @@ key() { adb shell input keycombination "$@"; sleep 1; }
 # the milliseconds given
 pen_line() { adb shell input stylus swipe "$1" "$2" "$3" "$4" "${5:-300}"; }
 
+# A tool tapped with a finger and the pen's stroke right after it: the tool counts for it
+tap_then_pen() {
+    set -- "$(center "content-desc=\"$1\"")" "$2" "$3" "$4" "$5"
+    [ -n "$1" ] && adb shell "input tap $1; input stylus swipe $2 $3 $4 $5 300" || fail "not on screen"
+}
+
 # Waits until the document has a change (Undo can be tapped)
 wait_changed() {
     for _ in $(seq 1 20); do
