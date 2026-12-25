@@ -14,7 +14,7 @@ shot cells-keyboard-filled
 adb shell input keyevent MENU
 sleep 2
 shot cells-keyboard-menu
-expect 'text="Format cells"'
+expect 'text="Sort and filter"'
 adb shell input keyevent BACK
 sleep 1
 # Typed over a cell, an arrow enters it and goes on; Escape drops what is typed; Shift+Enter goes up

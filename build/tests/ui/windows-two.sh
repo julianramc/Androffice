@@ -6,7 +6,16 @@ sleep 2
 key KEYCODE_CTRL_LEFT KEYCODE_MOVE_HOME
 adb shell input text "FirstWindow"
 wait_changed
-adb shell run-as $PACKAGE true 2> /dev/null
+# The menu asks for the other document
+tap_desc "File"
+sleep 2
+shot windows-two-menu
+tap_text "Open another one beside"
+sleep 6
+shot windows-two-picker
+screen | grep -q 'package="com[a-z.]*documentsui"' || fail "no file is asked for"
+adb shell input keyevent BACK
+sleep 3
 adb push /src/document-templates/sample/sample.xlsx /data/local/tmp/beside.xlsx > /dev/null 2>&1
 adb shell "cp /data/local/tmp/beside.xlsx $FILES_DIR/ && chown $APP_UID:$APP_UID $FILES_DIR/beside.xlsx && restorecon $FILES_DIR/beside.xlsx" > /dev/null 2>&1
 # A new task, as the menu's "Open another one beside" starts it
@@ -34,12 +43,6 @@ screen | grep -F 'content-desc="Undo"' | grep -q 'enabled="true"' || fail "the f
 key KEYCODE_CTRL_LEFT KEYCODE_MOVE_HOME
 adb shell input text "Still"
 sleep 2
-tap_desc "File"
-sleep 2
-shot windows-two-menu
-expect 'text="Open another one beside"'
-adb shell input keyevent BACK
-sleep 1
 close_and_pull
 file_contains "StillFirstWindow"
 NAME=beside.xlsx
