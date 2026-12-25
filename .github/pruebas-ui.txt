@@ -1,10 +1,4 @@
-docs-ribbon
-cells-ribbon
-docs-tables
-docs-tools
-cells-data
-cells-window
-docs-keyboard
-cells-keyboard
-docs-window
+windows-two
 docs-typing
+cells-typing
+slides-typing
