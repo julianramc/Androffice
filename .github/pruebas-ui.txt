@@ -1,3 +1,2 @@
-build/tests/ui/docs-ribbon.sh
-build/tests/ui/cells-ribbon.sh
-build/tests/ui/docs-typing.sh
+build/tests/ui/windows-two.sh
+build/tests/ui/pdf-viewing.sh
