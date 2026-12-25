@@ -2,6 +2,7 @@
 #include "DrawingDocument.h"
 
 #include "engine_js.h"
+#include "html_js.h"
 #include "pdf_js.h"
 
 #include "Common/OfficeFileErrorDescription.h"
@@ -445,7 +446,8 @@ namespace eo
 		m_private->scope.reset(new CDocBuilderContextScope(m_private->context->CreateScope()));
 
 		std::wstring engineJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kEngineJs);
-		if (!m_private->Run(engineJs))
+		std::wstring htmlJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kHtmlJs);
+		if (!m_private->Run(htmlJs) || !m_private->Run(engineJs))
 		{
 			Close();
 			return -1;
@@ -495,7 +497,8 @@ namespace eo
 		std::wstring engineJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kEngineJs);
 		std::wstring pdfJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kPdfJs);
 		g_pdfFile = m_private->pdfPages->File();
-		bool started = m_private->Run(engineJs) && m_private->Run(pdfJs);
+		std::wstring htmlJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kHtmlJs);
+		bool started = m_private->Run(htmlJs) && m_private->Run(engineJs) && m_private->Run(pdfJs);
 		g_pdfFile = nullptr;
 		if (!started || m_private->RunNumber(L"window.eoPdfError || 0") != 0)
 		{

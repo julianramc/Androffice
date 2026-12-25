@@ -1081,22 +1081,10 @@ function pdfEngine(api) {
 	// As the web editor sets it once it opened the file (_openDocumentEndCallback)
 	AscCommon.PasteElementsId.g_bIsDocumentCopyPaste = false;
 	AscCommon.PasteElementsId.g_bIsPDFCopyPaste = true;
-	engine["copy"] = function () {
-		var data = {};
-		api.asc_CheckCopy({
-			"pushData": function (format, value) {
-				data[format] = value;
-			}
-		}, clipboardFormat.Text | clipboardFormat.Internal);
-		var internal = data[clipboardFormat.Internal];
-		return JSON.stringify({
-			"text": data[clipboardFormat.Text] || "",
-			"internal": (internal && internal.sBase64) || (typeof internal === "string" ? internal : "")
-		});
-	};
+	engine["copy"] = function () { return eoHtml.copy(api); };
 	engine["cut"] = function () { api.asc_SelectionCut(); };
-	// Pastes the internal format if given, plain text otherwise
-	engine["paste"] = function (text, internal) {
+	// Pastes the internal format if given, else the text with the format in html, else plain text
+	engine["paste"] = function (text, internal, html) {
 		// sdkjs pastes objects in the middle of the part of the page shown (getViewingRect),
 		// here where the page was last touched, not so near its edges that they cut it off
 		var page = lastPoint.page, size = pageSize(page);
@@ -1112,7 +1100,7 @@ function pdfEngine(api) {
 		try {
 			if (internal)
 				api.asc_PasteData(clipboardFormat.Internal, internal);
-			else if (text)
+			else if ((!html || !eoHtml.paste(api, html, text, false)) && text)
 				api.asc_PasteData(clipboardFormat.Text, text);
 		} finally {
 			viewer.getViewingRect = getViewingRect;

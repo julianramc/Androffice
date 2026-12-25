@@ -1,0 +1,4 @@
+#pragma once
+
+// Generated from html.js by CMake
+static const char* const kHtmlJs = R"EOJS(@HTML_JS@)EOJS";

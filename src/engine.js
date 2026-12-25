@@ -2444,8 +2444,8 @@ window["eoStartEngine"] = function () {
 		}
 	};
 
-	// Clipboard. Copy returns the selection as plain text (for other apps) and in sdkjs'
-	// internal format (keeps formatting when pasting into a document), as JSON.
+	// Clipboard. Copy returns the selection as plain text, in sdkjs' internal format (for pasting
+	// into documents here) and as HTML (for other apps), as JSON: see eoHtml.copy.
 	var clipboardFormat = AscCommon.c_oAscClipboardDataFormat;
 
 	// The web editor initializes the paste helper with its clipboard; without it, pastes
@@ -2454,18 +2454,7 @@ window["eoStartEngine"] = function () {
 
 	engine["copy"] = function () {
 		selectWholeChart();
-		var data = {};
-		api.asc_CheckCopy({
-			"pushData": function (format, value) {
-				data[format] = value;
-			}
-		}, clipboardFormat.Text | clipboardFormat.Internal);
-		// Documents copy the internal format as {sBase64, text, drawingUrls}, presentations as a string
-		var internal = data[clipboardFormat.Internal];
-		return JSON.stringify({
-			"text": data[clipboardFormat.Text] || "",
-			"internal": (internal && internal.sBase64) || (typeof internal === "string" ? internal : "")
-		});
+		return eoHtml.copy(api);
 	};
 
 	engine["cut"] = function () {
@@ -2473,12 +2462,13 @@ window["eoStartEngine"] = function () {
 		api.asc_SelectionCut();
 	};
 
-	// Pastes the internal format if given, plain text otherwise
-	engine["paste"] = function (text, internal) {
+	// Pastes the internal format if given, else the text with the format in html (see html.js),
+	// else plain text
+	engine["paste"] = function (text, internal, html) {
 		engine["finishComposingText"]();
 		if (internal)
 			api.asc_PasteData(clipboardFormat.Internal, internal);
-		else
+		else if (!html || !eoHtml.paste(api, html, text, !isPresentation))
 			api.asc_PasteData(clipboardFormat.Text, text);
 	};
 
@@ -5671,24 +5661,12 @@ function spreadsheetEngine(window, api) {
 
 	// Clipboard: as for documents (see the text editors' copy)
 	var clipboardFormat = AscCommon.c_oAscClipboardDataFormat;
-	engine["copy"] = function () {
-		var data = {};
-		api.asc_CheckCopy({
-			"pushData": function (format, value) {
-				data[format] = value;
-			}
-		}, clipboardFormat.Text | clipboardFormat.Internal);
-		var internal = data[clipboardFormat.Internal];
-		return JSON.stringify({
-			"text": data[clipboardFormat.Text] || "",
-			"internal": (internal && internal.sBase64) || (typeof internal === "string" ? internal : "")
-		});
-	};
+	engine["copy"] = function () { return eoHtml.copy(api); };
 	engine["cut"] = edit(function () { api.asc_SelectionCut(); });
-	engine["paste"] = edit(function (text, internal) {
+	engine["paste"] = edit(function (text, internal, html) {
 		if (internal)
 			api.asc_PasteData(clipboardFormat.Internal, internal);
-		else
+		else if (!html || !eoHtml.paste(api, html, text, false))
 			api.asc_PasteData(clipboardFormat.Text, text);
 	});
 

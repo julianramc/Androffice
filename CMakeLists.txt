@@ -19,8 +19,10 @@ if(NOT EXISTS "${CORE_SOURCE_DIR}/DesktopEditor/doctrenderer/docbuilder.h")
     message(FATAL_ERROR "Set CORE_SOURCE_DIR to the core checkout")
 endif()
 
-# engine.js and pdf.js as C++ strings
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/engine.js src/pdf.js)
+# html.js, engine.js and pdf.js as C++ strings
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/html.js src/engine.js src/pdf.js)
+file(READ src/html.js HTML_JS)
+configure_file(src/html_js.h.in html_js.h @ONLY)
 file(READ src/engine.js ENGINE_JS)
 configure_file(src/engine_js.h.in engine_js.h @ONLY)
 file(READ src/pdf.js PDF_JS)
