@@ -5094,6 +5094,7 @@ function spreadsheetEngine(window, api) {
 		sheet["frozenCol"] = frozen ? frozen.getCol0() : 0;
 		sheet["frozenRow"] = frozen ? frozen.getRow0() : 0;
 		sheet["warning"] = lastWarning;
+		sheet["filter"] = filterState();
 		lastWarning = null;
 		// A chart, picture or shape is selected: formatting goes to its text, not to the cells
 		var textPr = view().isSelectOnShape ? drawingController().getParagraphTextPr() || null : null;
@@ -5353,6 +5354,115 @@ function spreadsheetEngine(window, api) {
 		}
 	});
 	engine["changeCase"] = edit(function (type) { api.asc_ChangeTextCase(type); });
+
+	// ---------------------------------------------------------------------------------
+	// Sorting, filters and sums
+
+	// Sorts the rows of the table around the active cell (or the selected cells) by its column
+	engine["sortRows"] = edit(function (descending) {
+		var expand = api.asc_sortCellsRangeExpand() !== Asc.c_oAscSelectionSortExpand.notExpandAndNotShowMessage;
+		api.asc_sortColFilter(descending ? Asc.c_oAscSortOptions.Descending : Asc.c_oAscSortOptions.Ascending, "", undefined, undefined, expand);
+	});
+
+	// The filter the active cell is in: {id (null: the sheet's, else a table's), ref, colId}, or null
+	function filterAtCell() {
+		var model = view().model, active = model.selectionRange.activeCell, tables = model.TableParts || [];
+		function at(id, ref) {
+			return ref && ref.contains(active.col, active.row) ? { id: id, ref: ref, colId: active.col - ref.c1 } : null;
+		}
+		for (var i = 0; i < tables.length; ++i) {
+			var found = tables[i].AutoFilter && at(i, tables[i].Ref);
+			if (found)
+				return found;
+		}
+		return model.AutoFilter ? at(null, model.AutoFilter.Ref) : null;
+	}
+	function filterOptions(filter) {
+		return view().model.autoFilters.getAutoFiltersOptions(view().model, { id: filter.id, colId: filter.colId }, null, false);
+	}
+	// {here: whether the active cell is in a filter, active: whether one hides rows, ranges: each
+	// filter's headings (row r, columns c1 to c2) and which of them hide rows (filtered, from 0)}
+	function filterState() {
+		var model = view().model, ranges = [];
+		function add(filter, ref) {
+			if (!filter || !ref)
+				return;
+			var filtered = [];
+			(filter.FilterColumns || []).forEach(function (column) {
+				if (column.isApplyAutoFilter())
+					filtered.push(column.ColId);
+			});
+			ranges.push({ "r": ref.r1, "c1": ref.c1, "c2": ref.c2, "filtered": filtered });
+		}
+		add(model.AutoFilter, model.AutoFilter && model.AutoFilter.Ref);
+		(model.TableParts || []).forEach(function (table) { add(table.AutoFilter, table.Ref); });
+		return { "here": !!filterAtCell(), "active": ranges.some(function (range) { return range["filtered"].length > 0; }), "ranges": ranges };
+	}
+	// On or off for the table around the active cell
+	engine["toggleFilter"] = edit(function () {
+		var filter = filterAtCell();
+		if (filter && filter.id !== null)
+			api.asc_changeAutoFilter(view().model.TableParts[filter.id].DisplayName, Asc.c_oAscChangeFilterOptions.filter, false);
+		else if (view().model.AutoFilter)
+			api.asc_changeAutoFilter(null, Asc.c_oAscChangeFilterOptions.filter, false);
+		else
+			api.asc_addAutoFilter();
+	});
+	// The active column's values: {name, values: [{text, shown}]} or null without a filter there
+	engine["getFilter"] = function () {
+		var filter = filterAtCell();
+		if (!filter)
+			return JSON.stringify(null);
+		var options = filterOptions(filter);
+		var heading = view().model.getRange3(filter.ref.r1, filter.ref.c1 + filter.colId, filter.ref.r1, filter.ref.c1 + filter.colId);
+		return JSON.stringify({
+			"name": heading.getValueWithFormat(),
+			"values": options.asc_getValues().map(function (value) { return { "text": value.asc_getText() || "", "shown": !!value.asc_getVisible() }; })
+		});
+	};
+	// shown: for each value of getFilter whether its rows show
+	engine["setFilter"] = edit(function (shown) {
+		var filter = filterAtCell();
+		if (!filter)
+			return;
+		var options = filterOptions(filter);
+		options.asc_getValues().forEach(function (value, i) { value.asc_setVisible(!!shown[i]); });
+		options.asc_getFilterObj().asc_setType(Asc.c_oAscAutoFilterTypes.Filters);
+		api.asc_applyAutoFilter(options);
+	});
+	engine["clearFilter"] = edit(function () {
+		api.asc_clearFilter();
+	});
+
+	// A sum (or another function of a range, by its English name): in an empty cell of the numbers
+	// above it, or left of it; for several cells below or beside them, as the web editor
+	engine["insertSum"] = edit(function (name) {
+		var ws = view(), model = ws.model, selection = model.selectionRange.getLast(), active = model.selectionRange.activeCell;
+		if (!selection.isOneCell()) {
+			ws.autoCompleteFormula(name);
+			return;
+		}
+		function isNumber(row, col) {
+			var cell = model.getRange3(row, col, row, col);
+			return cell.getType() === AscCommon.CellValueType.Number && cell.getValue() !== "";
+		}
+		var row = active.row - 1, col = active.col - 1, range = null;
+		if (row >= 0 && isNumber(row, active.col)) {
+			while (row > 0 && isNumber(row - 1, active.col))
+				--row;
+			range = new Asc.Range(active.col, row, active.col, active.row - 1);
+		} else if (col >= 0 && isNumber(active.row, col)) {
+			while (col > 0 && isNumber(active.row, col - 1))
+				--col;
+			range = new Asc.Range(col, active.row, active.col - 1, active.row);
+		}
+		if (!range) {
+			lastWarning = 1; // not one of sdkjs' (negative) ids
+			return;
+		}
+		var locale = AscCommonExcel.cFormulaFunctionToLocale;
+		engine["setCellText"]("=" + (locale && locale[name] || name) + "(" + range.getName() + ")");
+	});
 
 	// As in documents: the sheet's geometry again
 	engine["showAgain"] = function () {
