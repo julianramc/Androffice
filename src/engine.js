@@ -2957,7 +2957,43 @@ window["eoStartEngine"] = function () {
 			var name = names.filter(function (name) { return run.endsWith(name); })
 				.sort(function (a, b) { return b.length - a.length; })[0];
 			return !name || name === run ? run : run.slice(0, -name.length) + " " + name;
-		}).replace(/([\^_]\d+)(?=[A-Za-z\u0370-\u03FF])/g, "$1 ");
+		}).replace(/([\^_]\d+)(?=[A-Za-z\u0370-\u03FF])/g, "$1 ")
+			// What a sum or an integral is of (see readableEquation)
+			.replace(/▒〖([^〖〗]*)〗/g, " $1").replace(/▒/g, " ");
+	}
+	// What sdkjs reads otherwise than others do. LaTeX: columns need spaces around &, and \% is a
+	// sign. On a line: without ▒ what follows the limits of a sum or an integral isn't its, and an
+	// empty box stays in its place.
+	function readableEquation(text, linear) {
+		if (!linear)
+			return text.replace(/\s*&\s*/g, " & ").replace(/\\([%#$])/g, "$1");
+		var result = "";
+		for (var i = 0; i < text.length;) {
+			result += text[i];
+			if (!/[∑∏∐∫∬∭∮∯∰⋃⋂⋁⋀]/.test(text[i++]))
+				continue;
+			var limits = i;
+			while (text[i] === "_" || text[i] === "^") {
+				++i;
+				if (text[i] === "(") {
+					var depth = 0;
+					do {
+						depth += text[i] === "(" ? 1 : text[i] === ")" ? -1 : 0;
+						++i;
+					} while (i < text.length && depth > 0);
+				} else {
+					while (i < text.length && /[^\s_^()+\-⋅×=/▒]/.test(text[i]))
+						++i;
+				}
+			}
+			result += text.slice(limits, i);
+			var operand = /^\s+(?=\S)/.exec(text.slice(i));
+			if (operand && i > limits) {
+				result += "▒";
+				i += operand[0].length;
+			}
+		}
+		return result;
 	}
 	// The equation at the cursor as LaTeX or as it is typed on a line (linear), or null
 	engine["getEquation"] = function (linear) {
@@ -2991,7 +3027,7 @@ window["eoStartEngine"] = function () {
 				math = selectedMath();
 			}
 			if (math) {
-				math.ConvertView(false, linear ? Asc.c_oAscMathInputType.Unicode : Asc.c_oAscMathInputType.LaTeX, text);
+				math.ConvertView(false, linear ? Asc.c_oAscMathInputType.Unicode : Asc.c_oAscMathInputType.LaTeX, readableEquation(text, linear));
 				if (math.MoveCursorOutsideElement)
 					math.MoveCursorOutsideElement(false);
 			}

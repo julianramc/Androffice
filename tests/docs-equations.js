@@ -54,6 +54,19 @@ t.run("read back as on a line", function () {
 		t.eq(formula + " > " + linear, JSON.parse(eoEngine.getEquation(false)), latex);
 	});
 });
+t.run("columns, signs and what sums are of", function () {
+	function written(formula, linear) {
+		eoEngine.keyDown(35, false, true);
+		eoEngine.keyDown(13, false, false);
+		eoEngine.setEquation(formula, linear);
+		eoEngine.keyDown(37, false, false);
+		return JSON.parse(eoEngine.getEquation(true));
+	}
+	t.ok("a matrix's columns", written("\\begin{matrix}a&b\\\\c&d\\end{matrix}", false).indexOf("a&b@c&d") >= 0);
+	t.eq("percent", written("x\\%", false), "x%");
+	t.eq("a sum", written("∑_(k=1)^n k^2", true), "∑_(k=1)^n k^2");
+	t.eq("it has what it is of", written("∫_0^T i^2 dt", true).indexOf("□"), -1);
+});
 t.run("read back and written anew", function () {
 	eoEngine.keyDown(35, false, true);
 	eoEngine.keyDown(13, false, false);
