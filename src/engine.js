@@ -2251,6 +2251,7 @@ window["eoStartEngine"] = function () {
 			state["structure"] = isPresentation ? { "inTable": !!selectedElement(Asc.c_oAscTypeSelectElement.Table) } : structureState();
 			state["structure"]["inEquation"] = !!selectedMath();
 			state["structure"]["table"] = isPresentation ? null : tableBorders();
+			state["structure"]["canMergeCells"] = state["structure"]["inTable"] && !!api.CheckBeforeMergeCells();
 		} catch (e) {
 			state["structure"] = null;
 		}
