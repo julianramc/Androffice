@@ -1,15 +1,23 @@
-# Temporary: says whether the signing secret is there, without showing it. This branch isn't merged.
+# Temporary: signs the APK of an earlier build with the repository's secret and says which
+# certificate it gives (public: it is in each APK). This branch isn't merged.
 name: Pruebas firma
 on:
   push:
     branches: [pruebas/fase-7-firma]
 permissions:
   contents: read
+  actions: read
 jobs:
   firma:
     runs-on: ubuntu-latest
     steps:
-      - name: Is it there?
-        run: |
-          echo "as a secret: ${{ secrets.ANDROFFICE_SIGNING_PASSWORD != '' }}"
-          echo "as a variable: ${{ vars.ANDROFFICE_SIGNING_PASSWORD != '' }}"
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: a, run-id: 51692776288, github-token: "${{ github.token }}" }
+      - name: Signature
+        env:
+          ANDROFFICE_SIGNING_PASSWORD: ${{ secrets.ANDROFFICE_SIGNING_PASSWORD }}
+        run: build/scripts/sign-apk.sh a/*x86_64*.apk 2>&1 | grep -v "^WARNING\|^$"
+      - run: |
+          ls a
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs a/*x86_64*.apk 2>/dev/null | grep "SHA-256"
