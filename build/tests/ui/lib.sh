@@ -27,9 +27,12 @@ open_document() {
     esac
     adb logcat -c
     adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" > /dev/null
-    for _ in $(seq 1 90); do
+    for i in $(seq 1 120); do
         adb logcat -d -s EditorViewer | grep -q "render page" && { sleep 3; return 0; }
         crashed && return 1
+        # An emulator that has just started may go home after this
+        [ "$i" = 45 ] && ! adb logcat -d -s EditorViewer | grep -q EditorViewer: &&
+            adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" > /dev/null
         sleep 2
     done
     fail "$NAME wasn't shown"
@@ -110,6 +113,17 @@ close_and_pull() {
 file_contains() {
     unzip -p "$OUT/$NAME" '*.xml' 2>/dev/null | grep -q -F "$1" || fail "$NAME doesn't contain \"$1\""
 }
+
+# As file_contains, for text that is in several runs (words typed at different times)
+file_has_text() {
+    unzip -p "$OUT/$NAME" "$1" 2>/dev/null | sed 's/<[^>]*>//g' | grep -q -F "$2" || fail "$NAME doesn't have the text \"$2\""
+}
+
+# How often the saved Office file has the pattern in the part given
+count_in_file() { unzip -p "$OUT/$NAME" "$1" 2>/dev/null | grep -o -E "$2" | wc -l; }
+
+# The keys given at once
+key() { adb shell input keycombination "$@"; sleep 1; }
 
 # A pen's stroke (adb's "input swipe" is a finger's), from a point to another in screen pixels, in
 # the milliseconds given
