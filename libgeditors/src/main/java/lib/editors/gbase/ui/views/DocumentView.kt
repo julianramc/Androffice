@@ -1742,18 +1742,19 @@ class DocumentView @JvmOverloads constructor(
         onMoved?.invoke()
     }
 
+    // All at once: sdkjs may give the same line more than once, and it would show darker
     private fun drawAreas(canvas: Canvas, areas: List<SelectionArea>, paint: Paint) {
+        val path = Path()
         for (area in areas) {
             if (area.page !in pageSizes.indices) continue
-            val path = Path()
             for (i in 0 until 4) {
                 val x = screenX(area.page, area.points[2 * i])
                 val y = screenY(area.page, area.points[2 * i + 1])
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
-            canvas.drawPath(path, paint)
         }
+        if (!path.isEmpty) canvas.drawPath(path, paint)
     }
 
     private fun drawEditorState(canvas: Canvas) {
