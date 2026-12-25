@@ -2,15 +2,27 @@
 CHROME=com.android.chrome
 adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line'
 adb shell am set-debug-app --persistent $CHROME
+adb shell pm grant $CHROME android.permission.POST_NOTIFICATIONS
 # The page comes from the device itself
-adb shell 'printf "read line\ncat /data/local/tmp/page.http\nsleep 1\n" > /data/local/tmp/serve.sh'
+cat > /tmp/serve.sh <<'END'
+while read -r line; do [ ${#line} -gt 1 ] || break; done
+cat /data/local/tmp/page.http
+sleep 2
+END
+adb push /tmp/serve.sh /data/local/tmp/serve.sh > /dev/null 2>&1
 adb shell 'toybox nc -s 127.0.0.1 -p 8765 -L sh /data/local/tmp/serve.sh > /dev/null 2>&1 &' > /dev/null 2>&1 &
 sleep 1
 page() {
-    { printf 'HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'; printf '%s' "$1"; } > /tmp/page.http
+    { printf 'HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: %s\r\n\r\n' "${#1}"; printf '%s' "$1"; } > /tmp/page.http
     adb push /tmp/page.http /data/local/tmp/page.http > /dev/null 2>&1
     adb shell am start -a android.intent.action.VIEW -d "http://127.0.0.1:8765/$2" $CHROME > /dev/null
-    for _ in $(seq 1 20); do screen | grep -q -F "$3" && return 0; sleep 2; done
+    for _ in $(seq 1 20); do
+        screen > /tmp/chrome.xml
+        grep -q -F "$3" /tmp/chrome.xml && return 0
+        # What it asks the first time
+        grep -q -F 'text="No thanks"' /tmp/chrome.xml && tap_text "No thanks"
+        sleep 2
+    done
     fail "Chrome doesn't show the page $2"
 }
 page "<h1>Shopping plan</h1><p>one <b>two</b> <span style='color:#ff0000;font-size:20pt'>three</span> <a href='https://example.com/list'>the list</a></p><ul><li>bread</li><li>milk</li></ul><table border=1><tr><td>price</td><td>5</td></tr></table>" from "Shopping plan"
