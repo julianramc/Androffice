@@ -339,6 +339,12 @@ window["eoHtml"] = (function () {
 			case "small": style["font-size"] = "smaller"; break;
 			case "big": style["font-size"] = "larger"; break;
 			case "mark": style["background-color"] = "yellow"; break;
+			case "a":
+				if (node.getAttribute("href")) {
+					style["color"] = "rgb(0, 0, 238)";
+					style["text-decoration"] = "underline";
+				}
+				break;
 			case "th": style["font-weight"] = "bold"; style["text-align"] = "center"; style["vertical-align"] = "middle"; break;
 			case "td": style["vertical-align"] = "middle"; break;
 			case "center": style["text-align"] = "center"; break;

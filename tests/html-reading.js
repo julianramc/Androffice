@@ -21,6 +21,12 @@ t.run("tags", function () {
 	t.eq("a page", shape(read("<!doctype html><html><head><title>no</title></head><body><!--StartFragment-->x<!--EndFragment--></body></html>")), "body[x]");
 	t.eq("Office's conditions", shape(read("<p><![if !supportLists]>1.<![endif]>x</p>")), "body[p[! 1. ! x]]");
 });
+t.run("links", function () {
+	var links = read("<p style='color:#112233'><a href='https://example.com/'>a</a><a name='x'>b</a><a href='#x' style='color:inherit;text-decoration:none'>c</a></p>").children[0].children;
+	t.eq("look as in a browser", styleOf(links[0], "color") + " " + styleOf(links[0], "text-decoration"), "rgb(0, 0, 238) underline");
+	t.eq("a place in the page isn't one", styleOf(links[1], "color") + " " + (styleOf(links[1], "text-decoration") || "none"), "rgb(17, 34, 51) none");
+	t.eq("unless they say how", styleOf(links[2], "color") + " " + (styleOf(links[2], "text-decoration") || "none"), "rgb(17, 34, 51) none");
+});
 t.run("tables", function () {
 	t.eq("rows get a body", shape(read("<table><tr><td>a<td>b<tr><td>c</table>")), "body[table[tbody[tr[td[a] td[b]] tr[td[c]]]]]");
 	t.eq("spaces between rows", shape(read("<table> <tbody> <tr> <td>a</td> </tr> </tbody> </table>")), "body[table[tbody[tr[td[a]]]]]");
