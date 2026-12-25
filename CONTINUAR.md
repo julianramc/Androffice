@@ -432,7 +432,8 @@ Todo sin internet y sin tocar los módulos vedados. No usa llaves ni servicios: 
 `git submodule update` (regla 9).
 
 **Pruebas:** de lógica en `speech`, `clipboard`, `menu` y `keyboard`; del motor, `html-reading.js`, `*-paste-html.js` y
-`*-speech.js`; en pantalla, `docs-read-aloud.sh`, `cells-read-aloud.sh` (hojas, presentaciones y PDF) y `docs-clipboard.sh` (con Chrome).
+`*-speech.js`; en pantalla, `docs-read-aloud.sh`, `cells-read-aloud.sh` (hojas, presentaciones y PDF) y `docs-clipboard.sh`
+(con Chrome). Todas pasaron, con las de antes, en la corrida 51797619947 de CI, commit `c7e433298`, que es la del APK entregado.
 
 **Límites:**
 
