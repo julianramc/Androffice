@@ -3,7 +3,8 @@
     <color name="editors_accent">#00A2F5</color>
     <color name="editors_on_accent">#000000</color>
     <color name="editors_icon">#DEFFFFFF</color>
-    <color name="editors_icon_disabled">#4DFFFFFF</color>
+    <!-- Opaque: white at 30% was drawn as full white, as what can be used -->
+    <color name="editors_icon_disabled">#5C5C5C</color>
     <color name="editors_tool_selected">#4D00A2F5</color>
     <color name="editors_tool_pressed">#33FFFFFF</color>
     <!-- Pure black around the pages (AMOLED), bars a little lighter -->
