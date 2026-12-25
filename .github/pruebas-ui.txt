@@ -1,7 +1,10 @@
-cells-window
-docs-keyboard
-cells-keyboard
+docs-ribbon
+cells-ribbon
 docs-tables
 docs-tools
 cells-data
+cells-window
+docs-keyboard
+cells-keyboard
 docs-window
+docs-typing
