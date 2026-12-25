@@ -2348,16 +2348,29 @@ window["eoStartEngine"] = function () {
 		controller.selection.chartSelection = null;
 	}
 
-	engine["keyDown"] = function (keyCode, shift, ctrl) {
+	// sdkjs has most of the desktop editors' shortcuts (word/Editor/Shortcuts.js): Ctrl+Enter, Ctrl+]...
+	engine["keyDown"] = function (keyCode, shift, ctrl, alt) {
 		// Keyboards may send keys (Enter) while composing a word: the word stays where it is,
 		// later words are composed where the cursor is then
 		engine["finishComposingText"]();
+		if (!isPresentation && ctrl) {
+			// Word's keys for styles: Ctrl+Alt+1 to 3 for headings (Alt+1 to 3 in sdkjs), Ctrl+Shift+N
+			// for the usual text
+			if (alt && keyCode >= 49 && keyCode <= 51)
+				ctrl = false;
+			else if (shift && !alt && keyCode === 78) {
+				var styles = logicDocument.Get_Styles();
+				api.put_Style(styles.Get(styles.Get_Default_Paragraph()).Get_Name());
+				return;
+			}
+		}
 		if (keyCode === 8 || keyCode === 46)
 			selectWholeChart();
 		var e = new AscCommon.CKeyboardEvent();
 		e.KeyCode = keyCode;
 		e.ShiftKey = shift;
 		e.CtrlKey = ctrl;
+		e.AltKey = !!alt;
 		logicDocument.OnKeyDown(e);
 	};
 
@@ -4900,6 +4913,66 @@ function spreadsheetEngine(window, api) {
 		selection.activeCell.row = r1;
 	};
 
+	// Ctrl with the arrows: from the active cell (extend: from the selection's other corner, the active
+	// cell staying) to where the filled cells end in a direction (-1, 0, 1), or over empty ones to the
+	// next filled cell or the sheet's edge. Hidden rows and columns are passed over.
+	engine["jumpSelection"] = function (dCol, dRow, extend) {
+		var model = view().model, selection = model.selectionRange, range = selection.getLast();
+		var active = selection.activeCell;
+		var col = active.col, row = active.row;
+		if (extend) {
+			col = active.col === range.c1 ? range.c2 : range.c1;
+			row = active.row === range.r1 ? range.r2 : range.r1;
+		}
+		var lastCol = AscCommon.gc_nMaxCol0, lastRow = AscCommon.gc_nMaxRow0;
+		// Past the cells with content (or format) there is nothing to find
+		var dataCols = model.getColsCount(), dataRows = model.getRowsCount();
+		function filled(at) {
+			var result = false;
+			model._getCellNoEmpty(at.row, at.col, function (cell) { result = !!cell && !cell.isNullText(); });
+			return result;
+		}
+		function next(at) {
+			var to = { col: at.col, row: at.row };
+			do {
+				to = { col: to.col + dCol, row: to.row + dRow };
+				if (to.col < 0 || to.row < 0 || to.col > lastCol || to.row > lastRow)
+					return null;
+			} while (dCol ? model.getColHidden(to.col) : model.getRowHidden(to.row));
+			return to;
+		}
+		function noMore(at) { return (dCol > 0 && at.col >= dataCols) || (dRow > 0 && at.row >= dataRows); }
+		var at = { col: col, row: row }, step = next(at);
+		if (step && filled(at) && filled(step)) {
+			while (step && filled(step)) {
+				at = step;
+				step = next(at);
+			}
+		} else if (step) {
+			while (step && !filled(step) && !noMore(step)) {
+				at = step;
+				step = next(at);
+			}
+			if (step && filled(step))
+				at = step;
+			else
+				at = { col: dCol > 0 ? lastCol : at.col, row: dRow > 0 ? lastRow : at.row };
+		}
+		if (extend)
+			engine["selectCells"](active.col, active.row, at.col, at.row);
+		else
+			engine["selectCells"](at.col, at.row, at.col, at.row);
+	};
+	// Ctrl+End: the last cell of those with content
+	engine["selectLastCell"] = function (extend) {
+		var model = view().model, active = model.selectionRange.activeCell;
+		var col = Math.max(0, model.getColsCount() - 1), row = Math.max(0, model.getRowsCount() - 1);
+		if (extend)
+			engine["selectCells"](active.col, active.row, col, row);
+		else
+			engine["selectCells"](col, row, col, row);
+	};
+
 	// The active cell's new content (text, number or formula), as typed into a cell
 	engine["setCellText"] = edit(function (text) {
 		var ws = view();
@@ -5075,12 +5148,13 @@ function spreadsheetEngine(window, api) {
 	};
 
 	// Typing into the text of the selected shape (see editedText), as in the other editors
-	engine["keyDown"] = edit(function (keyCode, shift, ctrl) {
+	engine["keyDown"] = edit(function (keyCode, shift, ctrl, alt) {
 		engine["finishComposingText"]();
 		var e = new AscCommon.CKeyboardEvent();
 		e.KeyCode = keyCode;
 		e.ShiftKey = shift;
 		e.CtrlKey = ctrl;
+		e.AltKey = !!alt;
 		view().objectRender.graphicObjectKeyDown(e);
 		// Escape leaves the text, its shape stays selected
 		view().setSelectionShape(drawingController().getSelectedArray().length > 0);
@@ -5289,6 +5363,17 @@ function spreadsheetEngine(window, api) {
 	engine["freezePanes"] = edit(function (col, row) { view().freezePane(null, col, row); });
 	// Fills the selection from its filled part, as dragging the fill handle does
 	engine["fillSelection"] = edit(function () { api.asc_fillHandleDone(view().model.selectionRange.getLast().clone()); });
+
+	// The first row (down) or column (right) of the selection copied to the others; the cell above or
+	// to the left, for a single one
+	engine["fillCells"] = edit(function (down) {
+		api.asc_FillCells(down ? Asc.c_oAscFillType.fillDown : Asc.c_oAscFillType.fillRight);
+	});
+	// Today's date or the time in the active cell, as the document's language writes it
+	engine["insertDate"] = edit(function (time) {
+		var now = new Asc.cDate();
+		engine["setCellText"](time ? now.getTimeString(api) : now.getDateString(api, true));
+	});
 
 	engine["addSheet"] = edit(function (name) { api.asc_addWorksheet(name); });
 	engine["renameSheet"] = edit(function (name) { api.asc_renameWorksheet(name); });

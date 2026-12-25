@@ -1026,12 +1026,13 @@ function pdfEngine(api) {
 		engine["mouse"](2, endPage, endX, endY, 1, false, false);
 	};
 
-	engine["keyDown"] = function (keyCode, shift, ctrl) {
+	engine["keyDown"] = function (keyCode, shift, ctrl, alt) {
 		finishComposing();
 		var e = new AscCommon.CKeyboardEvent();
 		e.KeyCode = keyCode;
 		e.ShiftKey = shift;
 		e.CtrlKey = ctrl;
+		e.AltKey = !!alt;
 		// The viewer handles the keys (deleting, moving the cursor); some it stops in the
 		// browser's event
 		var event = window.event;
