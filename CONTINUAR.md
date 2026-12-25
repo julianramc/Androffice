@@ -27,6 +27,8 @@ Actualiza la sección "Estado" al terminar cada paso.
   - [ ] Subfase 1, S Pen: escribir a mano en documentos, hojas, presentaciones y PDF sin que la pantalla detecte la mano
     (ver "Fase 7, subfase 1: cómo quedó"). Compilada en GitHub Actions: falta probarla con un S Pen de verdad y la
     confirmación del usuario.
+  - [ ] Subfase 2, firma fija del APK: cada versión se instala encima de la anterior, sin perder datos (ver "Fase 7,
+    subfase 2: cómo quedó"). Falta que el usuario guarde su contraseña en GitHub y la confirme.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -34,6 +36,7 @@ La fase 5 (encima de la 4b) está en las ramas `fase-5`, `fase-5-app` y `fase-5-
 La fase 6 (encima de la 5) está en las ramas `fase-6`, `fase-6-app` y `fase-6-editores` (esta última igual a la de la fase 5).
 La subfase 1 de la fase 7 (encima de la 6) está en las ramas `fase-7-spen`, `fase-7-spen-editores` (`editors-android`) y
 `fase-7-spen-motor` (`editors-engine`, que hasta aquí era el de Euro-Office sin cambios); la app sigue en `fase-6-app`.
+La subfase 2 (encima de la 1) solo cambia la raíz: rama `fase-7-firma`.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -74,8 +77,9 @@ build/scripts/local-gradle.sh :core:testDebugUnitTest :libtoolkit:testDebugUnitT
 - APK para el celular: `documents-app-android/app_manager/appmanager/build/outputs/apk/debug/androffice-*-arm64-v8a-debug.apk`.
   Se entrega copiado en la carpeta Descargas como `Androffice-faseN.apk`. Se instala encima, sin desinstalar.
 - Sin el PC: en GitHub, Actions > CI > Run workflow con la rama de la raíz. El APK queda en el artefacto `apk` (un .zip con el
-  de `arm64-v8a`, para el celular, y el de `x86_64`). Cada compilación de Actions firma con una llave distinta: no se instala
-  encima de otra, hay que desinstalar antes (la subfase 2 lo arregla). Al desinstalar se borra la memoria privada de la app,
+  de `arm64-v8a`, para el celular, y el de `x86_64`). Si el repositorio tiene el secreto `ANDROFFICE_SIGNING_PASSWORD`, sale con
+  la firma fija y se instala encima del anterior. Si no, el archivo termina en `-sin-firma-fija.apk` y hay que desinstalar
+  antes, como con cualquier APK hecho antes de la subfase 2 o en este PC. Al desinstalar se borra la memoria privada de la app,
   y ahí están también los documentos de "En dispositivo" si la app no tiene el permiso de todos los archivos: con ese
   permiso pasan a la carpeta `Androffice` del celular (`LocalContentTools.createRootDir`), que no se borra.
 - El DNS de este PC falla a ratos: reintentar, no cambiar configuraciones.
@@ -272,3 +276,29 @@ a abrir lo guardado) y cuatro en pantalla con un lápiz simulado en el emulador 
 trazos tienen un lugar en la página. El borrador quita trazos enteros, no pedazos. En los formularios PDF hechos con ONLYOFFICE
 no se escribe a mano: solo se llenan sus campos (en los demás PDF sí). Un emulador no tiene la mano ni el botón del S Pen de
 verdad: eso solo se prueba en el celular.
+
+## Fase 7, subfase 2: cómo quedó (firma fija)
+
+Android solo actualiza una app con otra que tenga el mismo certificado. La compilación con Docker inventaba una llave cada vez.
+
+1. **La llave es una contraseña** (`build/scripts/signing_key.py`, solo la librería estándar de Python): con scrypt (1 GB de
+   memoria, unos segundos) sale siempre la misma llave P-256 y el mismo certificado. No hay archivo de llave que guardar ni
+   nada secreto en el repositorio. **No cambiar nada de lo que calcula**: las versiones ya instaladas no se podrían actualizar
+   (`test_it_never_changes` lo vigila).
+2. **La firma** (`build/scripts/sign-apk.sh`) es un paso aparte, después de compilar, con el `apksigner` de Android: la llave no
+   pasa por Docker, Gradle, la caché ni los registros, y se borra al terminar. En `ci.yml`, solo dos pasos del trabajo `apk` ven
+   el secreto: uno revisa la contraseña antes de compilar y otro firma.
+3. **Sin el secreto** (o en un PR de un fork) el APK se compila igual, con la firma temporal: lo dicen su nombre
+   (`-sin-firma-fija.apk`), un aviso y el resumen de la corrida. Con una contraseña fácil (menos de 20 caracteres o de 10
+   distintos) la corrida se detiene antes de compilar.
+4. **En el PC**: `build/scripts/sign-apk.sh archivo.apk` pide la contraseña y firma igual que GitHub.
+5. **Después de la primera corrida firmada**: guardar el certificado que muestra su resumen (es público) en
+   `build/signing-certificate.sha256`. Desde ahí, otra contraseña detiene la corrida en vez de dar un APK que no se instala.
+
+**Lo que hay que saber:** la contraseña es la llave. Quien la tenga o la adivine puede firmar una actualización falsa, y cualquiera
+puede probar contraseñas contra un APK publicado; por eso debe ser larga. GitHub no la vuelve a mostrar: el usuario la guarda en su
+gestor de contraseñas. Si se pierde pero sigue en GitHub, todo sigue funcionando. Si se pierde y se borra de GitHub, la siguiente
+versión tendrá otra firma y habrá que desinstalar una vez más. Nunca pedirla ni escribirla en un chat, un commit o un registro.
+
+**Pruebas:** `python3 -m unittest discover -s build/tests/scripts` (10 pruebas: los valores oficiales de RFC 6979, `openssl` y el
+guion de firma), también en CI.
