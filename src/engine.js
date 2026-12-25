@@ -3174,6 +3174,65 @@ window["eoStartEngine"] = function () {
 	};
 
 	// ---------------------------------------------------------------------------------
+	// The place and size of the selected pictures and shapes
+
+	// {wrap (documents: Asc.c_oAscWrapStyle2, -1 for several; null on slides), width, height, angle (degrees)} or null
+	engine["getDrawingLayout"] = function () {
+		var selected = editor.selectedDrawings();
+		if (!selected.length)
+			return JSON.stringify(null);
+		var drawing = selected[0].drawing;
+		var properties = selectedElement(Asc.c_oAscTypeSelectElement.Image);
+		var wrap = !isPresentation && properties ? properties.get_WrappingStyle() : undefined;
+		return JSON.stringify({
+			"wrap": isPresentation ? null : wrap === undefined || wrap === null ? -1 : wrap, "width": drawing.extX, "height": drawing.extY,
+			"angle": Math.round((drawing.rot || 0) * 180 / Math.PI)
+		});
+	};
+	function applyDrawingLayout(change) {
+		var properties = new Asc.asc_CImgProperty();
+		change(properties);
+		if (isPresentation)
+			logicDocument.Slides[logicDocument.CurPage].graphicObjects.setGraphicObjectProps(properties);
+		else
+			api.ImgApply(properties);
+		allPagesChanged();
+	}
+	engine["setDrawingWrap"] = function (wrap) {
+		applyDrawingLayout(function (properties) { properties.put_WrappingStyle(wrap); });
+	};
+	engine["setDrawingSize"] = function (width, height) {
+		applyDrawingLayout(function (properties) {
+			properties.put_Width(width);
+			properties.put_Height(height);
+		});
+	};
+	engine["rotateDrawing"] = function (degrees) {
+		applyDrawingLayout(function (properties) { properties.asc_putRotAdd(degrees * Math.PI / 180); });
+	};
+	engine["flipDrawing"] = function (horizontal) {
+		applyDrawingLayout(function (properties) {
+			if (horizontal)
+				properties.asc_putFlipHInvert(true);
+			else
+				properties.asc_putFlipVInvert(true);
+		});
+	};
+
+	// A numbered caption under (or above) the selected picture or table, as "Figure 1. text"
+	engine["addCaption"] = function (label, text, above) {
+		var properties = new Asc.CAscCaptionProperties();
+		properties.put_Label(label);
+		properties.put_Before(above);
+		properties.put_ExcludeLabel(false);
+		properties.put_Format(Asc.c_oAscNumberingFormat.Decimal);
+		properties.put_IncludeChapterNumber(false);
+		properties.put_Additional(text ? ". " + text : "");
+		api.asc_AddObjectCaption(properties);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
 	// Document structure (documents): tables, breaks, headers and footers, page setup,
 	// notes, table of contents, outline, statistics, track changes
 
