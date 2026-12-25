@@ -74,7 +74,7 @@ class SigningKeyTest(unittest.TestCase):
                 openssl("pkey", "-inform", "DER", "-in", key_file, "-pubout"),
                 openssl("x509", "-in", certificate_file, "-pubkey", "-noout"))
             openssl("verify", "-check_ss_sig", "-CAfile", certificate_file, certificate_file)
-            self.assertIn("CN = Androffice", openssl("x509", "-in", certificate_file, "-subject", "-noout"))
+            self.assertRegex(openssl("x509", "-in", certificate_file, "-subject", "-noout"), "CN ?= ?Androffice")
 
 
 if __name__ == "__main__":
