@@ -4674,18 +4674,22 @@ window["eoStartEngine"] = function () {
 		return item.IsFieldChar && (item.IsFieldChar() || item.IsInstrText()) ? "" : "￼";
 	}
 
+	// sdkjs' reviewtype_Remove
+	var REVIEW_REMOVED = 1;
+
 	// The paragraph's text and the content position before each of its characters (the last one
-	// is the paragraph's end)
-	function paragraphText(paragraph) {
+	// is the paragraph's end); spoken: with spaces for what was deleted with tracked changes
+	function paragraphText(paragraph, spoken) {
 		var text = "", offsets = [], positions = [];
 		paragraph.CheckRunContent(function (run, start, end, runPosition) {
+			var deleted = spoken && run.GetReviewType && run.GetReviewType() === REVIEW_REMOVED;
 			run.Content.forEach(function (item, index) {
 				var position = runPosition.Copy();
 				position.Update(index, position.Depth);
 				offsets.push(text.length);
 				positions.push(position);
 				if (!item.IsParaEnd())
-					text += characterOf(item);
+					text += deleted ? characterOf(item).replace(/[^]/g, " ") : characterOf(item);
 			});
 		}, null, null, true);
 		return { text: text, offsets: offsets, positions: positions };
@@ -4747,17 +4751,15 @@ window["eoStartEngine"] = function () {
 			"x1": top[0], "y1": top[1], "x2": bottom[0], "y2": bottom[1] });
 	};
 
-	// The areas of the text from start to end ([{page, points}], as the state's selection)
-	engine["getSelectionRects"] = function (start, end) {
-		var paragraph = currentParagraph();
-		if (!paragraph || start >= end)
-			return "[]";
+	// The areas of the paragraph's text from start to end ([{page, points}], as the state's
+	// selection); slide: its slide in presentations
+	function areasOf(paragraph, start, end, slide) {
 		var text = paragraphText(paragraph);
 		var saved = paragraph.SaveSelectionState();
 		var selection = state["selection"], textMatrix = drawingDocument.TextMatrix;
 		state["selection"] = [];
 		drawingDocument.TextMatrix = paragraph.Get_ParentTextTransform();
-		selectionPage = isPresentation ? logicDocument.CurPage : null;
+		selectionPage = isPresentation ? slide : null;
 		try {
 			paragraph.RemoveSelection();
 			paragraph.Selection.Use = true;
@@ -4771,6 +4773,99 @@ window["eoStartEngine"] = function () {
 			drawingDocument.TextMatrix = textMatrix;
 			selectionPage = null;
 		}
+	}
+	engine["getSelectionRects"] = function (start, end) {
+		var paragraph = currentParagraph();
+		return paragraph && start < end ? areasOf(paragraph, start, end, logicDocument.CurPage) : "[]";
+	};
+
+	// Reading aloud: the paragraphs that start on a page (0-based; on a slide), in order, with the
+	// text boxes after the paragraph they belong to: [{id, label, text, top, bottom}]. The text as
+	// in getTextContext, without what was deleted with tracked changes; label: the number of a
+	// list; the place in mm on the page
+	function eachSpoken(page, take) {
+		function contents(elements) {
+			elements.forEach(function (element) {
+				if (element.IsParagraph && element.IsParagraph()) {
+					if (isPresentation || element.GetAbsolutePage(0) === page)
+						take(element);
+					(element.GetAllDrawingObjects ? element.GetAllDrawingObjects() : []).forEach(function (drawing) {
+						if (drawing.GraphicObj && !isPresentation)
+							shape(drawing.GraphicObj);
+					});
+				} else if (element.IsTable && element.IsTable()) {
+					element.Content.forEach(function (row) {
+						row.Content.forEach(function (cell) { contents(cell.Content.Content); });
+					});
+				} else if (element.Content && element.Content.Content) {
+					contents(element.Content.Content);
+				}
+			});
+		}
+		function shape(drawing) {
+			if (drawing.spTree) {
+				drawing.spTree.forEach(shape);
+				return;
+			}
+			if (drawing.graphicObject && drawing.graphicObject.IsTable && drawing.graphicObject.IsTable()) {
+				contents([drawing.graphicObject]);
+				return;
+			}
+			var content = drawing.getDocContent && !(drawing.chart) ? drawing.getDocContent() : null;
+			if (content)
+				contents(content.Content);
+		}
+		if (isPresentation) {
+			var slide = logicDocument.Slides[page];
+			if (slide)
+				slide.cSld.spTree.forEach(shape);
+		} else {
+			contents(logicDocument.Content);
+		}
+	}
+	engine["speechBlocks"] = function (page) {
+		var blocks = [];
+		eachSpoken(page, function (paragraph) {
+			var text = paragraphText(paragraph, true).text;
+			var place = paragraph.Pages[0];
+			if (!place || !/[^\s\uFFFC]/.test(text))
+				return;
+			var matrix = paragraph.Get_ParentTextTransform();
+			var bounds = place.Bounds;
+			blocks.push({
+				"id": paragraph.GetId(),
+				"label": paragraph.GetNumberingText ? paragraph.GetNumberingText(false) || "" : "",
+				"text": text,
+				"top": transform(matrix, bounds.Left, bounds.Top)[1],
+				"bottom": transform(matrix, bounds.Left, bounds.Bottom)[1]
+			});
+		});
+		return JSON.stringify(blocks);
+	};
+	// The areas of a part of the text of a block of a page
+	engine["speechAreas"] = function (page, id, start, end) {
+		var paragraph = AscCommon.g_oTableId.Get_ById(id);
+		if (!paragraph || !paragraph.IsParagraph || !paragraph.IsParagraph() || !paragraph.IsUseInDocument() || start >= end)
+			return "[]";
+		return areasOf(paragraph, start, end, page);
+	};
+	// Where to start: {page, id, offset} of the cursor or the selection's start; without one the
+	// slide shown (id "")
+	engine["speechStart"] = function () {
+		var paragraph = currentParagraph();
+		if (!paragraph)
+			return JSON.stringify({ "page": isPresentation ? logicDocument.CurPage : 0, "id": "", "offset": 0 });
+		// Of a selection over several, the first one
+		paragraph = logicDocument.GetCurrentParagraph(false, false, { FirstInSelection: true }) || paragraph;
+		var text = paragraphText(paragraph);
+		var position = paragraph.IsSelectionUse() ? paragraph.Get_ParaContentPos(true, true) : paragraph.Get_ParaContentPos(false, false);
+		if (paragraph.IsSelectionUse() && position.Compare(paragraph.Get_ParaContentPos(true, false)) > 0)
+			position = paragraph.Get_ParaContentPos(true, false);
+		return JSON.stringify({
+			"page": isPresentation ? logicDocument.CurPage : paragraph.GetAbsolutePage(0),
+			"id": paragraph.GetId(),
+			"offset": offsetOf(text, position)
+		});
 	};
 
 	// Places the cursor (start === end) or selects from start to end in the current paragraph
@@ -5116,6 +5211,48 @@ function spreadsheetEngine(window, api) {
 			"active": api.asc_getActiveWorksheetIndex()
 		};
 	}
+
+	// Reading aloud: the rows from r1 to r2 with text in the columns from c1 to c2, as it is shown
+	// ([{row, cells: [{col, text}]}]); hidden rows and columns aren't read
+	engine["speechRows"] = function (r1, r2, c1, c2) {
+		var model = view().model, rows = [];
+		for (var row = r1; row <= Math.min(r2, model.getRowsCount() - 1); row++) {
+			if (model.getRowHidden(row))
+				continue;
+			var cells = [];
+			for (var col = c1; col <= Math.min(c2, model.getColsCount() - 1); col++) {
+				if (model.getColHidden(col))
+					continue;
+				model._getCellNoEmpty(row, col, function (cell) {
+					var text = cell && !cell.isNullText() ? cell.getValue() : "";
+					if (text.trim())
+						cells.push({ "col": col, "text": text.trim() });
+				});
+			}
+			if (cells.length)
+				rows.push({ "row": row, "cells": cells });
+		}
+		return JSON.stringify(rows);
+	};
+	// What to read: {c1, r1, c2, r2, row}: the cells selected if there are several, or the
+	// sheet's, and the row to start at
+	engine["speechRange"] = function () {
+		var model = view().model, selection = model.selectionRange;
+		var range = selection.getLast(), active = selection.activeCell;
+		// Past the last cells with content there may be some with format only
+		function filled(r1, c1, r2, c2) { return JSON.parse(engine["speechRows"](r1, r2, c1, c2)).length > 0; }
+		var lastRow = model.getRowsCount() - 1, lastCol = model.getColsCount() - 1;
+		while (lastRow > 0 && !filled(lastRow, 0, lastRow, lastCol))
+			lastRow--;
+		while (lastCol > 0 && !filled(0, lastCol, lastRow, lastCol))
+			lastCol--;
+		var several = !range.isOneCell();
+		return JSON.stringify({
+			"c1": several ? range.c1 : 0, "r1": several ? range.r1 : 0,
+			"c2": several ? Math.min(range.c2, lastCol) : lastCol, "r2": several ? Math.min(range.r2, lastRow) : lastRow,
+			"row": several ? range.r1 : active.row <= lastRow ? active.row : 0
+		});
+	};
 
 	engine["getState"] = function () {
 		updateGeometry();
