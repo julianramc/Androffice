@@ -30,9 +30,9 @@ tap_desc "Go on reading"
 wait_said $((said + 1))
 tap_desc "Reading speed: 1×"
 sleep 1
-tap_text "2×"
+tap_text "1.25×"
 sleep 1
-expect 'content-desc="Reading speed: 2×"'
+expect 'content-desc="Reading speed: 1.25×"'
 # With another app in front it goes on, with its buttons in the notifications
 said=$(reading)
 adb shell input keyevent HOME
