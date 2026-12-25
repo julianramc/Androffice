@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -43,6 +45,23 @@ internal open class ReadAloudService : Service() {
 
     private lateinit var session: MediaSession
     private var wakeLock: PowerManager.WakeLock? = null
+    // The buttons of headphones go to the app that sounds, and the one that sounds is the device's
+    // voice: silence of its own while it reads brings them here
+    private val silence = lazy {
+        AudioTrack.Builder()
+            .setAudioAttributes(DeviceVoice.ATTRIBUTES)
+            .setAudioFormat(
+                AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(SILENCE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(2 * SILENCE_RATE)
+            .build()
+            .apply {
+                write(ShortArray(SILENCE_RATE), 0, SILENCE_RATE)
+                setLoopPoints(0, SILENCE_RATE, -1)
+            }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -82,6 +101,7 @@ internal open class ReadAloudService : Service() {
     override fun onDestroy() {
         if (running === this) running = null
         wakeLock?.let { if (it.isHeld) it.release() }
+        if (silence.isInitialized()) runCatching { silence.value.release() }
         session.release()
         super.onDestroy()
     }
@@ -98,6 +118,7 @@ internal open class ReadAloudService : Service() {
             return
         }
         wakeLock?.let { if (reading.isPlaying) it.acquire(WAKE_MS) else if (it.isHeld) it.release() }
+        hold(reading.isPlaying)
         session.setMetadata(MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, reading.title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, getString(Resources.string.editors_read_aloud))
@@ -110,6 +131,15 @@ internal open class ReadAloudService : Service() {
                 PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (reading.isPlaying) 1f else 0f
             )
             .build())
+    }
+
+    private fun hold(isPlaying: Boolean) {
+        if (!isPlaying && !silence.isInitialized()) return
+        runCatching {
+            val track = silence.value
+            val isOn = track.playState == AudioTrack.PLAYSTATE_PLAYING
+            if (isPlaying && !isOn) track.play() else if (!isPlaying && isOn) track.pause()
+        }.onFailure { Log.w(TAG, "Headphones' buttons may not work", it) }
     }
 
     private fun notification(reading: Controls?): Notification {
@@ -150,6 +180,7 @@ internal open class ReadAloudService : Service() {
         private const val NEXT = "next"
         private const val PREVIOUS = "previous"
         private const val STOP = "stop"
+        private const val SILENCE_RATE = 8000
         // Renewed with each sentence: nothing stays awake if the reading breaks off
         private const val WAKE_MS = 5 * 60 * 1000L
 
