@@ -2247,8 +2247,9 @@ window["eoStartEngine"] = function () {
 			state["format"] = {};
 		}
 		try {
-			// Presentations: only whether the cursor is in a table
+			// Presentations: only whether the cursor is in a table or an equation
 			state["structure"] = isPresentation ? { "inTable": !!selectedElement(Asc.c_oAscTypeSelectElement.Table) } : structureState();
+			state["structure"]["inEquation"] = !!selectedMath();
 		} catch (e) {
 			state["structure"] = null;
 		}
@@ -2935,6 +2936,69 @@ window["eoStartEngine"] = function () {
 		var link = selectedElement(Asc.c_oAscTypeSelectElement.Hyperlink);
 		if (link)
 			api.remove_Hyperlink(link);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
+	// Equations, written in LaTeX or as on a line
+
+	function selectedMath() {
+		var info = logicDocument.GetSelectedElementsInfo ? logicDocument.GetSelectedElementsInfo() : null;
+		return info && info.GetMath ? info.GetMath() || null : null;
+	}
+	// sdkjs writes a function (its name, then U+2061) and what follows a script right after what is
+	// before them, and reads that back as other names and scripts: "VIcos φ", "i^2dt". With a space
+	// between, the same equation comes out.
+	function spacedLinear(text) {
+		var names = AscMath.functionNames.concat(AscMath.LimitFunctions);
+		return text.replace(/([A-Za-z0-9\u0370-\u03FF]+)(?=\u2061)/g, function (run) {
+			var name = names.filter(function (name) { return run.endsWith(name); })
+				.sort(function (a, b) { return b.length - a.length; })[0];
+			return !name || name === run ? run : run.slice(0, -name.length) + " " + name;
+		}).replace(/([\^_]\d+)(?=[A-Za-z\u0370-\u03FF])/g, "$1 ");
+	}
+	// The equation at the cursor as LaTeX or as it is typed on a line (linear), or null
+	engine["getEquation"] = function (linear) {
+		var math = selectedMath();
+		if (!math)
+			return JSON.stringify(null);
+		var text = math.GetTextOfElement(!linear);
+		if (typeof text !== "string")
+			text = text.GetText();
+		return JSON.stringify(linear ? spacedLinear(text) : text);
+	};
+	// Writes an equation at the cursor, or the one there anew; the cursor goes after it. linear: the
+	// text is as it is typed on a line, "x=(a+b)/2" (UnicodeMath), not LaTeX
+	engine["setEquation"] = function (text, linear) {
+		engine["finishComposingText"]();
+		if (logicDocument.Document_Is_SelectionLocked(AscCommon.changestype_Paragraph_Content))
+			return;
+		logicDocument.StartAction(AscDFH.historydescription_Document_AddMath);
+		try {
+			var math = selectedMath();
+			if (math) {
+				logicDocument.RemoveSelection();
+				math.Root.Remove_Content(0, math.Root.Content.length);
+				math.Root.CurPos = 0;
+			} else {
+				if (logicDocument.RemoveBeforePaste)
+					logicDocument.RemoveBeforePaste();
+				logicDocument.RemoveSelection();
+				var textPr = logicDocument.GetDirectTextPr();
+				logicDocument.AddToParagraph(new AscCommonWord.MathMenu(undefined, textPr ? textPr.Copy() : null));
+				math = selectedMath();
+			}
+			if (math) {
+				math.ConvertView(false, linear ? Asc.c_oAscMathInputType.Unicode : Asc.c_oAscMathInputType.LaTeX, text);
+				if (math.MoveCursorOutsideElement)
+					math.MoveCursorOutsideElement(false);
+			}
+			logicDocument.Recalculate();
+			logicDocument.UpdateSelection();
+			logicDocument.UpdateInterface();
+		} finally {
+			logicDocument.FinalizeAction();
+		}
 		allPagesChanged();
 	};
 
