@@ -175,6 +175,8 @@ data class TrackedChange(val type: Int, val user: String, val date: String, val 
 /** Documents: where the cursor is (table, header or footer, footnote) and track changes. */
 data class DocumentStructure(
     val inTable: Boolean = false,
+    /** Selected cells of the table that can become one. */
+    val canMergeCells: Boolean = false,
     val inHeaderFooter: Boolean = false,
     val differentFirst: Boolean = false,
     val differentOddEven: Boolean = false,
@@ -684,6 +686,7 @@ class EditorState(
 
         private fun parseStructure(json: JSONObject) = DocumentStructure(
             inTable = json.optBoolean("inTable"),
+            canMergeCells = json.optBoolean("canMergeCells"),
             inHeaderFooter = json.optBoolean("inHeaderFooter"),
             differentFirst = json.optBoolean("differentFirst"),
             differentOddEven = json.optBoolean("differentOddEven"),

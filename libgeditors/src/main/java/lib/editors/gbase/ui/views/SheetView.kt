@@ -32,6 +32,15 @@ import lib.editors.base.engine.SheetGeometry
 import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.TouchAction
 import lib.editors.gbase.ink.InkInput
+import lib.editors.gbase.keyboard.CLIPBOARD_KEYS
+import lib.editors.gbase.keyboard.DeadKeys
+import lib.editors.gbase.keyboard.KEY_BACKSPACE
+import lib.editors.gbase.keyboard.KEY_DELETE
+import lib.editors.gbase.keyboard.KEY_ENTER
+import lib.editors.gbase.keyboard.SheetAction
+import lib.editors.gbase.keyboard.engineKeyOf
+import lib.editors.gbase.keyboard.press
+import lib.editors.gbase.keyboard.sheetActionOf
 import lib.editors.resources.R as Resources
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -77,6 +86,9 @@ class SheetView @JvmOverloads constructor(
         fun onResizeRow(row: Int, heightMm: Double)
         /** Keyboard: moves the active cell by the offset; [extend] extends the selection instead. */
         fun onMoveSelection(dCol: Int, dRow: Int, extend: Boolean)
+        /** To where the filled cells end in a direction (-1, 0 or 1). */
+        fun onJumpSelection(dCol: Int, dRow: Int, extend: Boolean)
+        fun onSheetAction(action: SheetAction)
         fun onClearCells()
         /** Text typed while the sheet has the focus: starts editing the active cell with it. */
         fun onTypeText(text: String)
@@ -88,7 +100,7 @@ class SheetView @JvmOverloads constructor(
         /** Ctrl+B, Ctrl+I, Ctrl+U: switches the style of the selected cells. */
         fun onToggleStyle(style: Style)
         /** Typing into the text of a shape (see [setState]'s cursor): a key, as its web key code. */
-        fun onTextKey(keyCode: Int, shift: Boolean, ctrl: Boolean)
+        fun onTextKey(keyCode: Int, shift: Boolean, ctrl: Boolean, alt: Boolean = false)
         /** Text from the keyboard; it replaces the word being composed, if any. */
         fun onCommitText(text: String)
         /** The word the keyboard is composing (its suggestions), until it's committed or finished. */
@@ -411,6 +423,8 @@ class SheetView @JvmOverloads constructor(
         drawings = selectedDrawings
         textCursor = cursor
         textSelection = selection
+        contextMenuAfterUpdate?.let { point -> post { onContextMenu?.invoke(point.x, point.y) } }
+        contextMenuAfterUpdate = null
         if (isEditingText != wasEditingText) {
             // The keyboard starts anew: for the shape's text, or for cells
             composing = false
@@ -529,6 +543,11 @@ class SheetView @JvmOverloads constructor(
         requestTiles()
         invalidate()
     }
+
+    /** Closer (more than 1) or farther, keeping the top left cells. */
+    fun zoomBy(factor: Float) = zoomTo(zoom * factor, headerWidth, headerHeight)
+
+    fun resetZoom() = zoomTo(1f, headerWidth, headerHeight)
 
     private fun zoomTo(newZoom: Float, focusX: Float, focusY: Float) {
         val target = newZoom.coerceIn(minZoom, maxZoom)
@@ -810,15 +829,44 @@ class SheetView @JvmOverloads constructor(
 
     // The right button: a heading's menu, or the cut, copy and paste menu for the selection (or
     // for the cell clicked outside of it)
+    /** Shows the menu of a right click or of the menu key at a point of the view. */
+    var onContextMenu: ((x: Float, y: Float) -> Unit)? = null
+
+    // Where to, after the cells or the drawing there are selected
+    private var contextMenuAfterUpdate: android.graphics.PointF? = null
+
+    /** The menu key: at the selection. */
+    fun showMenuAtSelection() {
+        val sheet = state ?: return
+        val drawing = drawings.firstOrNull()?.let { toScreen.point(0, it.points[4], it.points[5]) }
+        val cells = selectionRect(sheet)
+        if (drawing != null) onContextMenu?.invoke(drawing.x, drawing.y) else if (cells != null) onContextMenu?.invoke(cells.right, cells.bottom)
+    }
+
     private fun showContextMenu(listener: SheetListener, x: Float, y: Float) {
         headingAt(x, y)?.let { (isColumn, index) ->
             listener.onHeadingMenu(isColumn, index)
             return
         }
-        val (col, row) = cellAt(x, y) ?: return
+        hideActionMenu()
         val sheet = state
-        if (sheet == null || col !in sheet.c1..sheet.c2 || row !in sheet.r1..sheet.r2) listener.onSelectCells(col, row, col, row)
-        showActionMenu()
+        if (drawings.isNotEmpty() && drawingHandles.hitTest(drawings, x, y, toScreen) != null) {
+            onContextMenu?.invoke(x, y)
+            return
+        }
+        if (objectAt(x, y)) {
+            val (xMm, yMm) = sheetPoint(x, y)
+            listener.onTouchDrawing(TouchAction.DOWN, xMm, yMm, false)
+            listener.onTouchDrawing(TouchAction.UP, xMm, yMm, false)
+        } else {
+            val (col, row) = cellAt(x, y) ?: return
+            if (sheet != null && drawings.isEmpty() && col in sheet.c1..sheet.c2 && row in sheet.r1..sheet.r2) {
+                onContextMenu?.invoke(x, y)
+                return
+            }
+            listener.onSelectCells(col, row, col, row)
+        }
+        contextMenuAfterUpdate = android.graphics.PointF(x, y)
     }
 
     // Dragging a selection past the edges scrolls on
@@ -964,6 +1012,8 @@ class SheetView @JvmOverloads constructor(
         }
     }
 
+    private val deadKeys = DeadKeys(android.view.KeyCharacterMap::getDeadChar)
+
     // Keys for the text of a shape: as in documents; the clipboard's and undo are the app's
     private fun textKey(listener: SheetListener, event: android.view.KeyEvent): Boolean {
         hideActionMenu()
@@ -978,14 +1028,15 @@ class SheetView @JvmOverloads constructor(
             if (event.keyCode in CLIPBOARD_KEYS - android.view.KeyEvent.KEYCODE_A ||
                 event.keyCode == android.view.KeyEvent.KEYCODE_Z || event.keyCode == android.view.KeyEvent.KEYCODE_Y) return true
         }
-        val keyCode = webKeyCode(event.keyCode)
-        if (keyCode != null && (event.isCtrlPressed || event.keyCode !in android.view.KeyEvent.KEYCODE_A..android.view.KeyEvent.KEYCODE_Z)) {
-            listener.onTextKey(keyCode, event.isShiftPressed, event.isCtrlPressed)
+        val key = engineKeyOf(event.press())
+        if (key != null) {
+            deadKeys.forget()
+            listener.onTextKey(key.code, key.shift, key.ctrl, key.alt)
             return true
         }
         val char = event.unicodeChar
-        if (char == 0) return false
-        listener.onCommitText(String(Character.toChars(char)))
+        if (char == 0 || event.isCtrlPressed) return false
+        deadKeys.type(char).takeIf { it.isNotEmpty() }?.let { listener.onCommitText(it) }
         return true
     }
 
@@ -993,11 +1044,17 @@ class SheetView @JvmOverloads constructor(
         val listener = listener ?: return false
         if (isEditingText) return textKey(listener, event)
         val shift = event.isShiftPressed
+        sheetActionOf(event.press())?.let { action ->
+            listener.onSheetAction(action)
+            return true
+        }
+        fun arrow(dCol: Int, dRow: Int) =
+            if (event.isCtrlPressed) listener.onJumpSelection(dCol, dRow, shift) else listener.onMoveSelection(dCol, dRow, shift)
         when (event.keyCode) {
-            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> listener.onMoveSelection(-1, 0, shift)
-            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> listener.onMoveSelection(1, 0, shift)
-            android.view.KeyEvent.KEYCODE_DPAD_UP -> listener.onMoveSelection(0, -1, shift)
-            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> listener.onMoveSelection(0, 1, shift)
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> arrow(-1, 0)
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> arrow(1, 0)
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> arrow(0, -1)
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> arrow(0, 1)
             android.view.KeyEvent.KEYCODE_TAB -> listener.onMoveSelection(if (shift) -1 else 1, 0, false)
             android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER -> listener.onMoveSelection(0, if (shift) -1 else 1, false)
             android.view.KeyEvent.KEYCODE_DEL, android.view.KeyEvent.KEYCODE_FORWARD_DEL -> listener.onClearCells()
@@ -1026,7 +1083,7 @@ class SheetView @JvmOverloads constructor(
                 }
                 val char = event.unicodeChar
                 if (char == 0) return false
-                listener.onTypeText(String(Character.toChars(char)))
+                deadKeys.type(char).takeIf { it.isNotEmpty() }?.let { listener.onTypeText(it) }
             }
         }
         return true

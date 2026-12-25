@@ -166,7 +166,7 @@ internal class PdfText(
         onCopy(result.toString())
     }
 
-    override fun onKey(keyCode: Int, shift: Boolean, ctrl: Boolean) = Unit
+    override fun onKey(keyCode: Int, shift: Boolean, ctrl: Boolean, alt: Boolean) = Unit
     override fun onCommitText(text: String) = Unit
     override fun onComposingText(text: String) = Unit
     override fun onFinishComposingText() = Unit

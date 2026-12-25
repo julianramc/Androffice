@@ -111,8 +111,8 @@ interface EditorDocument : PagedDocument {
         command("eoEngine.select($startPage, $startXMm, $startYMm, $endPage, $endXMm, $endYMm)")
 
     /** Key with its web key code (8 backspace, 13 enter, 37-40 arrows, 46 delete). */
-    fun keyDown(keyCode: Int, shift: Boolean = false, ctrl: Boolean = false): EditorState =
-        command("eoEngine.keyDown($keyCode, $shift, $ctrl)")
+    fun keyDown(keyCode: Int, shift: Boolean = false, ctrl: Boolean = false, alt: Boolean = false): EditorState =
+        command("eoEngine.keyDown($keyCode, $shift, $ctrl, $alt)")
 
     fun enterText(text: String): EditorState = command("eoEngine.enterText(${JSONObject.quote(text)})")
 
@@ -340,6 +340,20 @@ interface EditorDocument : PagedDocument {
 
     /** Fills the selection from its filled cells, as dragging Excel's fill handle does. */
     fun fillSelection(): EditorState = command("eoEngine.fillSelection()")
+
+    /** The selection's first row (down) or column (right) copied to the others. */
+    fun fillCells(down: Boolean): EditorState = command("eoEngine.fillCells($down)")
+
+    /** Today's date, or the time, in the active cell. */
+    fun insertDate(time: Boolean): EditorState = command("eoEngine.insertDate($time)")
+
+    /** Ctrl with an arrow: to where the filled cells end in a direction (-1, 0 or 1). */
+    fun jumpSelection(dCol: Int, dRow: Int, extend: Boolean, enterText: String? = null): EditorState =
+        command("${enterScript(enterText)}eoEngine.jumpSelection($dCol, $dRow, $extend)")
+
+    /** The last cell of those with content. */
+    fun selectLastCell(extend: Boolean, enterText: String? = null): EditorState =
+        command("${enterScript(enterText)}eoEngine.selectLastCell($extend)")
 
     fun addSheet(name: String): EditorState = command("eoEngine.addSheet(${JSONObject.quote(name)})")
 

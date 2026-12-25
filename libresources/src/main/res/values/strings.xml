@@ -1076,7 +1076,9 @@
     <string name="editors_assistant_no_text">The document has no text to read.</string>
     <string name="editors_assistant_select_cells">Select the cells with the text first.</string>
     <string name="editors_assistant_failed">The assistant closed. The device may not have enough memory: try the light model.</string>
-    <string name="editors_assistant_scanned">This PDF is scanned: its text is read from its pages first, and from there you can ask the AI.</string>
+    <string name="editors_assistant_scanned_title">Scanned PDF</string>
+    <string name="editors_assistant_scanned">This PDF is scanned: its pages are pictures. Their text has to be read first, and from there you can ask the AI.</string>
+    <string name="editors_ocr_start">Read its text (OCR)</string>
     <string name="editors_ocr_pdf">Read text of scanned pages</string>
     <string name="editors_ocr_photo">Insert text from a photo</string>
     <string name="editors_keep_screen_on">Keep screen on</string>
@@ -1093,4 +1095,33 @@
     <string name="editors_ink_pen_seen">Pen found: now fingers scroll and zoom, and the hand doesn\'t draw</string>
     <string name="editors_ink_page_view">Page view, to write on the pages</string>
     <string name="editors_ink_hint">To write with the pen on this document, tap the pencil below</string>
+
+    <!-- The menu of a right click -->
+    <string name="editors_paste_text">Paste without format</string>
+    <string name="editors_table_properties">Table properties</string>
+    <string name="editors_properties">Properties</string>
+    <string name="editors_text_format">Font and paragraph</string>
+    <string name="editors_cell_format">Format cells</string>
+    <string name="editors_cells_clear">Clear contents</string>
+    <string name="editors_cells_shift_right">Cells, moving the others right</string>
+    <string name="editors_cells_shift_down">Cells, moving the others down</string>
+    <string name="editors_cells_shift_left">Cells, moving the others left</string>
+    <string name="editors_cells_shift_up">Cells, moving the others up</string>
+
+    <!-- Keyboard shortcuts, in the list the system shows -->
+    <string name="editors_shortcut_fill_down">Fill down</string>
+    <string name="editors_shortcut_fill_right">Fill to the right</string>
+    <string name="editors_shortcut_today">Today\'s date</string>
+    <string name="editors_shortcut_data_edge">To the last filled cell</string>
+    <string name="editors_shortcut_last_cell">To the last cell of the sheet</string>
+    <string name="editors_shortcut_select_columns">Select whole columns</string>
+    <string name="editors_shortcut_next_sheet">Next sheet</string>
+    <string name="editors_shortcut_page_break">New page</string>
+    <string name="editors_shortcut_headings">Heading 1 (2 and 3 with their number)</string>
+    <string name="editors_shortcut_new_slide">New slide</string>
+    <string name="editors_shortcut_bullets">List with bullets</string>
+    <string name="editors_shortcut_larger">Larger text</string>
+    <string name="editors_shortcut_smaller">Smaller text</string>
+    <string name="editors_shortcut_center">Center</string>
+    <string name="editors_shortcut_justify">Justify</string>
 </resources>

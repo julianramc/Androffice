@@ -86,6 +86,12 @@ import lib.editors.base.engine.TouchAction
 import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
 import lib.editors.gbase.ink.PenFilter
+import lib.editors.gbase.keyboard.Shortcut
+import lib.editors.gbase.keyboard.press
+import lib.editors.gbase.keyboard.shortcutOf
+import lib.editors.gbase.menu.MenuPlace
+import lib.editors.gbase.menu.cellMenu
+import lib.editors.gbase.menu.textMenu
 import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.OcrSource
 import lib.editors.gbase.reader.PageColors
@@ -137,6 +143,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private var hasStrip = false
 
     private lateinit var documentView: DocumentView
+    private val sheetView by lazy { findViewById<SheetView>(R.id.sheetView) }
     // Spreadsheets: the sheet instead of the document view
     private var spreadsheetUi: SpreadsheetUi? = null
     private var searchBar: SearchBar? = null
@@ -425,19 +432,21 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val isEditable = isEditable()
         findViewById<View>(R.id.documentProgress).isVisible = false
         if (isSpreadsheet) {
-            val sheetView = findViewById<SheetView>(R.id.sheetView)
             sheetView.setRenderer(::renderTile, lifecycleScope)
+            sheetView.onContextMenu = { x, y -> showContextMenu(sheetView, x, y) }
             spreadsheetUi = SpreadsheetUi(this@BaseEditorActivity, sheetView, { command -> edit(command = command) }, object : SpreadsheetUi.Clipboard {
                 override fun cut() = this@BaseEditorActivity.copy(cut = true)
                 override fun copy() = this@BaseEditorActivity.copy(cut = false)
                 override fun paste() = editListener.onPaste()
-            }, loadFunctions = { onLoaded ->
+            }, showFormat = ::showFormat, loadFunctions = { onLoaded ->
                 lifecycleScope.launch { onLoaded(withContext(EditorEngine.dispatcher) { opened.functions() }) }
             })
             sheetView.requestFocus()
         } else {
             documentView.setPages(pages, ::renderTile, lifecycleScope)
             documentView.textBlocks = ::textBlocks
+            // PDFs have other actions on what is selected, in the floating toolbar
+            if (!isPdfEditor) documentView.onContextMenu = { x, y -> showContextMenu(documentView, x, y) }
             // A hardware keyboard works right away
             documentView.requestFocus()
         }
@@ -455,20 +464,20 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             fileId = intent.getStringExtra(EditorsContract.EXTRA_ITEM_ID),
             panels = panels,
             reveal = { comment ->
-                if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).revealNextCell() else documentView.reveal(comment.page, comment.y)
+                if (isSpreadsheet) sheetView.revealNextCell() else documentView.reveal(comment.page, comment.y)
             },
             onComments = ::showComments
         )
         commentsUi = comments
         comments.onState()
         // Tapping a comment's mark shows it
-        if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).onCellComment = comments::showThread
+        if (isSpreadsheet) sheetView.onCellComment = comments::showThread
         else documentView.onCommentMarker = comments::showThread
         findViewById<View>(R.id.toolComments).isVisible = true
         findViewById<View>(R.id.toolComments).setOnClickListener { comments.show() }
         // Commenting the selected text or cells from their menu
         commentAction()?.let { action ->
-            if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).cellActions = listOf(action)
+            if (isSpreadsheet) sheetView.cellActions = listOf(action)
             else documentView.selectionActions = listOf(action)
         }
         if (editorsType == EditorsType.PRESENTATION) {
@@ -819,37 +828,108 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             searchBar?.hide()
             return true
         }
-        if (!event.isCtrlPressed || event.isAltPressed) return false
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_F -> searchBar?.show() ?: return false
-            KeyEvent.KEYCODE_S -> if (canSave()) saveNow() else return false
-            KeyEvent.KEYCODE_P -> if (document != null) fileUi.print() else return false
-            else -> return false
+        val shortcut = shortcutOf(event.press()) ?: return false
+        // Keys for the text of the search or of a cell are that field's
+        val inField = currentFocus is EditText
+        when (shortcut) {
+            Shortcut.SEARCH, Shortcut.REPLACE -> searchBar?.show() ?: return false
+            Shortcut.SAVE -> if (canSave()) saveNow() else return false
+            Shortcut.SAVE_COPY -> if (document != null) fileUi.saveAs() else return false
+            Shortcut.PRINT -> if (document != null) fileUi.print() else return false
+            Shortcut.PASTE_TEXT -> if (editing && !inField) paste(textOnly = true) else return false
+            Shortcut.ZOOM_IN -> zoomBy(ZOOM_STEP)
+            Shortcut.ZOOM_OUT -> zoomBy(1 / ZOOM_STEP)
+            Shortcut.ZOOM_RESET -> if (isSpreadsheet) sheetView.resetZoom() else documentView.resetZoom()
+            Shortcut.CONTEXT_MENU -> when {
+                inField || document == null -> return false
+                isSpreadsheet -> sheetView.showMenuAtSelection()
+                else -> documentView.showMenuAtSelection()
+            }
         }
         return true
+    }
+
+    private fun zoomBy(factor: Float) = if (isSpreadsheet) sheetView.zoomBy(factor) else documentView.zoomBy(factor)
+
+    // ---------------------------------------------------------------------------------
+    // The menu of a right click
+
+    private val contextMenu by lazy {
+        ContextMenuUi(this, { command -> edit(command = command) }, object : ContextMenuUi.Actions {
+            override fun cut() = this@BaseEditorActivity.copy(cut = true)
+            override fun copy() = this@BaseEditorActivity.copy(cut = false)
+            override fun paste(textOnly: Boolean) = this@BaseEditorActivity.paste(textOnly)
+            override fun comment() {
+                commentAction()?.second?.invoke()
+            }
+            override fun showFormat() = this@BaseEditorActivity.showFormat()
+        })
+    }
+
+    private fun showContextMenu(view: View, x: Float, y: Float) {
+        val state = appliedState
+        val sheet = currentSheet
+        val spelling = if (isSpreadsheet) emptyList() else documentView.spellingActions
+        val place = MenuPlace(
+            editable = editing,
+            selection = if (sheet != null) !sheet.isSingleCell else state?.selection?.isNotEmpty() == true,
+            drawing = state?.drawings?.any { !it.tracking } == true && state.structure?.inTable != true,
+            table = state?.structure?.inTable == true,
+            canMerge = state?.structure?.canMergeCells == true,
+            misspelled = spelling.isNotEmpty(),
+            canPaste = contextMenu.canPaste,
+            pastesFormat = contextMenu.pastesFormat,
+            canComment = commentAction() != null
+        )
+        contextMenu.show(view, x, y, if (isSpreadsheet) cellMenu(place) else textMenu(place), spelling)
     }
 
     // The list of shortcuts the system shows (Meta + /)
     override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId)
-        fun shortcut(label: String, keyCode: Int, shift: Boolean = false) =
-            KeyboardShortcutInfo(label, keyCode, KeyEvent.META_CTRL_ON or if (shift) KeyEvent.META_SHIFT_ON else 0)
+        fun shortcut(label: String, keyCode: Int, shift: Boolean = false, alt: Boolean = false) = KeyboardShortcutInfo(
+            label, keyCode, KeyEvent.META_CTRL_ON or (if (shift) KeyEvent.META_SHIFT_ON else 0) or if (alt) KeyEvent.META_ALT_ON else 0
+        )
         val shortcuts = mutableListOf(
             shortcut(getString(Resources.string.editors_search), KeyEvent.KEYCODE_F),
             shortcut(getString(android.R.string.copy), KeyEvent.KEYCODE_C),
             shortcut(getString(android.R.string.selectAll), KeyEvent.KEYCODE_A)
         )
-        if (document != null) shortcuts += shortcut(getString(Resources.string.editors_file_print), KeyEvent.KEYCODE_P)
+        if (document != null) shortcuts += listOf(
+            shortcut(getString(Resources.string.editors_file_save_as), KeyEvent.KEYCODE_S, shift = true),
+            shortcut(getString(Resources.string.editors_file_print), KeyEvent.KEYCODE_P)
+        )
         if (editing) {
             shortcuts += listOf(
                 shortcut(getString(Resources.string.editors_save), KeyEvent.KEYCODE_S),
                 shortcut(getString(android.R.string.cut), KeyEvent.KEYCODE_X),
                 shortcut(getString(android.R.string.paste), KeyEvent.KEYCODE_V),
+                shortcut(getString(Resources.string.editors_paste_text), KeyEvent.KEYCODE_V, shift = true),
+                shortcut(getString(Resources.string.editors_search_replace), KeyEvent.KEYCODE_H),
                 shortcut(getString(Resources.string.editors_undo), KeyEvent.KEYCODE_Z),
                 shortcut(getString(Resources.string.editors_redo), KeyEvent.KEYCODE_Y),
                 shortcut(getString(Resources.string.editors_bold), KeyEvent.KEYCODE_B),
                 shortcut(getString(Resources.string.editors_italic), KeyEvent.KEYCODE_I),
                 shortcut(getString(Resources.string.editors_underline), KeyEvent.KEYCODE_U)
+            )
+            shortcuts += if (isSpreadsheet) listOf(
+                shortcut(getString(Resources.string.editors_shortcut_fill_down), KeyEvent.KEYCODE_D),
+                shortcut(getString(Resources.string.editors_shortcut_fill_right), KeyEvent.KEYCODE_R),
+                shortcut(getString(Resources.string.editors_shortcut_today), KeyEvent.KEYCODE_SEMICOLON),
+                shortcut(getString(Resources.string.editors_shortcut_data_edge), KeyEvent.KEYCODE_DPAD_DOWN),
+                shortcut(getString(Resources.string.editors_shortcut_last_cell), KeyEvent.KEYCODE_MOVE_END),
+                shortcut(getString(Resources.string.editors_shortcut_select_columns), KeyEvent.KEYCODE_SPACE),
+                shortcut(getString(Resources.string.editors_shortcut_next_sheet), KeyEvent.KEYCODE_PAGE_DOWN),
+                shortcut(getString(Resources.string.editors_cell_format), KeyEvent.KEYCODE_1)
+            ) else listOfNotNull(
+                shortcut(getString(Resources.string.editors_shortcut_page_break), KeyEvent.KEYCODE_ENTER).takeIf { documentUi != null },
+                shortcut(getString(Resources.string.editors_shortcut_headings), KeyEvent.KEYCODE_1, alt = true).takeIf { documentUi != null },
+                shortcut(getString(Resources.string.editors_shortcut_new_slide), KeyEvent.KEYCODE_M).takeIf { slidesUi != null },
+                shortcut(getString(Resources.string.editors_shortcut_bullets), KeyEvent.KEYCODE_L, shift = true),
+                shortcut(getString(Resources.string.editors_shortcut_larger), KeyEvent.KEYCODE_RIGHT_BRACKET),
+                shortcut(getString(Resources.string.editors_shortcut_smaller), KeyEvent.KEYCODE_LEFT_BRACKET),
+                shortcut(getString(Resources.string.editors_shortcut_center), KeyEvent.KEYCODE_E),
+                shortcut(getString(Resources.string.editors_shortcut_justify), KeyEvent.KEYCODE_J)
             )
         }
         data += KeyboardShortcutGroup(getString(getTitleRes()), shortcuts)
@@ -1050,7 +1130,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         override fun onTouch(action: TouchAction, page: Int, xMm: Double, yMm: Double, clickCount: Int, addToSelection: Boolean, extend: Boolean) =
             edit { touch(action, page, xMm, yMm, clickCount, addToSelection, extend) }
 
-        override fun onKey(keyCode: Int, shift: Boolean, ctrl: Boolean) = edit { keyDown(keyCode, shift, ctrl) }
+        override fun onKey(keyCode: Int, shift: Boolean, ctrl: Boolean, alt: Boolean) = edit { keyDown(keyCode, shift, ctrl, alt) }
 
         override fun onCommitText(text: String) = edit { commitText(text) }
 
@@ -1065,12 +1145,15 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
         override fun onCopy() = copy(cut = false)
 
-        override fun onPaste() {
-            val content = EditorClipboard.get(this@BaseEditorActivity) ?: return
-            edit { paste(content.text, content.internal) }
-        }
+        override fun onPaste() = paste(textOnly = false)
 
         override fun onSelectAll() = edit { selectAll() }
+    }
+
+    // textOnly: it takes the format of the text or cells it goes to
+    private fun paste(textOnly: Boolean) {
+        val content = EditorClipboard.get(this) ?: return
+        edit { paste(content.text, if (textOnly) "" else content.internal) }
     }
 
     private fun copy(cut: Boolean) = edit {
@@ -1644,14 +1727,14 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolFormat).setOnClickListener { showFormat() }
         // Selected pictures, shapes and charts: "Format" in their menu too
         val formatAction = listOf(getString(Resources.string.editors_format) to { showFormat() })
-        if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).drawingActions = formatAction else documentView.drawingActions = formatAction
+        if (isSpreadsheet) sheetView.drawingActions = formatAction else documentView.drawingActions = formatAction
     }
 
     // The text's or cells' formatting; for a shape's text, back to the shape's panel
     // The format panel: of the selected drawings, text or cells, which the document shows above it
     private fun showFormat() {
         if (isSpreadsheet) {
-            findViewById<SheetView>(R.id.sheetView).revealSelection()
+            sheetView.revealSelection()
             cellFormatPanel.show()
         } else {
             documentView.revealSelection()
@@ -1699,7 +1782,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             documentView.commentMarkers = comments.filter { it.page >= 0 }.map { DocumentView.CommentMarker(it.id, it.page, it.x, it.y) }
         }
         if (isSpreadsheet) {
-            findViewById<SheetView>(R.id.sheetView).cellComments =
+            sheetView.cellComments =
                 comments.filter { it.sheet >= 0 }.map { SheetView.CellComment(it.id, it.sheet, it.col, it.row) }
         }
     }
@@ -1790,7 +1873,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Writing with a pen (or a finger), on any document that is edited
 
     private var inkUi: InkUi? = null
-    private val ink get() = if (isSpreadsheet) findViewById<SheetView>(R.id.sheetView).ink else documentView.ink
+    private val ink get() = if (isSpreadsheet) sheetView.ink else documentView.ink
     // Something written isn't in the document yet, so [modified] doesn't tell of it
     private val isInkOnItsWay get() = inkUi != null && ink.isDelivering
 
@@ -2473,8 +2556,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (text.isEmpty()) {
                 // A scanned PDF: its text is read from its pages first, and the AI is asked from there
                 if (scannedPdf != null && ocrIntent != null) {
-                    toast(getString(Resources.string.editors_assistant_scanned), long = true)
-                    showOcr()
+                    AlertDialog.Builder(this@BaseEditorActivity)
+                        .setTitle(Resources.string.editors_assistant_scanned_title)
+                        .setMessage(Resources.string.editors_assistant_scanned)
+                        .setPositiveButton(Resources.string.editors_ocr_start) { _, _ -> showOcr() }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
                     return@launch
                 }
                 toast(getString(if (isSpreadsheet) Resources.string.editors_assistant_select_cells else Resources.string.editors_assistant_no_text), long = true)
@@ -2645,6 +2732,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         const val CO_TICK_MS = 100L
         const val CO_FLUSH_MS = 5000L
         const val FORMAT_PULSE = 1.25f
+        const val ZOOM_STEP = 1.25f
         const val FORMAT_PULSE_MS = 150L
         const val MEDIA_PREFIX = "media/"
         const val CO_TICK_BUDGET_MS = 20

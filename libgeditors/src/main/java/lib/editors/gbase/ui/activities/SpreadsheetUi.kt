@@ -25,6 +25,7 @@ import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.ToolbarState
 import lib.editors.base.engine.TouchAction
 import lib.editors.gbase.R
+import lib.editors.gbase.keyboard.SheetAction
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.cellReference
 import lib.editors.gbase.ui.views.columnName
@@ -40,6 +41,7 @@ internal class SpreadsheetUi(
     private val sheetView: SheetView,
     private val edit: (EditorDocument.() -> EditorState) -> Unit,
     private val clipboard: Clipboard,
+    private val showFormat: () -> Unit,
     /** Function names for suggestions, from the engine (on its thread). */
     private val loadFunctions: (onLoaded: (List<String>) -> Unit) -> Unit
 ) {
@@ -115,6 +117,11 @@ internal class SpreadsheetUi(
                 edit { setRowHeight(heightMm) }
             }
             override fun onMoveSelection(dCol: Int, dRow: Int, extend: Boolean) = move(dCol, dRow, extend)
+            override fun onJumpSelection(dCol: Int, dRow: Int, extend: Boolean) {
+                val pending = takePending()
+                edit { jumpSelection(dCol, dRow, extend, enterText = pending) }
+            }
+            override fun onSheetAction(action: SheetAction) = keyAction(action)
             override fun onClearCells() = edit { clearCells() }
             override fun onTypeText(text: String) = editCell(text)
             override fun onFillSelection() = edit { fillSelection() }
@@ -129,10 +136,18 @@ internal class SpreadsheetUi(
                 }
             }
             // The text of a shape
-            override fun onTextKey(keyCode: Int, shift: Boolean, ctrl: Boolean) = edit { keyDown(keyCode, shift, ctrl) }
+            override fun onTextKey(keyCode: Int, shift: Boolean, ctrl: Boolean, alt: Boolean) = edit { keyDown(keyCode, shift, ctrl, alt) }
             override fun onCommitText(text: String) = edit { commitText(text) }
             override fun onComposingText(text: String) = edit { setComposingText(text) }
             override fun onFinishComposingText() = edit { finishComposingText() }
+        }
+        // Alt+Enter: a line more in the cell
+        cellText.setOnKeyListener { _, keyCode, event ->
+            if (keyCode != KeyEvent.KEYCODE_ENTER || !event.isAltPressed) return@setOnKeyListener false
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                cellText.text.replace(minOf(cellText.selectionStart, cellText.selectionEnd), maxOf(cellText.selectionStart, cellText.selectionEnd), "\n")
+            }
+            true
         }
         cellText.setOnEditorActionListener { _, actionId, event ->
             // Hardware Enter comes as a key down and up (and may follow as an action): only the down counts
@@ -244,6 +259,34 @@ internal class SpreadsheetUi(
     }
 
     // Keyboard: arrows, Tab and Enter; Shift extends the selection from the active cell
+    private fun keyAction(action: SheetAction) {
+        val current = sheet ?: return
+        val pending = takePending()
+        fun showSheet(index: Int) {
+            if (index in current.sheets.indices) edit { setActiveSheet(index, enterText = pending) }
+        }
+        when (action) {
+            SheetAction.LAST_CELL -> edit { selectLastCell(extend = false, enterText = pending) }
+            SheetAction.EXTEND_TO_LAST_CELL -> edit { selectLastCell(extend = true, enterText = pending) }
+            SheetAction.SELECT_COLUMNS -> edit { selectColumns(current.c1, current.c2, enterText = pending) }
+            SheetAction.SELECT_ROWS -> edit { selectRows(current.r1, current.r2, enterText = pending) }
+            SheetAction.NEXT_SHEET -> showSheet(current.active + 1)
+            SheetAction.PREVIOUS_SHEET -> showSheet(current.active - 1)
+            SheetAction.FILL_DOWN -> edit { fillCells(down = true) }
+            SheetAction.FILL_RIGHT -> edit { fillCells(down = false) }
+            SheetAction.TODAY -> edit { insertDate(time = false) }
+            SheetAction.NOW -> edit { insertDate(time = true) }
+            SheetAction.STRIKEOUT -> edit { setStrikeout(!current.cellFormat.strikeout) }
+            SheetAction.FORMAT -> showFormat()
+            SheetAction.GENERAL -> edit { setNumberFormatType(FORMAT_GENERAL) }
+            SheetAction.NUMBER -> edit { setNumberFormatType(FORMAT_NUMBER) }
+            SheetAction.CURRENCY -> edit { setNumberFormatType(FORMAT_CURRENCY) }
+            SheetAction.DATE -> edit { setNumberFormatType(FORMAT_DATE) }
+            SheetAction.TIME -> edit { setNumberFormatType(FORMAT_TIME) }
+            SheetAction.PERCENT -> edit { setNumberFormatType(FORMAT_PERCENT) }
+        }
+    }
+
     private fun move(dCol: Int, dRow: Int, extend: Boolean) {
         val current = sheet ?: return
         if (extend) {
@@ -458,5 +501,12 @@ internal class SpreadsheetUi(
         // The last column and row of a sheet
         const val MAX_COLUMN = 16383
         const val MAX_ROW = 1048575
+        // Asc.c_oAscNumFormatType
+        const val FORMAT_GENERAL = 0
+        const val FORMAT_NUMBER = 1
+        const val FORMAT_CURRENCY = 4
+        const val FORMAT_DATE = 5
+        const val FORMAT_TIME = 7
+        const val FORMAT_PERCENT = 8
     }
 }

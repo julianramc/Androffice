@@ -9,6 +9,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.SystemClock
@@ -19,6 +20,7 @@ import android.view.ActionMode
 import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
 import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
@@ -46,6 +48,13 @@ import lib.editors.base.engine.PageSize
 import lib.editors.base.engine.TextBlock
 import lib.editors.base.engine.TouchAction
 import lib.editors.gbase.ink.InkInput
+import lib.editors.gbase.keyboard.CLIPBOARD_KEYS
+import lib.editors.gbase.keyboard.DeadKeys
+import lib.editors.gbase.keyboard.KEY_BACKSPACE
+import lib.editors.gbase.keyboard.KEY_DELETE
+import lib.editors.gbase.keyboard.KEY_ENTER
+import lib.editors.gbase.keyboard.engineKeyOf
+import lib.editors.gbase.keyboard.press
 import lib.editors.gbase.reader.PageColors
 import lib.editors.resources.R as Resources
 import kotlin.math.hypot
@@ -86,7 +95,7 @@ class DocumentView @JvmOverloads constructor(
          * selection to the point (see EditorDocument.touch).
          */
         fun onTouch(action: TouchAction, page: Int, xMm: Double, yMm: Double, clickCount: Int, addToSelection: Boolean = false, extend: Boolean = false)
-        fun onKey(keyCode: Int, shift: Boolean, ctrl: Boolean)
+        fun onKey(keyCode: Int, shift: Boolean, ctrl: Boolean, alt: Boolean = false)
         fun onCommitText(text: String)
         fun onComposingText(text: String)
         fun onFinishComposingText()
@@ -169,6 +178,12 @@ class DocumentView @JvmOverloads constructor(
 
     /** More actions in the menu while the cursor is in a table, such as adding a row. */
     var tableActions: List<Pair<String, () -> Unit>> = emptyList()
+
+    /** Shows the menu of a right click or of the menu key at a point of the view. */
+    var onContextMenu: ((x: Float, y: Float) -> Unit)? = null
+
+    // Where to, after the cursor went there
+    private var contextMenuAfterUpdate: PointF? = null
 
     /** A comment's marker at its place on a page (presentations' comments), in mm. */
     data class CommentMarker(val id: String, val page: Int, val xMm: Double, val yMm: Double)
@@ -285,6 +300,11 @@ class DocumentView @JvmOverloads constructor(
     private val handleRadius = 11 * density
     private val handleTouchRadius = 28 * density
     private val paperPaint = Paint().apply { color = Color.WHITE }
+    private val blackPageOutline = Paint().apply {
+        color = Color.DKGRAY
+        style = Paint.Style.STROKE
+        strokeWidth = density
+    }
 
     /** The colours pages are shown in (see [PageColors]). */
     var pageColors = PageColors.ORIGINAL
@@ -506,6 +526,8 @@ class DocumentView @JvmOverloads constructor(
             hideActionMenu()
         }
         menuAfterUpdate = false
+        contextMenuAfterUpdate?.let { openContextMenu(it.x, it.y, insertion = state.selection.isEmpty() && !hasDrawings) }
+        contextMenuAfterUpdate = null
         actionMode?.invalidateContentRect()
         invalidate()
     }
@@ -774,7 +796,7 @@ class DocumentView @JvmOverloads constructor(
                 scroller.forceFinished(true)
                 val point = toPage(event.x, event.y) ?: return true
                 if (!penSelects && event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
-                    showContextMenu(listener, point)
+                    showContextMenu(listener, point, event.x, event.y)
                     return true
                 }
                 if (!penSelects && event.buttonState != 0 && !event.isButtonPressed(MotionEvent.BUTTON_PRIMARY)) return true
@@ -833,19 +855,43 @@ class DocumentView @JvmOverloads constructor(
     }
 
     // The right button: the menu for the selection, or at the point clicked outside of it
-    private fun showContextMenu(listener: EditListener, point: PagePoint) {
+    private fun showContextMenu(listener: EditListener, point: PagePoint, x: Float, y: Float) {
         val inSelection = editorState?.selection.orEmpty().any { area ->
             val xs = area.points.filterIndexed { i, _ -> i % 2 == 0 }
             val ys = area.points.filterIndexed { i, _ -> i % 2 == 1 }
             area.page == point.page && point.xMm in xs.min()..xs.max() && point.yMm in ys.min()..ys.max()
         }
-        if (inSelection || visibleDrawings().isNotEmpty()) {
-            showActionMenu(insertion = false)
+        val onDrawing = drawingHandles.hitTest(visibleDrawings(), x, y, toScreen) != null
+        if (inSelection || onDrawing) {
+            openContextMenu(x, y, insertion = false)
         } else if (!readOnly) {
+            hideActionMenu()
+            requestFocus()
             listener.onTouch(TouchAction.DOWN, point.page, point.xMm, point.yMm, 1)
             listener.onTouch(TouchAction.UP, point.page, point.xMm, point.yMm, 1)
-            showKeyboard()
-            showActionMenu(insertion = true)
+            contextMenuAfterUpdate = PointF(x, y)
+        }
+    }
+
+    private fun openContextMenu(x: Float, y: Float, insertion: Boolean) {
+        val open = onContextMenu
+        if (open == null) {
+            showActionMenu(insertion)
+        } else {
+            hideActionMenu()
+            open(x, y)
+        }
+    }
+
+    /** The menu key: at the cursor or the selection. */
+    fun showMenuAtSelection() {
+        val cursor = editorState?.cursor
+        val area = editorState?.selection?.firstOrNull()
+        val frame = visibleDrawings().firstOrNull()
+        when {
+            frame != null -> openContextMenu(screenX(frame.page, frame.points[4]), screenY(frame.page, frame.points[5]), insertion = false)
+            area != null -> openContextMenu(screenX(area.page, area.points[4]), screenY(area.page, area.points[5]), insertion = false)
+            cursor != null -> openContextMenu(screenX(cursor.page, cursor.x2), screenY(cursor.page, cursor.y2), insertion = true)
         }
     }
 
@@ -1160,6 +1206,18 @@ class DocumentView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Closer (more than 1) or farther, from the middle of the view. */
+    fun zoomBy(factor: Float) {
+        zoomTo(zoom * factor, width / 2f, height / 2f)
+        requestDetails()
+    }
+
+    /** As it is opened: the page as wide as the view. */
+    fun resetZoom() {
+        zoomTo(1f, width / 2f, height / 2f)
+        requestDetails()
+    }
+
     private fun zoomTo(newZoom: Float, focusX: Float, focusY: Float) {
         val target = newZoom.coerceIn(1f, maxZoom)
         val factor = target / zoom
@@ -1234,10 +1292,12 @@ class DocumentView @JvmOverloads constructor(
         return true
     }
 
+    private val deadKeys = DeadKeys(KeyCharacterMap::getDeadChar)
+
     private fun sendKey(listener: EditListener, event: KeyEvent): Boolean {
         hideActionMenu()
         // Clipboard shortcuts: sdkjs leaves the clipboard to the app
-        if (event.isCtrlPressed) {
+        if (event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_X -> listener.onCut()
                 KeyEvent.KEYCODE_C -> listener.onCopy()
@@ -1246,17 +1306,17 @@ class DocumentView @JvmOverloads constructor(
             }
             if (event.keyCode in CLIPBOARD_KEYS) return true
         }
-        val webKeyCode = webKeyCode(event.keyCode)
-        if (webKeyCode != null && (event.isCtrlPressed || event.keyCode !in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z)) {
-            listener.onKey(webKeyCode, event.isShiftPressed, event.isCtrlPressed)
+        val key = engineKeyOf(event.press())
+        if (key != null) {
+            deadKeys.forget()
+            listener.onKey(key.code, key.shift, key.ctrl, key.alt)
             return true
         }
+        // Other shortcuts write nothing
         val char = event.unicodeChar
-        if (char != 0) {
-            listener.onCommitText(String(Character.toChars(char)))
-            return true
-        }
-        return false
+        if (char == 0 || event.isCtrlPressed) return false
+        deadKeys.type(char).takeIf { it.isNotEmpty() }?.let { listener.onCommitText(it) }
+        return true
     }
 
     // The keyboard is composing a word (its suggestions)
@@ -1481,6 +1541,14 @@ class DocumentView @JvmOverloads constructor(
             if (detail.zoom == zoom) canvas.drawBitmap(detail.bitmap, null, detail.contentRect, bitmapPaint)
         }
         canvas.restore()
+        // Pages as black as what is around them: a line tells where each ends
+        if (pageColors == PageColors.AMOLED) {
+            for (page in pageSizes.indices) {
+                val top = pageTop(page)
+                val bottom = top + pageHeights[page] * zoom
+                if (bottom >= 0 && top <= height) canvas.drawRect(pageLeft(), top, pageLeft() + pageWidth * zoom, bottom, blackPageOutline)
+            }
+        }
 
         ink.draw(canvas, pageColors::apply)
         drawEditorState(canvas)

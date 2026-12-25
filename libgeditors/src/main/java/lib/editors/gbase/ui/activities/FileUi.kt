@@ -99,7 +99,7 @@ internal class FileUi(
         }.show()
     }
 
-    private fun saveAs() {
+    fun saveAs() {
         val name = EditText(activity).apply {
             setText(activity.getString(Resources.string.editors_file_copy_name, baseName()))
             setSingleLine()
