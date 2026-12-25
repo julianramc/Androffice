@@ -471,7 +471,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         if (isSpreadsheet) {
             sheetView.setRenderer(::renderTile, lifecycleScope)
             sheetView.onContextMenu = { x, y -> showContextMenu(sheetView, x, y) }
-            spreadsheetUi = SpreadsheetUi(this@BaseEditorActivity, sheetView, { command -> edit(command = command) }, object : SpreadsheetUi.Clipboard {
+            spreadsheetUi = SpreadsheetUi(this@BaseEditorActivity, sheetView, { onDone, command -> edit(onDone = onDone, command = command) }, object : SpreadsheetUi.Clipboard {
                 override fun cut() = this@BaseEditorActivity.copy(cut = true)
                 override fun copy() = this@BaseEditorActivity.copy(cut = false)
                 override fun paste() = editListener.onPaste()

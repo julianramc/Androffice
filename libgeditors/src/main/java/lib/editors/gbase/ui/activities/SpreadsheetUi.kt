@@ -29,6 +29,7 @@ import lib.editors.gbase.keyboard.CellKey
 import lib.editors.gbase.keyboard.SheetAction
 import lib.editors.gbase.keyboard.cellKeyOf
 import lib.editors.gbase.keyboard.press
+import lib.editors.gbase.tools.CellBar
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.cellReference
 import lib.editors.gbase.ui.views.columnName
@@ -37,12 +38,12 @@ import lib.editors.resources.R as Resources
 /**
  * The spreadsheet editor's parts around the sheet: the formula bar, in which cells are edited
  * (with references by tapping cells and function suggestions), the menus of headings and sheet
- * tabs, and keyboard navigation. Commands go to the engine through [edit], in order.
+ * tabs, and keyboard navigation. Commands go to the engine through [send], in order.
  */
 internal class SpreadsheetUi(
     private val activity: AppCompatActivity,
     private val sheetView: SheetView,
-    private val edit: (EditorDocument.() -> EditorState) -> Unit,
+    private val send: (onDone: ((EditorState?) -> Unit)?, command: EditorDocument.() -> EditorState) -> Unit,
     private val clipboard: Clipboard,
     private val showFormat: () -> Unit,
     /** The arrow of a filter's heading, which is the active cell then: its values. */
@@ -73,9 +74,9 @@ internal class SpreadsheetUi(
     private var referenceStart = -1
     private var referenceEnd = -1
 
-    // Text was sent to be entered; until the state comes back it is not pending any more, so a
-    // second command can't enter it again into the cell that is active by then
-    private var entering = false
+    // Whether the bar's text is typed, and for which cell
+    private val bar = CellBar()
+    private var showing = false
 
     // What is being typed replaces the cell (it began on the sheet), so arrows go on to the next one
     private var typedOver = false
@@ -107,13 +108,13 @@ internal class SpreadsheetUi(
                 if (isEditingFormula()) return insertReference("${columnName(c1)}:${columnName(c2)}")
                 val pending = takePending()
                 sheetView.requestFocus()
-                edit { selectColumns(c1, c2, enterText = pending) }
+                leave { selectColumns(c1, c2, enterText = pending) }
             }
             override fun onSelectRows(r1: Int, r2: Int) {
                 if (isEditingFormula()) return insertReference("${r1 + 1}:${r2 + 1}")
                 val pending = takePending()
                 sheetView.requestFocus()
-                edit { selectRows(r1, r2, enterText = pending) }
+                leave { selectRows(r1, r2, enterText = pending) }
             }
             override fun onHeadingMenu(isColumn: Boolean, index: Int) = headingMenu(isColumn, index)
             override fun onFilter(col: Int, row: Int) {
@@ -131,7 +132,8 @@ internal class SpreadsheetUi(
             override fun onMoveSelection(dCol: Int, dRow: Int, extend: Boolean) = move(dCol, dRow, extend)
             override fun onJumpSelection(dCol: Int, dRow: Int, extend: Boolean) {
                 val pending = takePending()
-                edit { jumpSelection(dCol, dRow, extend, enterText = pending) }
+                val jump: EditorDocument.() -> EditorState = { jumpSelection(dCol, dRow, extend, enterText = pending) }
+                if (extend) edit(jump) else leave(command = jump)
             }
             override fun onSheetAction(action: SheetAction) = keyAction(action)
             override fun onClearCells() = edit { clearCells() }
@@ -174,8 +176,9 @@ internal class SpreadsheetUi(
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
-                if (!cellText.hasFocus()) return
-                sheetView.editingText = pendingText()
+                if (showing || !cellText.hasFocus()) return
+                bar.typed()
+                drawTyped()
                 // After the keyboard has moved the cursor too
                 cellText.post { suggest() }
             }
@@ -196,7 +199,6 @@ internal class SpreadsheetUi(
         val previous = sheet
         sheet = newSheet
         toolbar = state.toolbar
-        entering = false
         sheetView.setState(newSheet, state.dirtyPages.isNotEmpty(), state.drawings, state.cursor, state.selection)
         sheetView.foreignSelections = state.coEditing?.selections.orEmpty()
 
@@ -213,14 +215,9 @@ internal class SpreadsheetUi(
             sheetView.contentDescription = cell
             if (previous != null) sheetView.announceForAccessibility(cell)
         }
-        // Someone else changed the cell (co-editing) while nothing is typed in the bar
-        val changedByOthers = previous != null && newSheet.text != previous.text && cellText.text.toString() == previous.text
-        if (cellChanged || !cellText.hasFocus() || changedByOthers) {
-            cellText.setText(newSheet.text)
-            cellText.setSelection(cellText.length())
-            referenceStart = -1
-            sheetView.editingText = null
-        }
+        // Another cell than the user went to (undo, a search): what was typed isn't for it
+        if ((cellChanged || !cellText.hasFocus()) && !bar.isMoving) bar.drop()
+        if (bar.showsCell) showText(newSheet.text)
         updateTabs(newSheet)
         newSheet.warning?.let {
             toast(if (it == SheetState.NO_NUMBERS) activity.getString(Resources.string.editors_sum_no_numbers) else activity.getString(Resources.string.editors_cells_refused, it))
@@ -230,11 +227,47 @@ internal class SpreadsheetUi(
     // Text typed into the bar for the active cell and not entered yet
     private fun pendingText(): String? {
         val current = sheet ?: return null
-        val text = cellText.text.toString()
-        return if (!entering && cellText.hasFocus() && text != current.text) text else null
+        return if (cellText.hasFocus()) bar.pending(cellText.text.toString(), current.text) else null
     }
 
-    private fun takePending(): String? = pendingText()?.also { entering = true }
+    // To be entered with the next command, once
+    private fun takePending(): String? = bar.take(cellText.text.toString(), sheet?.text.orEmpty()).takeIf { cellText.hasFocus() && sheet != null }
+
+    private fun showText(text: String) {
+        if (cellText.text.toString() != text) {
+            showing = true
+            cellText.setText(text)
+            showing = false
+            cellText.setSelection(cellText.length())
+            referenceStart = -1
+            suggestions?.dismiss()
+        }
+        sheetView.editingText = null
+    }
+
+    // On the sheet too, once it has the cell
+    private fun drawTyped() {
+        sheetView.editingText = if (bar.isMoving) null else pendingText()
+    }
+
+    private fun edit(command: EditorDocument.() -> EditorState) = send(null, command)
+
+    // Goes to another cell (at [col] and [row], if they are known), whose text can be typed at once
+    private fun leave(col: Int? = null, row: Int? = null, command: EditorDocument.() -> EditorState) {
+        val move = bar.leave(col, row)
+        showText("")
+        send({
+            bar.arrived(move)
+            if (bar.showsCell) showText(sheet?.text.orEmpty()) else if (!bar.isMoving) drawTyped()
+        }, command)
+    }
+
+    // Selects cells from an active one; [pending] is entered into the last one
+    private fun goTo(c1: Int, r1: Int, c2: Int, r2: Int, pending: String?) {
+        val current = sheet ?: return
+        val command: EditorDocument.() -> EditorState = { selectCells(c1, r1, c2, r2, enterText = pending) }
+        if (bar.cell(current.col, current.row) == c1 to r1) edit(command) else leave(c1, r1, command)
+    }
 
     /** The text being typed, for another activity to go on with: it is not entered here any more. */
     fun handOver(): String? = takePending()
@@ -267,7 +300,7 @@ internal class SpreadsheetUi(
         }
         val pending = takePending()
         sheetView.requestFocus()
-        edit { selectCells(c1, r1, c2, r2, enterText = pending) }
+        goTo(c1, r1, c2, r2, pending)
     }
 
     private fun insertReference(reference: String) {
@@ -287,7 +320,8 @@ internal class SpreadsheetUi(
         val current = sheet ?: return
         val pending = takePending()
         suggestions?.dismiss()
-        edit { selectCells(current.col, current.row + 1, current.col, current.row + 1, enterText = pending) }
+        val (col, row) = bar.cell(current.col, current.row)
+        goTo(col, row + 1, col, row + 1, pending)
     }
 
     // The sheet has the keys again after them: for the next cell's text, moving and the shortcuts
@@ -297,7 +331,10 @@ internal class SpreadsheetUi(
             CellKey.DOWN -> move(0, 1, extend = false)
             CellKey.LEFT -> move(-1, 0, extend = false)
             CellKey.RIGHT -> move(1, 0, extend = false)
-            CellKey.CANCEL -> cellText.setText(sheet?.text.orEmpty())
+            CellKey.CANCEL -> {
+                bar.drop()
+                showText(if (bar.isMoving) "" else sheet?.text.orEmpty())
+            }
             CellKey.NEW_LINE -> {
                 cellText.text.replace(minOf(cellText.selectionStart, cellText.selectionEnd), maxOf(cellText.selectionStart, cellText.selectionEnd), "\n")
                 return
@@ -312,10 +349,11 @@ internal class SpreadsheetUi(
         val current = sheet ?: return
         val pending = takePending()
         fun showSheet(index: Int) {
-            if (index in current.sheets.indices) edit { setActiveSheet(index, enterText = pending) }
+            if (index in current.sheets.indices) leave { setActiveSheet(index, enterText = pending) }
+            else if (pending != null) edit { setCellText(pending) }
         }
         when (action) {
-            SheetAction.LAST_CELL -> edit { selectLastCell(extend = false, enterText = pending) }
+            SheetAction.LAST_CELL -> leave { selectLastCell(extend = false, enterText = pending) }
             SheetAction.EXTEND_TO_LAST_CELL -> edit { selectLastCell(extend = true, enterText = pending) }
             SheetAction.SELECT_COLUMNS -> edit { selectColumns(current.c1, current.c2, enterText = pending) }
             SheetAction.SELECT_ROWS -> edit { selectRows(current.r1, current.r2, enterText = pending) }
@@ -346,9 +384,10 @@ internal class SpreadsheetUi(
             edit { selectCells(current.col, current.row, maxOf(0, otherCol + dCol), maxOf(0, otherRow + dRow)) }
         } else {
             val pending = takePending()
-            val col = maxOf(0, current.col + dCol)
-            val row = maxOf(0, current.row + dRow)
-            edit { selectCells(col, row, col, row, enterText = pending) }
+            val (fromCol, fromRow) = bar.cell(current.col, current.row)
+            val col = maxOf(0, fromCol + dCol)
+            val row = maxOf(0, fromRow + dRow)
+            goTo(col, row, col, row, pending)
         }
     }
 
@@ -356,9 +395,12 @@ internal class SpreadsheetUi(
     private fun editCell(typed: String?) {
         cellText.requestFocus()
         typedOver = typed != null
-        if (typed != null) cellText.setText(typed)
+        if (typed != null) {
+            cellText.setText(typed)
+            bar.typed()
+        }
         cellText.setSelection(cellText.length())
-        sheetView.editingText = pendingText()
+        drawTyped()
         activity.getSystemService(InputMethodManager::class.java)?.showSoftInput(cellText, 0)
     }
 
@@ -465,7 +507,7 @@ internal class SpreadsheetUi(
             tab(sheetInfo.name, index == current.active) {
                 if (index != sheet?.active) {
                     val pending = takePending()
-                    edit { setActiveSheet(index, enterText = pending) }
+                    leave { setActiveSheet(index, enterText = pending) }
                 }
             }.setOnLongClickListener { view ->
                 if (index != sheet?.active) edit { setActiveSheet(index) }
@@ -476,7 +518,8 @@ internal class SpreadsheetUi(
         // A new sheet
         tab("+", false) {
             val count = sheet?.sheets?.size ?: 0
-            edit { addSheet(activity.getString(Resources.string.editors_cells_sheet_name, count + 1)) }
+            enterPending()
+            leave { addSheet(activity.getString(Resources.string.editors_cells_sheet_name, count + 1)) }
         }.contentDescription = activity.getString(Resources.string.editors_cells_add_sheet)
     }
 
