@@ -2903,6 +2903,41 @@ window["eoStartEngine"] = function () {
 		allPagesChanged();
 	};
 
+	// The link to edit: the one at the cursor or in the selection ({url, anchor, text, exists: true}),
+	// or what a new one would go on ({text, exists: false}: the selected text, "" for none, null for
+	// a picture or shape); null where there can't be one
+	engine["getLinkTarget"] = function () {
+		var link = selectedElement(Asc.c_oAscTypeSelectElement.Hyperlink);
+		if (link)
+			return JSON.stringify({ "url": link.get_Value() || "", "anchor": (link.get_Bookmark && link.get_Bookmark()) || "", "text": link.get_Text(), "exists": true });
+		var text = api.can_AddHyperlink();
+		return JSON.stringify(text === false ? null : { "url": "", "anchor": "", "text": text, "exists": false });
+	};
+	// text: what the link shows; null keeps it (or for a picture)
+	engine["setLink"] = function (url, text) {
+		engine["finishComposingText"]();
+		var link = selectedElement(Asc.c_oAscTypeSelectElement.Hyperlink);
+		if (link) {
+			link.put_Value(url);
+			link.put_Text(text === link.get_Text() ? null : text);
+			if (link.put_Bookmark)
+				link.put_Bookmark(null);
+			api.change_Hyperlink(link);
+		} else {
+			link = new Asc.CHyperlinkProperty();
+			link.put_Value(url);
+			link.put_Text(text);
+			api.add_Hyperlink(link);
+		}
+		allPagesChanged();
+	};
+	engine["removeLink"] = function () {
+		var link = selectedElement(Asc.c_oAscTypeSelectElement.Hyperlink);
+		if (link)
+			api.remove_Hyperlink(link);
+		allPagesChanged();
+	};
+
 	// ---------------------------------------------------------------------------------
 	// Document structure (documents): tables, breaks, headers and footers, page setup,
 	// notes, table of contents, outline, statistics, track changes
@@ -4841,6 +4876,27 @@ function spreadsheetEngine(window, api) {
 		else
 			openUrl = link.asc_getHyperlinkUrl();
 	});
+
+	// Links on cells, as in documents (getLinkTarget)
+	engine["getLinkTarget"] = function () {
+		var info = api.asc_getCellInfo(), link = info.asc_getHyperlink();
+		if (view().isSelectOnShape && !(link || api.asc_canAddShapeHyperlink()))
+			return JSON.stringify(null);
+		var text = view().isSelectOnShape ? null : info.asc_getText ? info.asc_getText() : "";
+		if (text === undefined)
+			text = "";
+		var isRange = link && link.asc_getType() === Asc.c_oAscHyperlinkType.RangeLink;
+		return JSON.stringify({ "url": link && !isRange ? link.asc_getHyperlinkUrl() || "" : "", "anchor": isRange ? link.asc_getLocation() || "" : "", "text": text, "exists": !!link });
+	};
+	engine["setLink"] = edit(function (url, text) {
+		var link = new Asc.asc_CHyperlink();
+		link.asc_setType(Asc.c_oAscHyperlinkType.WebLink);
+		link.asc_setHyperlinkUrl(url);
+		// null leaves the cell's value (a number stays one)
+		link.asc_setText(text);
+		api.asc_insertHyperlink(link);
+	});
+	engine["removeLink"] = edit(function () { api.asc_removeHyperlink(); });
 
 	// As in documents: the sheet's geometry again
 	engine["showAgain"] = function () {
