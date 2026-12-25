@@ -14,7 +14,7 @@
 #   /package/bin and /package/tools, and core's sources in /core
 # - sdkjs-native: the files the engine loads (sdkjs/.docker/sdkjs.bake.Dockerfile)
 # Files from the main context (the monorepo): editors-engine, core-fonts and
-# document-templates (the PDF editor's blank document; the tests' samples).
+# document-templates (the PDF editor's blank document; the tests' samples and blank documents).
 #
 # Stages:
 # - engine-host: the runtime directory (/package/bin: core's libraries and x2t,
@@ -61,6 +61,7 @@ FROM engine-host AS engine-tests-run
     # The tests name their documents relative to the monorepo
     WORKDIR /work
     COPY document-templates/sample document-templates/sample
+    COPY document-templates/new/en-US document-templates/new/en-US
     COPY editors-engine/tests/documents editors-engine/tests/documents
     RUN mkdir -p /out && \
         { OUT_DIR=/out/files /editors-engine/tests/run.sh /engine/eo-render ${RUNTIME} \
