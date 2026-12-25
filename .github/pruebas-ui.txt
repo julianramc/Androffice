@@ -1,3 +1,0 @@
-build/tests/ui/docs-clipboard.sh
-build/tests/ui/cells-read-aloud.sh
-build/tests/ui/docs-read-aloud.sh
