@@ -37,6 +37,18 @@ file_has_text word/document.xml "one two three the list"
 [ "$(count_in_file word/document.xml '<w:numPr>')" -ge 2 ] || fail "the list isn't one any more"
 [ "$(count_in_file word/_rels/document.xml.rels 'https://example.com/list')" -ge 1 ] || fail "the link is lost"
 unzip -p "$OUT/$NAME" word/document.xml | grep -o '<w:r>.\{0,400\}>two<' | tail -c 400 | grep -q '<w:b' || fail "the bold word lost it"
+# Into another document, with its pictures
+pictures=$(unzip -l "$OUT/$NAME" | grep -c 'word/media/')
+open_document /src/document-templates/new/en-US/new.docx || return
+adb shell input tap 540 900
+sleep 2
+key KEYCODE_CTRL_LEFT KEYCODE_V
+wait_changed
+sleep 2
+shot docs-clipboard-other
+close_and_pull
+file_has_text word/document.xml "one two three the list"
+[ "$pictures" -ge 1 ] && [ "$(unzip -l "$OUT/$NAME" | grep -c 'word/media/')" -lt 1 ] && fail "the $pictures pictures didn't come along"
 # And into a page that shows what it gets
 page "<title>paste</title><div id=e contenteditable style='height:300px;border:1px solid;overflow:hidden'></div><pre id=o style='white-space:pre-wrap'>paste here</pre><script>e.focus();e.oninput=()=>{const q=s=>e.querySelectorAll(s).length;o.textContent='pasted '+e.innerText.includes('one two three')+' tables '+q('table')+' items '+q('li')+' links '+q('a')+' bold '+[...e.querySelectorAll('*')].some(n=>n.textContent=='two'&&getComputedStyle(n).fontWeight>=600)}</script>" to "paste here"
 adb shell input tap 540 500
