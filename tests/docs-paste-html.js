@@ -75,7 +75,7 @@ t.run("links", function () {
 		logicDocument.GetAllParagraphs().forEach(function (paragraph) {
 			paragraph.Content.forEach(function (item) {
 				if (item.GetValue && item.GetToolTip)
-					found.push(item.GetValue() + " " + item.GetText());
+					found.push(item.GetValue() + " " + item.GetSelectedText(true));
 			});
 		});
 		return found.join("|");
