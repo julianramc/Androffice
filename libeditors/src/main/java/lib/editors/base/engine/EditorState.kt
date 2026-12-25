@@ -616,7 +616,7 @@ class EditorState(
                     val missing = json.optJSONArray("missing") ?: org.json.JSONArray()
                     SpellingState(
                         json.optBoolean("pending"),
-                        (0 until missing.length()).map { missing.getInt(it) },
+                        (0 until missing.length()).mapNotNull { index -> missing.optInt(index).takeIf { it != 0 } },
                         json.optJSONObject("word")?.let { word ->
                             val variants = word.optJSONArray("variants")
                             Misspelling(word.getString("word"), variants?.let { array -> (0 until array.length()).map { array.getString(it) } })

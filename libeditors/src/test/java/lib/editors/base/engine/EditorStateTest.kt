@@ -34,7 +34,7 @@ class EditorStateTest {
 
     @Test
     fun `parses spelling`() {
-        val parsed = EditorState.parse(state(""", "spelling": {"pending": true, "missing": [1031, 1036], "word": {"word": "wrng", "variants": ["wrong"]}}"""))
+        val parsed = EditorState.parse(state(""", "spelling": {"pending": true, "missing": [1031, null, 1036], "word": {"word": "wrng", "variants": ["wrong"]}}"""))
         val spelling = parsed.spelling!!
         assertTrue(spelling.pending)
         assertEquals(listOf(1031, 1036), spelling.missing)
