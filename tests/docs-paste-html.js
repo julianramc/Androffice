@@ -69,21 +69,23 @@ t.run("a table", function () {
 	t.eq("a border", table.GetRow(1).GetCell(0).Get_Borders().Left.Value, 1);
 	t.eq("a wide cell", table.GetRow(0).GetCell(1).Get_GridSpan(), 2);
 });
-t.run("a link", function () {
+t.run("links", function () {
+	function links() {
+		var found = [];
+		logicDocument.GetAllParagraphs().forEach(function (paragraph) {
+			paragraph.Content.forEach(function (item) {
+				if (item.GetValue && item.GetToolTip)
+					found.push(item.GetValue() + " " + item.GetText());
+			});
+		});
+		return found.join("|");
+	}
 	eoEngine.keyDown(35, true, false);
 	eoEngine.keyDown(13, false, false);
-	paste("<p>see <a href='https://example.com/a?b=1&amp;c=2'>the page</a></p>");
-	// In whatever the cursor was
-	var links = [];
-	var all = logicDocument.GetAllParagraphs().map(function (paragraph) {
-		return paragraph.Content.map(function (item) {
-			if (item.GetValue && item.GetToolTip)
-				links.push(item.GetValue());
-			return item.Type + (item.GetText ? JSON.stringify(item.GetText()) : "");
-		}).join("+");
-	});
-	t.ok("one link: " + all.slice(-6).join(" / "), links.length === 1);
-	t.eq("its address", links.join(), "https://example.com/a?b=1&c=2");
+	// Also those that look as the text around them, or follow each other
+	paste("<p>see <a href='https://example.com/a?b=1&amp;c=2'>the page</a> and <a href='https://example.com/b' style='color:inherit;text-decoration:none'>this</a><a href='https://example.com/c'>that</a></p>");
+	t.eq("their addresses and texts", links(), "https://example.com/a?b=1&c=2 the page|https://example.com/b this|https://example.com/c that");
+	t.ok("the text: " + documentText().slice(-60), documentText().indexOf("see the page and thisthat") > 0);
 });
 t.run("a picture", function () {
 	eoEngine.keyDown(35, true, false);

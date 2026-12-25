@@ -1195,6 +1195,14 @@ window["eoHtml"] = (function () {
 			return tag === "div" || tag === "span" ? new Element(body["ownerDocument"], tag, Object.create(null)) : createElement.call(document, tag);
 		};
 		document["body"] = body;
+		// sdkjs starts a run where the text changes its look. A link that looks as the text before it
+		// went on in that text's run, and was lost.
+		var processor = AscCommon.PasteProcessor.prototype, commitTextPr = processor._commit_rPr;
+		processor._commit_rPr = function () {
+			if (this.oCurHyperlink && this.oCurHyperlinkContentPos === 0 && this.oCurRun && this.oCurRun.Content.length > 0)
+				this._Set_Run_Pr(this.oCur_rPr.Copy());
+			return commitTextPr.apply(this, arguments);
+		};
 		clipboard.pastedFrom = body.source ? AscCommon.c_oClipboardPastedFrom[body.source] : null;
 		try {
 			api.asc_PasteData(formats.HtmlElement, body, null, text);
@@ -1210,6 +1218,7 @@ window["eoHtml"] = (function () {
 			native["GetImageUrl"] = imageUrl;
 			document["createElement"] = createElement;
 			document["body"] = page;
+			processor._commit_rPr = commitTextPr;
 			clipboard.pastedFrom = null;
 			// Not kept: sdkjs' choice of ways to paste isn't shown
 			helper.specialPasteData = {};
