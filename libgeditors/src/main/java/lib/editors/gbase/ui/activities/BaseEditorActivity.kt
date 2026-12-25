@@ -1280,7 +1280,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolAlignLeft).isSelected = !drawingSelected && toolbar.alignment == Alignment.LEFT
         findViewById<View>(R.id.toolAlignCenter).isSelected = !drawingSelected && toolbar.alignment == Alignment.CENTER
         findViewById<View>(R.id.toolAlignRight).isSelected = !drawingSelected && toolbar.alignment == Alignment.RIGHT
-        listOf(R.id.toolAlignLeft, R.id.toolAlignCenter, R.id.toolAlignRight).forEach { findViewById<View>(it).isEnabled = !drawingSelected }
+        findViewById<View>(R.id.toolAlignJustify).isSelected = !drawingSelected && toolbar.alignment == Alignment.JUSTIFY
+        listOf(R.id.toolAlignLeft, R.id.toolAlignCenter, R.id.toolAlignRight, R.id.toolAlignJustify).forEach { findViewById<View>(it).isEnabled = !drawingSelected }
         if (isPdfEditor && editing) {
             val textBox = state.pdf?.textBox == true
             if (textBox != pdfTextBox) documentView.selectionActions = pdfSelectionActions(textBox)
@@ -1318,6 +1319,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val editsText = isEditable() && editing && !fillsForms()
         if (link == null && editsText && state.structure?.inEquation == true) {
             showLinkBar(getString(Resources.string.editors_equation), Resources.drawable.ic_editor_equation, onOpen = null, onEdit = { editingTools.showEquation() })
+        } else if (editsText && state.structure?.inContents == true) {
+            // Its entries lead to their headings; one touch brings it up to date
+            showLinkBar(
+                getString(Resources.string.editors_doc_toc), Resources.drawable.ic_editor_table_contents,
+                onOpen = link?.let { { edit { followLink() } } }, onEdit = { edit { updateTableOfContents() } }, editLabel = Resources.string.editors_doc_toc_update
+            )
         } else {
             // Places in the document (the contents' entries) aren't edited
             showLink(link?.let { it.url.ifEmpty { it.anchor } }, link?.let { { edit { followLink() } } },
@@ -1447,6 +1454,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     }
                 }
             },
+            loadTable = { onLoaded -> read({ tableLayout() }) { layout -> layout?.let(onLoaded) } },
             chooseFill = if (editorsType == EditorsType.PDF) null else fillPanel::show,
             chooseList = if (editorsType == EditorsType.DOCS || editorsType == EditorsType.PRESENTATION) ::chooseListPreset else null,
             withNumberingRestart = editorsType == EditorsType.DOCS,
@@ -1512,10 +1520,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         read({ setStyleLabels(styles().associateWith { EditorTranslations.styleName(context, it) }) }) {
             previewPicker.show(
                 getString(Resources.string.editors_format_style), "paragraphStyles", selected = current, columnWidthDp = 150,
-                onBack = onBack, describe = { EditorTranslations.styleName(context, it.id) }
+                header = stylePanel.header(current) { chooseParagraphStyle(current, onBack) }, onBack = onBack, describe = { EditorTranslations.styleName(context, it.id) }
             ) { style -> edit { setStyle(style.id) } }
         }
     }
+
+    private val stylePanel by lazy { StylePanel(this, lifecycleScope, { document }, panels, colorPicker) { command -> edit(command = command) } }
 
     private val languageChooser by lazy { LanguageChooser(this, panels) }
 
@@ -1773,6 +1783,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         bindTool(R.id.toolAlignLeft) { setAlignment(Alignment.LEFT) }
         bindTool(R.id.toolAlignCenter) { setAlignment(Alignment.CENTER) }
         bindTool(R.id.toolAlignRight) { setAlignment(Alignment.RIGHT) }
+        bindTool(R.id.toolAlignJustify) { setAlignment(Alignment.JUSTIFY) }
     }
 
     private fun bindToolbar() {
@@ -1798,6 +1809,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolFormat).setOnClickListener { showFormat() }
         if (!fillsForms()) {
             findViewById<View>(R.id.toolPainter).isVisible = true
+            findViewById<View>(R.id.toolAlignJustify).isVisible = !isSpreadsheet
+            documentView.onMoveTableBorder = { isColumn, index, mm -> edit { moveTableBorder(isColumn, index, mm) } }
             if (isSpreadsheet) sheetView.onSelected = editingTools::onSelected else documentView.onSelected = editingTools::onSelected
             val pasteText = { paste(textOnly = true) }
             if (isSpreadsheet) sheetView.onPasteText = pasteText else documentView.onPasteText = pasteText
@@ -1934,7 +1947,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         // The document editor's tools don't apply
         listOf(
             R.id.toolBold, R.id.toolItalic, R.id.toolUnderline, R.id.toolAlignLeft, R.id.toolAlignCenter, R.id.toolAlignRight,
-            R.id.toolInsert, R.id.toolFormat, R.id.toolSlideshow
+            R.id.toolAlignJustify, R.id.toolInsert, R.id.toolFormat, R.id.toolSlideshow
         ).forEach { findViewById<View>(it).isVisible = false }
         documentView.readOnly = false
         // Typing only goes into text boxes and form fields
@@ -2276,8 +2289,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         else showLinkBar(text, Resources.drawable.ic_editor_link, onOpen, onEdit)
     }
 
-    private fun showLinkBar(text: String, icon: Int, onOpen: (() -> Unit)?, onEdit: (() -> Unit)?) {
+    private fun showLinkBar(text: String, icon: Int, onOpen: (() -> Unit)?, onEdit: (() -> Unit)?, editLabel: Int = Resources.string.editors_link_edit) {
         linkBar.isVisible = true
+        linkBar.findViewById<TextView>(R.id.linkEdit).setText(editLabel)
         linkBar.findViewById<TextView>(R.id.linkText).text = text
         linkBar.findViewById<ImageView>(R.id.linkIcon).setImageResource(icon)
         for ((id, action) in listOf(R.id.linkOpen to onOpen, R.id.linkEdit to onEdit)) {
@@ -2852,7 +2866,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         // Toolbar buttons also when viewing
         private val FILLING_HIDDEN_TOOLS = listOf(
             R.id.toolInsert, R.id.toolFormat, R.id.toolBold, R.id.toolItalic,
-            R.id.toolUnderline, R.id.toolAlignLeft, R.id.toolAlignCenter, R.id.toolAlignRight
+            R.id.toolUnderline, R.id.toolAlignLeft, R.id.toolAlignCenter, R.id.toolAlignRight, R.id.toolAlignJustify
         )
         private val VIEWING_TOOLS = setOf(
             R.id.toolFile, R.id.toolShare, R.id.toolComments, R.id.toolSlideshow, R.id.toolEdit, R.id.toolPages, R.id.toolNavigation,

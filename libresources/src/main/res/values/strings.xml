@@ -12,6 +12,7 @@
     <string name="editors_underline">Underline</string>
     <string name="editors_align_left">Align left</string>
     <string name="editors_align_center">Center</string>
+    <string name="editors_align_justify">Justify</string>
     <string name="editors_align_right">Align right</string>
     <string name="editors_undo">Undo</string>
     <string name="editors_redo">Redo</string>
@@ -1211,4 +1212,24 @@
     <string name="editors_filter_empty">(Empty)</string>
     <string name="editors_filter_search">Search values</string>
     <string name="editors_filter_apply">Apply</string>
+    <!-- Tables and styles -->
+    <string name="editors_table_size">Size, header row and bands</string>
+    <string name="editors_table_column_width">Column width</string>
+    <string name="editors_table_row_height">Row height</string>
+    <string name="editors_table_even_columns">Even columns</string>
+    <string name="editors_table_even_rows">Even rows</string>
+    <string name="editors_table_repeat_header">Repeat the header row on each page</string>
+    <string name="editors_table_parts">Parts with their own look</string>
+    <string name="editors_table_part_header">Header row</string>
+    <string name="editors_table_part_total">Total row</string>
+    <string name="editors_table_part_banded_rows">Banded rows</string>
+    <string name="editors_table_part_first_column">First column</string>
+    <string name="editors_table_part_last_column">Last column</string>
+    <string name="editors_table_part_banded_columns">Banded columns</string>
+    <string name="editors_table_split">Split cells</string>
+    <string name="editors_table_split_do">Split</string>
+    <string name="editors_style_modify">Change “%1$s” in the whole document</string>
+    <string name="editors_style_match">Make it like the text at the cursor</string>
+    <string name="editors_style_new">New style from the text at the cursor</string>
+    <string name="editors_style_new_name">Name of the style</string>
 </resources>

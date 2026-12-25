@@ -422,6 +422,47 @@ interface EditorDocument : PagedDocument {
     fun setTableBorders(kind: String, color: String = "000000", points: Double = 0.5): EditorState =
         command("eoEngine.setTableBorders(${JSONObject.quote(kind)}, ${JSONObject.quote(color)}, $points)")
 
+    /** Documents and presentations: sizes and parts of the table at the cursor, or null. */
+    fun tableLayout(): TableLayout? = TableLayout.parse(execute("eoEngine.getTableLayout()"))
+
+    fun setTableColumnWidth(mm: Double): EditorState = command("eoEngine.setTableColumnWidth($mm)")
+
+    fun setTableRowHeight(mm: Double): EditorState = command("eoEngine.setTableRowHeight($mm)")
+
+    /** Text documents: the selected rows (the table's first ones) on each page the table goes on to. */
+    fun setTableHeaderRow(on: Boolean): EditorState = command("eoEngine.setTableHeaderRow($on)")
+
+    fun setTablePart(part: TablePart, on: Boolean): EditorState = command("eoEngine.setTableLook(${JSONObject.quote(part.key)}, $on)")
+
+    /** The selected cell in [columns] by [rows]. */
+    fun splitTableCells(columns: Int, rows: Int): EditorState = command("eoEngine.splitTableCells($columns, $rows)")
+
+    /** The selected cells (all of the table's, with none selected) as wide, or as high, as each other. */
+    fun evenTableCells(columns: Boolean): EditorState = command("eoEngine.distributeTableCells($columns)")
+
+    /** Text documents: moves a border of [DocumentStructure.table] by [mm]. */
+    fun moveTableBorder(isColumn: Boolean, index: Int, mm: Double): EditorState = command("eoEngine.moveTableBorder($isColumn, $index, $mm)")
+
+    /** Text documents: what the paragraph style [name] (of [styles]) is like, or null. */
+    fun styleFormat(name: String): StyleFormat? = StyleFormat.parse(execute("eoEngine.getStyleFormat(${JSONObject.quote(name)})"))
+
+    /** Changes the style from [old] to [new], and with it all the text that has it. */
+    fun setStyleFormat(name: String, old: StyleFormat, new: StyleFormat): EditorState =
+        asyncCommand("eoEngine.setStyleFormat(${JSONObject.quote(name)}, ${new.changesFrom(old)})")
+
+    /** The style [name] (a new one, or one there is) with the format of the text at the cursor. */
+    fun styleFromSelection(name: String): EditorState = asyncCommand("eoEngine.styleFromSelection(${JSONObject.quote(name)})")
+
+    /** Text documents: the page and the paragraph at the cursor, for the ruler; null for others. */
+    fun ruler(): PageRuler? = PageRuler.parse(execute("eoEngine.getRuler()"))
+
+    /** The indents of the selected paragraphs, as [PageRuler] has them. */
+    fun setIndents(left: Double, right: Double, first: Double): EditorState = command("eoEngine.setIndents($left, $right, $first)")
+
+    /** The tabs of the selected paragraphs, instead of theirs. */
+    fun setTabs(tabs: List<TabStop>): EditorState =
+        command("eoEngine.setTabs(${tabs.joinToString(",", "[", "]") { "{\"at\":${it.atMm},\"type\":${it.type}}" }})")
+
     /** The selected picture's or shape's place and size; null for none (spreadsheets: always). */
     fun drawingLayout(): DrawingLayout? = DrawingLayout.parse(execute("eoEngine.getDrawingLayout ? eoEngine.getDrawingLayout() : 'null'"))
 

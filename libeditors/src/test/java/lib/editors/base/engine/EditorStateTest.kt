@@ -157,4 +157,13 @@ class EditorStateTest {
     fun `fails for something that isn't a state`() {
         EditorState.parse("undefined")
     }
+
+    @Test
+    fun `parses where the text's cursor is`() {
+        val parsed = EditorState.parse(state(""", "structure": {"inTable": true, "inEquation": true, "inContents": true,
+            "table": {"page": 1, "columns": [30, 80, 130.5], "rows": [20, 28]}}"""))
+        assertEquals(TableBorders(1, listOf(30.0, 80.0, 130.5), listOf(20.0, 28.0)), parsed.structure?.table)
+        assertEquals(DocumentStructure(inTable = true, inEquation = true, inContents = true, table = parsed.structure?.table), parsed.structure)
+        assertNull(EditorState.parse(state(""", "structure": {"inTable": false, "table": null}""")).structure?.table)
+    }
 }

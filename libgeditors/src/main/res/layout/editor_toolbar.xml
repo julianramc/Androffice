@@ -62,6 +62,9 @@
             android:contentDescription="@string/editors_align_center" android:src="@drawable/ic_editor_align_center" />
         <ImageButton android:id="@+id/toolAlignRight" style="@style/EditorToolButton"
             android:contentDescription="@string/editors_align_right" android:src="@drawable/ic_editor_align_right" />
+        <ImageButton android:id="@+id/toolAlignJustify" style="@style/EditorToolButton"
+            android:contentDescription="@string/editors_align_justify" android:src="@drawable/ic_editor_align_justify"
+            android:visibility="gone" />
 
     </LinearLayout>
 

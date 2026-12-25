@@ -162,6 +162,7 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_rotate.xml",
     "libresources/src/main/res/drawable/ic_editor_case.xml",
     "libresources/src/main/res/drawable/ic_editor_date.xml",
+    "libresources/src/main/res/drawable/ic_editor_align_justify.xml",
     "libresources/src/main/res/drawable/ic_editor_up.xml"
 ]
 SPDX-FileCopyrightText = "Google LLC"

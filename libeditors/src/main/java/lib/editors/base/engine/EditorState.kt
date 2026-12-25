@@ -189,6 +189,10 @@ data class DocumentStructure(
     val inNote: Boolean = false,
     /** The cursor is in an equation ([EditorDocument.equation]). */
     val inEquation: Boolean = false,
+    /** Text documents: the cursor is in the table of contents. */
+    val inContents: Boolean = false,
+    /** Text documents: the table's borders on the page, to move them by hand. */
+    val table: TableBorders? = null,
     val trackChanges: Boolean = false,
     /** The change at the cursor, after going to the next or previous one. */
     val change: TrackedChange? = null
@@ -700,6 +704,8 @@ class EditorState(
             differentOddEven = json.optBoolean("differentOddEven"),
             inNote = json.optBoolean("inNote"),
             inEquation = json.optBoolean("inEquation"),
+            inContents = json.optBoolean("inContents"),
+            table = json.optJSONObject("table")?.let { TableBorders.parse(it) },
             trackChanges = json.optBoolean("trackChanges"),
             change = json.optJSONObject("change")?.let {
                 TrackedChange(it.optInt("type"), it.optString("user"), it.optString("date"), it.optString("text"))

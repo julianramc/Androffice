@@ -13,8 +13,11 @@ import lib.editors.base.engine.EditorState
 import lib.editors.base.engine.FillTarget
 import lib.editors.base.engine.ListKind
 import lib.editors.base.engine.ParagraphOption
+import lib.editors.base.engine.TableLayout
+import lib.editors.base.engine.TablePart
 import lib.editors.base.engine.TextCase
 import lib.editors.base.engine.TextFormat
+import lib.editors.gbase.tools.Steps
 import lib.editors.resources.R as Resources
 import lib.toolkit.base.managers.utils.EditorDictionaries
 
@@ -45,6 +48,8 @@ internal class FormatPanel(
     private val slide: SlideSettings? = null,
     /** Documents and presentations: the table's style (pictures of the styles, back to this panel); null without tables. */
     private val chooseTableStyle: ((onBack: () -> Unit) -> Unit)? = null,
+    /** The table's sizes and parts at the cursor. */
+    private val loadTable: (onLoaded: (TableLayout) -> Unit) -> Unit = {},
     /** All kinds of fills (see [FillPanel]) of slide backgrounds; null without them. */
     private val chooseFill: ((target: FillTarget, onBack: () -> Unit) -> Unit)? = null,
     /** List presets by their pictures; null without them. */
@@ -90,6 +95,7 @@ internal class FormatPanel(
     private var slideSection: View? = null
     private var tableSection: View? = null
     private var inTable = false
+    private var tableLayout = TableLayout()
     private var markBackground: (String?) -> Unit = {}
     private val colorRows = mutableListOf<ColorPicker.Row>()
     // The panel shows its sections (not settings opened in its place), the main one open
@@ -159,6 +165,10 @@ internal class FormatPanel(
         }
         tableSection?.isVisible = table
         updaters.forEach { it(newFormat) }
+        if (table) loadTable {
+            tableLayout = it
+            updaters.forEach { update -> update(format) }
+        }
         textOnly.forEach { it.isVisible = !drawing }
         textSections.forEach { it.isVisible = shown?.hasText ?: (drawing || text) }
         paragraphSection?.isVisible = !drawing && text
@@ -214,6 +224,7 @@ internal class FormatPanel(
             }
         }
         action(Resources.string.editors_table_style) { chooseStyle(::open) }
+        action(Resources.string.editors_table_size) { openSettings(Resources.string.editors_table_size) { tableSizeSettings() } }
         caption(Resources.string.editors_cells_fill_color)
         colorRow(Resources.string.editors_cells_fill_color, Resources.string.editors_color_none) { color -> edit { setTableCellFill(color) } }
         caption(Resources.string.editors_cells_borders)
@@ -222,9 +233,50 @@ internal class FormatPanel(
         }
         scrollRow {
             button(context.getString(Resources.string.editors_doc_merge_cells)) { table("merge") }
-            button(context.getString(Resources.string.editors_doc_split_cell)) { table("split") }
+            button(context.getString(Resources.string.editors_table_split)) { openSettings(Resources.string.editors_table_split) { splitSettings() } }
             button(context.getString(Resources.string.editors_doc_delete_table)) { table("deleteTable") }
         }
+    }
+
+    // The cells' size, rows repeated on each page and what the table's style formats apart
+    private fun LinearLayout.tableSizeSettings() {
+        fun size(label: Int, size: () -> Double?, set: EditorDocument.(Double) -> EditorState) = LinearLayout(context).also { group ->
+            group.orientation = LinearLayout.VERTICAL
+            group.caption(label)
+            fun step(up: Boolean) = edit { set(step(size() ?: DEFAULT_CELL_MM, CELL_STEP_MM, up).coerceIn(CELL_STEP_MM, MAX_CELL_MM)) }
+            group.stepper(label, { size()?.let(::centimeters) ?: "—" }, { step(up = false) }, { step(up = true) })
+            addView(group)
+        }
+        size(Resources.string.editors_table_column_width, { tableLayout.columnWidthMm }) { setTableColumnWidth(it) }
+            .also { group -> updaters += { group.isVisible = withAdvanced } }
+        size(Resources.string.editors_table_row_height, { tableLayout.rowHeightMm }) { setTableRowHeight(it) }
+        scrollRow {
+            button(context.getString(Resources.string.editors_table_even_columns)) { edit { evenTableCells(columns = true) } }
+            button(context.getString(Resources.string.editors_table_even_rows)) { edit { evenTableCells(columns = false) } }
+        }
+        switchRow(Resources.string.editors_table_repeat_header, { tableLayout.repeatsHeader == true }) { on -> edit { setTableHeaderRow(on) } }
+            .also { header -> updaters += { header.isVisible = tableLayout.repeatsHeader != null } }
+        caption(Resources.string.editors_table_parts)
+        for ((part, label) in TABLE_PARTS) switchRow(label, { part in tableLayout.parts }) { on -> edit { setTablePart(part, on) } }
+    }
+
+    private fun LinearLayout.splitSettings() {
+        var columns = 2
+        var rows = 1
+        fun update() = updaters.forEach { it(format) }
+        for (isColumns in listOf(true, false)) {
+            val label = if (isColumns) Resources.string.editors_doc_columns else Resources.string.editors_doc_rows
+            caption(label)
+            fun step(by: Int) {
+                if (isColumns) columns = (columns + by).coerceIn(1, MAX_SPLIT) else rows = (rows + by).coerceIn(1, MAX_SPLIT)
+                update()
+            }
+            stepper(label, { (if (isColumns) columns else rows).toString() }, { step(-1) }, { step(1) })
+        }
+        button(context.getString(Resources.string.editors_table_split_do)) {
+            edit { splitTableCells(columns, rows) }
+            open()
+        }.also { split -> updaters += { split.isEnabled = tableLayout.canSplit && (columns > 1 || rows > 1); split.alpha = if (split.isEnabled) 1f else 0.4f } }
     }
 
     private fun LinearLayout.textSettings() {
@@ -392,13 +444,13 @@ internal class FormatPanel(
     private fun LinearLayout.spacingSettings() {
         caption(Resources.string.editors_format_line_spacing)
         scrollRow {
-            choice(context.getString(Resources.string.editors_format_line_multiple), { it.lineRule == LINE_MULTIPLE }) {
-                if (format.lineRule != LINE_MULTIPLE) edit { setLineSpacing(LINE_MULTIPLE, 1.0) }
+            choice(context.getString(Resources.string.editors_format_line_multiple), { it.lineRule == Steps.LINE_MULTIPLE }) {
+                if (format.lineRule != Steps.LINE_MULTIPLE) edit { setLineSpacing(Steps.LINE_MULTIPLE, 1.0) }
             }
             for (rule in listOf(LINE_AT_LEAST, LINE_EXACTLY)) {
                 val label = if (rule == LINE_AT_LEAST) Resources.string.editors_format_line_at_least else Resources.string.editors_format_line_exactly
                 choice(context.getString(label), { it.lineRule == rule }) {
-                    if (format.lineRule != rule) edit { setLineSpacing(rule, DEFAULT_LINE_POINTS * MM_PER_POINT) }
+                    if (format.lineRule != rule) edit { setLineSpacing(rule, DEFAULT_LINE_POINTS * Steps.MM_PER_POINT) }
                 }
             }
         }
@@ -424,37 +476,31 @@ internal class FormatPanel(
     }
 
     private fun lineSpacingText(format: TextFormat) =
-        if (format.lineRule == LINE_MULTIPLE) trimNumber(format.line) else pointsText(format.line)
+        if (format.lineRule == Steps.LINE_MULTIPLE) trimNumber(format.line) else pointsText(format.line)
 
     // To the next step: multiples by a quarter line, heights by a point
     private fun stepLineSpacing(up: Boolean) {
-        if (format.lineRule == LINE_MULTIPLE) {
+        if (format.lineRule == Steps.LINE_MULTIPLE) {
             val value = step(format.line, LINE_STEP, up).coerceIn(LINE_STEP, MAX_LINE_MULTIPLE)
-            edit { setLineSpacing(LINE_MULTIPLE, value) }
+            edit { setLineSpacing(Steps.LINE_MULTIPLE, value) }
         } else {
-            val points = step(format.line / MM_PER_POINT, 1.0, up).coerceIn(1.0, MAX_POINTS)
-            edit { setLineSpacing(format.lineRule, points * MM_PER_POINT) }
+            val points = step(format.line / Steps.MM_PER_POINT, 1.0, up).coerceIn(1.0, Steps.MAX_POINTS)
+            edit { setLineSpacing(format.lineRule, points * Steps.MM_PER_POINT) }
         }
     }
 
     // Space before or after paragraphs, by points (automatic, -1, counts as none)
     private fun stepSpacing(before: Boolean, up: Boolean) {
-        val current = maxOf(0.0, if (before) format.spacingBefore else format.spacingAfter) / MM_PER_POINT
-        val mm = step(current, 1.0, up).coerceIn(0.0, MAX_POINTS) * MM_PER_POINT
+        val current = maxOf(0.0, if (before) format.spacingBefore else format.spacingAfter) / Steps.MM_PER_POINT
+        val mm = step(current, 1.0, up).coerceIn(0.0, Steps.MAX_POINTS) * Steps.MM_PER_POINT
         val spacingBefore = if (before) mm else maxOf(0.0, format.spacingBefore)
         val spacingAfter = if (before) maxOf(0.0, format.spacingAfter) else mm
         edit { setParagraphSpacing(spacingBefore, spacingAfter) }
     }
 
-    // The next multiple of size above or below value. sdkjs keeps heights in its own units, so
-    // a value comes back a little off (12 points as 11.95): up to a tenth of a step counts as on it.
-    private fun step(value: Double, size: Double, up: Boolean): Double =
-        if (up) (Math.floor(value / size + STEP_TOLERANCE) + 1) * size else (Math.ceil(value / size - STEP_TOLERANCE) - 1) * size
+    private fun step(value: Double, size: Double, up: Boolean) = Steps.next(value, size, up)
 
-    private fun pointsText(mm: Double): String {
-        val points = Math.round(maxOf(0.0, mm) / MM_PER_POINT * 2) / 2.0
-        return context.getString(Resources.string.editors_format_points_value, trimNumber(points))
-    }
+    private fun pointsText(mm: Double) = context.getString(Resources.string.editors_format_points_value, Steps.text(Steps.points(mm)))
 
     // In the panel's place, then back to it
     private fun chooseFont() = fontChooser.choose(fonts, documentFonts, format.fontName, ::open) { name -> edit { setFontName(name) } }
@@ -469,11 +515,9 @@ internal class FormatPanel(
             colorRows += it
         }
 
-    private fun trimNumber(value: Double): String =
-        if (value == Math.floor(value)) value.toInt().toString() else "%.2f".format(value).trimEnd('0').trimEnd('.')
+    private fun trimNumber(value: Double) = Steps.text(value)
 
     private companion object {
-        const val MM_PER_POINT = 25.4 / 72
         // Word's highlight colors, as web-apps offers them; "" is none
         val HIGHLIGHTS = listOf(
             "", "FFFF00", "00FF00", "00FFFF", "FF00FF", "0000FF", "FF0000", "000080", "008080",
@@ -481,17 +525,15 @@ internal class FormatPanel(
         )
         // EditorDocument.setLineSpacing's rules
         const val LINE_AT_LEAST = 0
-        const val LINE_MULTIPLE = 1
         const val LINE_EXACTLY = 2
         const val LINE_STEP = 0.25
         const val MAX_LINE_MULTIPLE = 10.0
         const val DEFAULT_LINE_POINTS = 12.0
-        const val MAX_POINTS = 1584.0
-        const val STEP_TOLERANCE = 0.1
         val ALIGNMENTS = listOf(
             Triple(Alignment.LEFT, Resources.drawable.ic_editor_align_left, Resources.string.editors_align_left),
             Triple(Alignment.CENTER, Resources.drawable.ic_editor_align_center, Resources.string.editors_align_center),
-            Triple(Alignment.RIGHT, Resources.drawable.ic_editor_align_right, Resources.string.editors_align_right)
+            Triple(Alignment.RIGHT, Resources.drawable.ic_editor_align_right, Resources.string.editors_align_right),
+            Triple(Alignment.JUSTIFY, Resources.drawable.ic_editor_align_justify, Resources.string.editors_align_justify)
         )
         val TABLE_BORDERS = listOf(
             Triple(Resources.drawable.ic_editor_border_all, Resources.string.editors_cells_borders_all, "all"),
@@ -499,6 +541,15 @@ internal class FormatPanel(
             Triple(Resources.drawable.ic_editor_border_inner, Resources.string.editors_cells_borders_inner, "inner"),
             Triple(Resources.drawable.ic_editor_border_none, Resources.string.editors_cells_borders_none, "none")
         )
+        val TABLE_PARTS = listOf(
+            TablePart.HEADER_ROW to Resources.string.editors_table_part_header, TablePart.TOTAL_ROW to Resources.string.editors_table_part_total,
+            TablePart.BANDED_ROWS to Resources.string.editors_table_part_banded_rows, TablePart.FIRST_COLUMN to Resources.string.editors_table_part_first_column,
+            TablePart.LAST_COLUMN to Resources.string.editors_table_part_last_column, TablePart.BANDED_COLUMNS to Resources.string.editors_table_part_banded_columns
+        )
+        const val CELL_STEP_MM = 2.5
+        const val DEFAULT_CELL_MM = 10.0
+        const val MAX_CELL_MM = 500.0
+        const val MAX_SPLIT = 20
         val TEXT_CASES = listOf(
             Resources.string.editors_case_sentence to TextCase.SENTENCE, Resources.string.editors_case_lower to TextCase.LOWER,
             Resources.string.editors_case_upper to TextCase.UPPER, Resources.string.editors_case_words to TextCase.EACH_WORD

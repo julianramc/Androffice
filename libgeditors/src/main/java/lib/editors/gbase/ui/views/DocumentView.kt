@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import lib.editors.base.engine.EditorState
 import lib.editors.base.engine.ForeignCursor
 import lib.editors.base.engine.PageSize
+import lib.editors.base.engine.TableBorders
 import lib.editors.base.engine.TextBlock
 import lib.editors.base.engine.TouchAction
 import lib.editors.gbase.ink.InkInput
@@ -55,6 +56,7 @@ import lib.editors.gbase.keyboard.KEY_DELETE
 import lib.editors.gbase.keyboard.KEY_ENTER
 import lib.editors.gbase.keyboard.engineKeyOf
 import lib.editors.gbase.keyboard.press
+import lib.editors.gbase.page.TableGrips
 import lib.editors.gbase.reader.PageColors
 import lib.editors.resources.R as Resources
 import kotlin.math.hypot
@@ -188,6 +190,13 @@ class DocumentView @JvmOverloads constructor(
 
     /** Shows the menu of a right click or of the menu key at a point of the view. */
     var onContextMenu: ((x: Float, y: Float) -> Unit)? = null
+
+    // The table's borders at the cursor, moved by hand: which one, from where and how far (mm)
+    private var tableGrip: TableGrips.Grip? = null
+    private var tableGripMoved = 0.0
+
+    /** Moves a border of the table at the cursor by millimeters; the grips for it show while set. */
+    var onMoveTableBorder: ((isColumn: Boolean, index: Int, mm: Double) -> Unit)? = null
 
     // The mouse let go: what it selected comes with the next state
     private var mouseSelected = false
@@ -343,6 +352,7 @@ class DocumentView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, Resources.color.editors_selection_handle)
         strokeWidth = 2 * density
     }
+    private val gripEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     // Others' cursors while co-editing: a line in their color with their name above it
     private val foreignCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * density }
     private val foreignNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -743,6 +753,7 @@ class DocumentView @JvmOverloads constructor(
             if (event.actionMasked == MotionEvent.ACTION_UP) menuAfterUpdate = true
             return true
         }
+        if (handleTableTouch(event) { grips -> grips.at(event.x, event.y) }) return true
         // A pen that starts writing: what it was for the view so far ends
         if (!selecting && fixedHandle == null && drawingGrab == null && ink.onTouch(event)) {
             cancelGestures(event)
@@ -803,6 +814,7 @@ class DocumentView @JvmOverloads constructor(
     // pressed point, a double click a word, a click clears the selection or follows a link.
     private fun handleMouse(event: MotionEvent): Boolean {
         val listener = editListener ?: return gestureDetector.onTouchEvent(event)
+        if (!penSelects && handleTableTouch(event) { grips -> grips.borderAt(event.x, event.y).takeIf { event.isButtonPressed(MotionEvent.BUTTON_PRIMARY) } }) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 scroller.forceFinished(true)
@@ -951,12 +963,89 @@ class DocumentView @JvmOverloads constructor(
         }
         val grab = visibleDrawings().takeIf { !readOnly && it.isNotEmpty() }
             ?.let { drawingHandles.hitTest(it, event.getX(pointerIndex), event.getY(pointerIndex), toScreen) }
+        val border = if (grab == null) tableGrips()?.borderAt(event.getX(pointerIndex), event.getY(pointerIndex)) else null
         val type = when {
+            border != null -> if (border.isColumn) PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW else PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW
             grab == null -> PointerIcon.TYPE_TEXT
             grab.immediate -> PointerIcon.TYPE_CROSSHAIR
             else -> PointerIcon.TYPE_ALL_SCROLL
         }
         return PointerIcon.getSystemIcon(context, type)
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Tables: dragging their borders, by grips beside the table or with a mouse on them. Not in
+    // mobile view, whose tables are as wide as the screen lets them.
+
+    private fun tableBorders(): TableBorders? = editorState?.structure?.table
+        ?.takeIf { onMoveTableBorder != null && editListener != null && !readOnly && !continuous && it.page in pageSizes.indices && visibleDrawings().isEmpty() }
+
+    private fun tableGrips(): TableGrips? = tableBorders()?.let { table ->
+        TableGrips(table.columns.map { screenX(table.page, it) }, table.rows.map { screenY(table.page, it) }, density, width.toFloat(), height.toFloat())
+    }
+
+    // True if the event belongs to a drag of a border
+    private fun handleTableTouch(event: MotionEvent, find: (TableGrips) -> TableGrips.Grip?): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            tableGrip = tableGrips()?.let(find) ?: return false
+            tableGripMoved = 0.0
+            grabX = event.x
+            grabY = event.y
+            hideActionMenu()
+            parent?.requestDisallowInterceptTouchEvent(true)
+            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            invalidate()
+            return true
+        }
+        val grip = tableGrip ?: return false
+        val table = tableBorders()
+        if (table != null && grip.index < (if (grip.isColumn) table.columns else table.rows).size) {
+            val pixels = if (grip.isColumn) event.x - grabX else event.y - grabY
+            tableGripMoved = if (kotlin.math.abs(pixels) < touchSlop && tableGripMoved == 0.0) 0.0
+            else TableGrips.moved(if (grip.isColumn) table.columns else table.rows, grip.index, (pixels / scale(table.page)).toDouble(), takesFromNext = grip.isColumn)
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                tableGrip = null
+                if (event.actionMasked == MotionEvent.ACTION_UP && table != null && tableGripMoved != 0.0) onMoveTableBorder?.invoke(grip.isColumn, grip.index, tableGripMoved)
+            }
+        }
+        invalidate()
+        return true
+    }
+
+    private fun drawTableGrips(canvas: Canvas) {
+        val table = tableBorders() ?: return
+        val grips = tableGrips() ?: return
+        val dragged = tableGrip
+        if (!usingMouse || dragged != null) {
+            for (grip in if (dragged != null) listOf(dragged) else grips.all) {
+                val (x, y) = grips.place(grip)
+                val dx = if (grip.isColumn) (tableGripMoved * scale(table.page)).toFloat().takeIf { grip == dragged } ?: 0f else 0f
+                val dy = if (grip.isColumn) 0f else (tableGripMoved * scale(table.page)).toFloat().takeIf { grip == dragged } ?: 0f
+                val halfWidth = (if (grip.isColumn) 4 else 10) * density
+                val halfHeight = (if (grip.isColumn) 10 else 4) * density
+                for ((edge, paint) in listOf(1.5f * density to gripEdgePaint, 0f to handlePaint)) {
+                    canvas.drawRoundRect(
+                        x + dx - halfWidth - edge, y + dy - halfHeight - edge, x + dx + halfWidth + edge, y + dy + halfHeight + edge,
+                        5 * density, 5 * density, paint
+                    )
+                }
+            }
+        }
+        if (dragged == null) return
+        // Where the border goes, and what it makes of the cells before it
+        val borders = if (dragged.isColumn) table.columns else table.rows
+        val place = borders[dragged.index] + tableGripMoved
+        if (dragged.isColumn) {
+            val x = screenX(table.page, place)
+            canvas.drawLine(x, screenY(table.page, table.rows.first()), x, screenY(table.page, table.rows.last()), handlePaint)
+        } else {
+            val y = screenY(table.page, place)
+            canvas.drawLine(screenX(table.page, table.columns.first()), y, screenX(table.page, table.columns.last()), y, handlePaint)
+        }
+        val centimeters = Math.round(TableGrips.size(borders, dragged.index, tableGripMoved)) / 10.0
+        drawHint(canvas, context.getString(Resources.string.editors_format_cm_value, java.text.NumberFormat.getInstance().format(centimeters)))
     }
 
     // ---------------------------------------------------------------------------------
@@ -1517,8 +1606,10 @@ class DocumentView @JvmOverloads constructor(
     }
 
     // "Text size 120 %" while pinching
-    private fun drawTextScaleHint(canvas: Canvas, scale: Double) {
-        val text = context.getString(Resources.string.editors_text_size, Math.round(scale * 100).toInt())
+    private fun drawTextScaleHint(canvas: Canvas, scale: Double) =
+        drawHint(canvas, context.getString(Resources.string.editors_text_size, Math.round(scale * 100).toInt()))
+
+    private fun drawHint(canvas: Canvas, text: String) {
         val halfWidth = hintTextPaint.measureText(text) / 2 + 16 * density
         val top = 24 * density
         canvas.drawRoundRect(width / 2f - halfWidth, top, width / 2f + halfWidth, top + 40 * density, 20 * density, 20 * density, hintPaint)
@@ -1586,6 +1677,7 @@ class DocumentView @JvmOverloads constructor(
         }
         // Selected pictures and shapes: their frame with handles
         if (editListener != null && !readOnly) drawingHandles.draw(canvas, visibleDrawings(), toScreen)
+        drawTableGrips(canvas)
         // The text box whose text is edited
         state.textFrame?.takeIf { it.page in pageSizes.indices && editListener != null }?.let { frame ->
             val path = Path()

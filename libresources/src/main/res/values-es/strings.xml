@@ -27,6 +27,7 @@
     <string name="editors_underline">Subrayado</string>
     <string name="editors_align_left">Alineado izquierdo</string>
     <string name="editors_align_center">Central</string>
+    <string name="editors_align_justify">Justificar</string>
     <string name="editors_align_right">Alineado derecho</string>
     <string name="editors_undo">Deshacer</string>
     <string name="editors_redo">Rehacer</string>
@@ -1189,4 +1190,24 @@
     <string name="editors_filter_empty">(Vacías)</string>
     <string name="editors_filter_search">Buscar valores</string>
     <string name="editors_filter_apply">Aplicar</string>
+    <!-- Tables and styles -->
+    <string name="editors_table_size">Tamaño, encabezado y franjas</string>
+    <string name="editors_table_column_width">Ancho de la columna</string>
+    <string name="editors_table_row_height">Alto de la fila</string>
+    <string name="editors_table_even_columns">Igualar columnas</string>
+    <string name="editors_table_even_rows">Igualar filas</string>
+    <string name="editors_table_repeat_header">Repetir el encabezado en cada página</string>
+    <string name="editors_table_parts">Partes con aspecto propio</string>
+    <string name="editors_table_part_header">Encabezado</string>
+    <string name="editors_table_part_total">Fila de total</string>
+    <string name="editors_table_part_banded_rows">Filas con franjas</string>
+    <string name="editors_table_part_first_column">Primera columna</string>
+    <string name="editors_table_part_last_column">Última columna</string>
+    <string name="editors_table_part_banded_columns">Columnas con franjas</string>
+    <string name="editors_table_split">Dividir celdas</string>
+    <string name="editors_table_split_do">Dividir</string>
+    <string name="editors_style_modify">Cambiar «%1$s» en todo el documento</string>
+    <string name="editors_style_match">Dejarlo como el texto donde está el cursor</string>
+    <string name="editors_style_new">Nuevo estilo con el formato de este texto</string>
+    <string name="editors_style_new_name">Nombre del estilo</string>
 </resources>
