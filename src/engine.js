@@ -3233,6 +3233,100 @@ window["eoStartEngine"] = function () {
 	};
 
 	// ---------------------------------------------------------------------------------
+	// Documents: what the paragraph styles are like, for the whole document
+
+	// {font, size, bold, italic, underline, color, align, lineRule, line, before, after}, with what the
+	// style takes from the ones it is based on
+	engine["getStyleFormat"] = function (name) {
+		var styles = logicDocument.Get_Styles(), id = styles.GetStyleIdByName(name);
+		if (id === null || id === undefined)
+			return JSON.stringify(null);
+		var format = styles.Get_Pr(id, AscWord.styletype_Paragraph), textPr = format.TextPr, paraPr = format.ParaPr;
+		var theme = logicDocument.GetTheme(), color = textPr.Color;
+		if (textPr.Unifill && textPr.Unifill.fill && textPr.Unifill.fill.color) {
+			textPr.Unifill.check(theme, logicDocument.Get_ColorMap());
+			color = textPr.Unifill.fill.color.RGBA;
+		}
+		return JSON.stringify({
+			"font": themeFontName(theme, textPr.RFonts && textPr.RFonts.Ascii ? textPr.RFonts.Ascii.Name : textPr.FontFamily ? textPr.FontFamily.Name : ""),
+			"size": textPr.FontSize || 0, "bold": !!textPr.Bold, "italic": !!textPr.Italic, "underline": !!textPr.Underline,
+			"color": hexOf(color), "align": paraPr.Jc === undefined ? 1 : paraPr.Jc,
+			"lineRule": paraPr.Spacing.LineRule, "line": paraPr.Spacing.Line,
+			"before": paraPr.Spacing.Before, "after": paraPr.Spacing.After
+		});
+	};
+	// Changes the style, and with it all paragraphs that have it; changes has getStyleFormat's names,
+	// those left out stay
+	engine["setStyleFormat"] = function (name, changes) {
+		engine["finishComposingText"]();
+		var styles = logicDocument.Get_Styles(), id = styles.GetStyleIdByName(name);
+		if (id === null || id === undefined || logicDocument.Document_Is_SelectionLocked(AscCommon.changestype_Document_Styles))
+			return;
+		if (changes["font"] !== undefined)
+			AscCommon.g_font_loader.LoadFont(AscFonts.g_fontApplication.GetFontInfo(changes["font"]));
+		function changeText(textPr) {
+			if (changes["font"] !== undefined) {
+				textPr.RFonts = new AscCommonWord.CTextPr().RFonts;
+				textPr.RFonts.SetAll(changes["font"], -1);
+				textPr.FontFamily = { Name: changes["font"], Index: -1 };
+			}
+			if (changes["size"] !== undefined)
+				textPr.FontSize = textPr.FontSizeCS = changes["size"];
+			if (changes["bold"] !== undefined)
+				textPr.Bold = textPr.BoldCS = changes["bold"];
+			if (changes["italic"] !== undefined)
+				textPr.Italic = textPr.ItalicCS = changes["italic"];
+			if (changes["underline"] !== undefined)
+				textPr.Underline = changes["underline"];
+			if (changes["color"] !== undefined) {
+				var value = parseInt(changes["color"], 16);
+				textPr.Color = new AscCommonWord.CDocumentColor(value >> 16 & 255, value >> 8 & 255, value & 255, false);
+				textPr.Unifill = undefined;
+			}
+			return textPr;
+		}
+		logicDocument.StartAction(AscDFH.historydescription_Document_AddNewStyle);
+		try {
+			var style = styles.Get(id);
+			style.Set_TextPr(changeText(style.TextPr.Copy()));
+			// The same on a part of a paragraph's text
+			var linked = style.Get_Link() ? styles.Get(style.Get_Link()) : null;
+			if (linked && linked.TextPr)
+				linked.Set_TextPr(changeText(linked.TextPr.Copy()));
+			var paraPr = style.ParaPr.Copy();
+			if (changes["align"] !== undefined)
+				paraPr.Jc = changes["align"];
+			if (changes["line"] !== undefined) {
+				paraPr.Spacing.LineRule = changes["lineRule"];
+				paraPr.Spacing.Line = changes["line"];
+			}
+			if (changes["before"] !== undefined) {
+				paraPr.Spacing.Before = changes["before"];
+				paraPr.Spacing.BeforeAutoSpacing = false;
+			}
+			if (changes["after"] !== undefined) {
+				paraPr.Spacing.After = changes["after"];
+				paraPr.Spacing.AfterAutoSpacing = false;
+			}
+			style.Set_ParaPr(paraPr, true);
+			style.GetRelatedParagraphs().forEach(function (paragraph) { paragraph.RecalcCompiledPr(); });
+			logicDocument.Recalculate();
+			logicDocument.UpdateInterface();
+		} finally {
+			logicDocument.FinalizeAction();
+		}
+		allPagesChanged();
+	};
+	// A style (a new one, or one there is) with the format of the text at the cursor
+	engine["styleFromSelection"] = function (name) {
+		engine["finishComposingText"]();
+		var style = api.asc_GetStyleFromFormatting();
+		style.put_Name(name);
+		api.asc_AddNewStyle(style);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
 	// Document structure (documents): tables, breaks, headers and footers, page setup,
 	// notes, table of contents, outline, statistics, track changes
 
