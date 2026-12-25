@@ -2250,6 +2250,7 @@ window["eoStartEngine"] = function () {
 			// Presentations: only whether the cursor is in a table or an equation
 			state["structure"] = isPresentation ? { "inTable": !!selectedElement(Asc.c_oAscTypeSelectElement.Table) } : structureState();
 			state["structure"]["inEquation"] = !!selectedMath();
+			state["structure"]["table"] = isPresentation ? null : tableBorders();
 		} catch (e) {
 			state["structure"] = null;
 		}
@@ -3017,6 +3018,158 @@ window["eoStartEngine"] = function () {
 	// Asc.c_oAscChangeTextCaseType: 0 sentence, 1 lower, 2 upper, 3 each word, 4 toggle
 	engine["changeCase"] = function (type) {
 		api.asc_ChangeTextCase(type);
+		allPagesChanged();
+	};
+
+	// ---------------------------------------------------------------------------------
+	// Tables: fill and borders of the selected cells (the cell with the cursor)
+
+	// "" for no fill
+	engine["setTableCellFill"] = function (hex) {
+		var background = new Asc.CBackground();
+		background.put_Value(hex ? 0 : 1);
+		if (hex)
+			background.put_Color(ascColor(hex));
+		var properties = new Asc.CTableProp();
+		properties.put_CellsBackground(background);
+		properties.put_CellSelect(true);
+		api.tblApply(properties);
+		allPagesChanged();
+	};
+	// kind: "all", "outer", "inner", "none"; width in points
+	engine["setTableBorders"] = function (kind, hex, width) {
+		function border(on) {
+			var result = new Asc.asc_CTextBorder();
+			result.put_Value(on ? 1 : 0);
+			result.put_Size(width * 25.4 / 72);
+			result.put_Color(ascColor(hex || "000000"));
+			return result;
+		}
+		var borders = new Asc.CBorders();
+		if (kind !== "inner")
+			["Left", "Top", "Right", "Bottom"].forEach(function (side) { borders["put_" + side](border(kind !== "none")); });
+		if (kind !== "outer")
+			["InsideH", "InsideV"].forEach(function (side) { borders["put_" + side](border(kind !== "none")); });
+		var properties = new Asc.CTableProp();
+		properties.put_CellBorders(borders);
+		properties.put_CellSelect(true);
+		api.tblApply(properties);
+		allPagesChanged();
+	};
+
+	// The table at the cursor and the selected cells (the cell with the cursor): the width and height
+	// are in mm, null when they differ; headerRow: its rows are repeated on each page, null where they
+	// can't be (not the first ones); null outside of tables
+	engine["getTableLayout"] = function () {
+		var properties = selectedElement(Asc.c_oAscTypeSelectElement.Table);
+		if (!properties)
+			return JSON.stringify(null);
+		function number(value) { return typeof value === "number" ? value : null; }
+		var look = properties.get_TableLook() || {};
+		return JSON.stringify({
+			"columnWidth": isPresentation ? null : number(properties.get_ColumnWidth()),
+			"rowHeight": number(properties.get_RowHeight()),
+			"headerRow": isPresentation || typeof properties.get_RowsInHeader() !== "boolean" ? null : properties.get_RowsInHeader(),
+			"canMerge": !!api.CheckBeforeMergeCells(), "canSplit": !!api.CheckBeforeSplitCells(),
+			"look": {
+				"FirstRow": !!look.FirstRow, "LastRow": !!look.LastRow, "BandHor": !!look.BandHor,
+				"FirstCol": !!look.FirstCol, "LastCol": !!look.LastCol, "BandVer": !!look.BandVer
+			}
+		});
+	};
+	function applyTable(change) {
+		var properties = new Asc.CTableProp();
+		change(properties);
+		api.tblApply(properties);
+		allPagesChanged();
+	}
+	engine["setTableColumnWidth"] = function (mm) { applyTable(function (properties) { properties.put_ColumnWidth(mm); }); };
+	engine["setTableRowHeight"] = function (mm) { applyTable(function (properties) { properties.put_RowHeight(mm); }); };
+	engine["setTableHeaderRow"] = function (on) { applyTable(function (properties) { properties.put_RowsInHeader(on); }); };
+	// Which parts of the table its style formats apart: a name of getTableLayout's look
+	engine["setTableLook"] = function (part, on) {
+		var current = selectedElement(Asc.c_oAscTypeSelectElement.Table);
+		if (!current)
+			return;
+		var old = current.get_TableLook();
+		var look = new AscCommon.CTableLook(old.FirstCol, old.FirstRow, old.LastCol, old.LastRow, old.BandHor, old.BandVer);
+		look[part] = on;
+		applyTable(function (properties) { properties.put_TableLook(look); });
+	};
+	engine["splitTableCells"] = function (cols, rows) {
+		if (api.CheckBeforeSplitCells())
+			api.SplitCell(cols, rows);
+		allPagesChanged();
+	};
+	// The selected cells (all of the table's, with none selected) as wide or as high as each other
+	engine["distributeTableCells"] = function (columns) {
+		api.asc_DistributeTableCells(columns);
+		allPagesChanged();
+	};
+
+	// Documents: where the borders of the table at the cursor are on its page, to move them by hand:
+	// {page, columns: the places (mm) of those of the cursor's row, rows: of those on this page}.
+	// null outside of a table, and in one within a drawing.
+	var rulerTable = null;
+	drawingDocument.Set_RulerState_Table = function (markup, transform) { rulerTable = transform ? null : markup; };
+	["Paragraph", "HdrFtr", "Columns"].forEach(function (kind) {
+		drawingDocument["Set_RulerState_" + kind] = function () {};
+	});
+	function tableAtCursor() {
+		rulerTable = null;
+		if (!isPresentation && selectedElement(Asc.c_oAscTypeSelectElement.Table))
+			logicDocument.Document_UpdateRulersState();
+		return rulerTable;
+	}
+	function tableBorders() {
+		var markup = tableAtCursor();
+		if (!markup || !markup.Cols.length || !markup.Rows.length)
+			return null;
+		var columns = [markup.X], rows = markup.Rows.map(function (row) { return row.Y; });
+		markup.Cols.forEach(function (width) { columns.push(columns[columns.length - 1] + width); });
+		var last = markup.Rows[markup.Rows.length - 1];
+		rows.push(last.Y + last.H);
+		return { "page": markup.Table.GetAbsolutePage(markup.Internal.PageNum), "columns": columns, "rows": rows };
+	}
+	// Moves a border of tableBorders' columns or rows by mm. A column's border between two takes from
+	// one what it gives to the other; the last one makes the table wider. A row's makes the row above
+	// it higher.
+	engine["moveTableBorder"] = function (isColumn, index, mm) {
+		var markup = tableAtCursor();
+		if (!markup || logicDocument.Document_Is_SelectionLocked(AscCommon.changestype_Table_Properties))
+			return;
+		var table = markup.Table;
+		logicDocument.StartAction(isColumn ? AscDFH.historydescription_Document_SetTableMarkup_Hor : AscDFH.historydescription_Document_SetTableMarkup_Ver);
+		try {
+			if (isColumn) {
+				var least = 2;
+				if (index > 0)
+					mm = Math.max(mm, least - markup.Cols[index - 1]);
+				var between = index > 0 && index < markup.Cols.length;
+				if (between)
+					mm = Math.min(mm, markup.Cols[index] - least);
+				var moved = markup.CreateDublicate();
+				if (index > 0)
+					moved.Cols[index - 1] += mm;
+				else
+					moved.X += mm;
+				table.Update_TableMarkupFromRuler(moved, true, index);
+				if (between) {
+					moved = markup.CreateDublicate();
+					moved.Cols[index] -= mm;
+					table.Update_TableMarkupFromRuler(moved, true, index + 1);
+				}
+			} else if (index > 0) {
+				var higher = markup.CreateDublicate();
+				higher.Rows[index - 1].H = Math.max(1, higher.Rows[index - 1].H + mm);
+				table.Update_TableMarkupFromRuler(higher, false, index);
+			}
+			logicDocument.Recalculate();
+			logicDocument.UpdateSelection();
+			logicDocument.UpdateInterface();
+		} finally {
+			logicDocument.FinalizeAction();
+		}
 		allPagesChanged();
 	};
 
