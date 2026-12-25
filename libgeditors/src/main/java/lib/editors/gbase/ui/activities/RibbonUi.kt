@@ -22,6 +22,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import lib.editors.base.engine.Alignment
 import lib.editors.base.engine.EditorDocument
@@ -165,6 +166,8 @@ internal class RibbonUi(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             build()
+            // As small as in the toolbar: panels, with room for them, draw them larger
+            for (tool in children) (tool as? ImageView)?.setPadding(dp(12), dp(12), dp(12), dp(12))
         })
         addView(View(context).apply { setBackgroundColor(ContextCompat.getColor(context, Resources.color.editors_sheet_header_line)) },
             LinearLayout.LayoutParams(dp(1), dp(24)).apply { marginStart = dp(4); marginEnd = dp(4) })
