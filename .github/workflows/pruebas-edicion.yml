@@ -1,25 +1,108 @@
-# Temporary: runs tests on the emulator with the APK of another run and prints their pictures.
-# This branch isn't merged.
+# Temporary: quick checks of the editing subphases while they are written; this branch isn't merged.
+# The commit's message chooses the jobs: [motor], [apk], [ui]
 name: Pruebas de edición
 on:
   push:
-    branches: [pruebas/fase-7-edicion]
+    branches: ['pruebas/fase-7-edicion']
 permissions:
   contents: read
-  actions: read
+env:
+  BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+  DOCKER_BUILD_SUMMARY: false
 jobs:
-  ui:
+  motor:
+    if: contains(github.event.head_commit.message, '[motor]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: docker/setup-buildx-action@v3
+      - run: build/scripts/fetch-core.sh host >>"$GITHUB_ENV"
+      - name: Engine
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: build
+          targets: engine-host
+          load: true
+          set: |
+            core-base-desktop.cache-from=type=gha,scope=core-base-desktop
+            sdkjs-native.cache-from=type=gha,scope=sdkjs-native
+            sdkjs-native.cache-from=type=gha,scope=f7-sdkjs-native
+            sdkjs-native.cache-to=type=gha,mode=max,ignore-error=true,scope=f7-sdkjs-native
+      - name: Tests
+        run: |
+          mkdir -p build/work/engine-tests && chmod -R a+rwX build/work
+          docker run --rm -v "$PWD":/src -w /src ghcr.io/euro-office/editors-engine-host \
+              bash -c 'editors-engine/tests/run.sh eo-render /package/bin; echo $? >build/work/result; [ ! -f .github/pruebas-motor.sh ] || bash .github/pruebas-motor.sh; chmod -R a+rwX build/work' 2>&1 | tail -600
+          test "$(cat build/work/result)" = 0
+      - name: Images
+        if: always()
+        run: .github/pruebas-imagenes.sh build/work/imagenes
+
+  core:
+    if: contains(github.event.head_commit.message, '[apk]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - run: |
+          build/scripts/fetch-core.sh arm64-v8a >>"$GITHUB_ENV"
+          build/scripts/fetch-core.sh x86_64 >>"$GITHUB_ENV"
+      - run: |
+          test -n "$CORE_ANDROID_ARM64" && test -n "$CORE_ANDROID_X64"
+      - uses: docker/setup-buildx-action@v3
+      - name: Version
+        run: |
+          build/scripts/version.sh >>"$GITHUB_ENV"
+          echo "DICTIONARIES_COMMIT=$(git rev-parse HEAD:dictionaries)" >>"$GITHUB_ENV"
+      - name: Unit tests
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: build
+          targets: unit-tests
+          set: |
+            android-ndk.cache-from=type=gha,scope=android-ndk
+            android-ndk.cache-from=type=gha,scope=f7-android-ndk
+            android-ndk.cache-to=type=gha,mode=max,ignore-error=true,scope=f7-android-ndk
+            sdkjs-native.cache-from=type=gha,scope=sdkjs-native
+            dictionaries.cache-from=type=gha,scope=dictionaries
+            unit-tests.cache-from=type=gha,scope=apk
+      - name: Unit tests' result
+        working-directory: build
+        run: |
+          grep -vE '^(> Task|w: |$)' out/unit-tests/gradle.log | tail -150
+          test "$(cat out/unit-tests/result)" = 0
+      - name: APK
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: build
+          targets: apk
+          set: |
+            android-ndk.cache-from=type=gha,scope=android-ndk
+            sdkjs-native.cache-from=type=gha,scope=sdkjs-native
+            dictionaries.cache-from=type=gha,scope=dictionaries
+            apk.cache-from=type=gha,scope=apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          retention-days: 7
+          path: |
+            build/out/*arm64-v8a*.apk
+            build/out/*x86_64*.apk
+
+  ui:
+    needs: core
+    if: contains(github.event.head_commit.message, '[ui]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
       - uses: actions/download-artifact@v4
-        with:
-          name: apk
-          path: build/out
-          run-id: 51708890694
-          github-token: ${{ github.token }}
+        with: { name: apk, path: build/out }
       - name: KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -34,13 +117,12 @@ jobs:
           set: |
             android-ndk.cache-from=type=gha,scope=android-ndk
             emulator.cache-from=type=gha,scope=emulator
-            emulator.cache-to=type=gha,mode=max,ignore-error=true,scope=f7-emulator
             emulator.cache-from=type=gha,scope=f7-emulator
+            emulator.cache-to=type=gha,mode=max,ignore-error=true,scope=f7-emulator
       - name: UI tests
         run: |
-          docker run --rm --device /dev/kvm -v "$PWD":/src -w /src ghcr.io/euro-office/android-emulator \
-              build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)" \
-              /src/build/tests/ui/docs-window.sh /src/build/tests/ui/cells-window.sh
+          docker run --rm --device /dev/kvm -v "$PWD":/src -w /src -e UI_TESTS ghcr.io/euro-office/android-emulator \
+              build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)" $(cat .github/pruebas-ui.txt 2>/dev/null)
       - name: Editor's log
         if: always()
         run: |
