@@ -1077,6 +1077,7 @@
 
     <!-- The menu of a right click -->
     <string name="editors_paste_text">Pegar sin formato</string>
+    <string name="editors_copy_too_long">El texto copiado es muy largo: otras apps solo reciben el comienzo.</string>
     <string name="editors_table_properties">Propiedades de la tabla</string>
     <string name="editors_properties">Propiedades</string>
     <string name="editors_text_format">Fuente y párrafo</string>

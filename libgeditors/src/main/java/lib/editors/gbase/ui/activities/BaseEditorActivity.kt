@@ -86,6 +86,7 @@ import lib.editors.base.engine.TextOptions
 import lib.editors.base.engine.TouchAction
 import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
+import lib.editors.gbase.clipboard.CopyStore
 import lib.editors.gbase.ink.PenFilter
 import lib.editors.gbase.keyboard.Shortcut
 import lib.editors.gbase.keyboard.press
@@ -1219,13 +1220,35 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // textOnly: it takes the format of the text or cells it goes to
     private fun paste(textOnly: Boolean) {
         val content = EditorClipboard.get(this) ?: return
-        edit { paste(content.text, if (textOnly) "" else content.internal) }
+        val copy = content.copy
+        when {
+            textOnly -> if (content.text.isNotEmpty()) edit { paste(content.text) }
+            content.picture != null -> insertPicture(content.picture)
+            copy == null -> edit { paste(content.text, html = content.html) }
+            coConnection != null && copy.pictures.isNotEmpty() -> pasteUploading(content.text, copy)
+            else -> edit { paste(content.text, copy.internal, pictures = EditorClipboard.bringPictures(copy, this)) }
+        }
+    }
+
+    // Co-editing: the pictures of another document go to the Document Server first (see insertPicture)
+    private fun pasteUploading(text: String, copy: CopyStore.Copy) {
+        val document = document ?: return
+        val connection = coConnection ?: return
+        lifecycleScope.launch {
+            val (directory, names) = withContext(EditorEngine.dispatcher) {
+                File(document.imagesDirectory()) to EditorClipboard.bringPictures(copy, document)
+            }
+            val uploaded = names.mapValues { (_, name) -> uploadPicture(connection, document, File(directory, name)) }
+            if (uploaded.values.any { it == null }) toast(getString(Resources.string.editors_coediting_upload_failed))
+            edit { paste(text, copy.internal, pictures = uploaded.mapValues { (name, onServer) -> onServer ?: name }) }
+        }
     }
 
     private fun copy(cut: Boolean) = edit {
         val content = copy()
         if (content.text.isNotEmpty() || content.internal.isNotEmpty()) {
-            EditorClipboard.put(this@BaseEditorActivity, content)
+            val whole = EditorClipboard.put(this@BaseEditorActivity, this, content)
+            if (!whole) runOnUiThread { toast(getString(Resources.string.editors_copy_too_long)) }
         }
         if (cut) cut() else state()
     }

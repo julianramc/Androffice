@@ -42,7 +42,7 @@ internal class ContextMenuUi(
     val canPaste get() = activity.getSystemService(ClipboardManager::class.java)?.hasPrimaryClip() == true
 
     /** The clipboard has a format to paste, not only text. */
-    val pastesFormat get() = canPaste && EditorClipboard.get(activity)?.internal?.isNotEmpty() == true
+    val pastesFormat get() = canPaste && EditorClipboard.hasFormat(activity)
 
     /** Shows [groups] at a point of [view]; [spelling] are the suggestions for a wrong word. */
     fun show(view: View, x: Float, y: Float, groups: List<List<MenuAction>>, spelling: List<Pair<String, () -> Unit>> = emptyList()) {

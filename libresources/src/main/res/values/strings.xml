@@ -1099,6 +1099,7 @@
 
     <!-- The menu of a right click -->
     <string name="editors_paste_text">Paste without format</string>
+    <string name="editors_copy_too_long">The copied text is very long: other apps only get its beginning.</string>
     <string name="editors_table_properties">Table properties</string>
     <string name="editors_properties">Properties</string>
     <string name="editors_text_format">Font and paragraph</string>

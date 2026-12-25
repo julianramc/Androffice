@@ -132,16 +132,27 @@ interface EditorDocument : PagedDocument {
 
     fun setAlignment(alignment: Alignment): EditorState = command("eoEngine.setAlign(${alignment.value})")
 
-    /** The selection as plain text and in sdkjs' internal format (keeps formatting). */
+    /** The selection as plain text, in sdkjs' internal format and as HTML. */
     fun copy(): ClipboardContent = JSONObject(execute("eoEngine.copy()")).let {
-        ClipboardContent(it.getString("text"), it.getString("internal"))
+        val pictures = it.optJSONArray("pictures")
+        ClipboardContent(
+            it.getString("text"), it.getString("internal"), it.optString("html"),
+            (0 until (pictures?.length() ?: 0)).map { i -> pictures!!.getString(i) }
+        )
     }
 
     fun cut(): EditorState = command("eoEngine.cut()")
 
-    /** Pastes [internal] if given (from [copy] in this app), [text] otherwise. */
-    fun paste(text: String, internal: String? = null): EditorState =
-        command("eoEngine.paste(${JSONObject.quote(text)}, ${JSONObject.quote(internal.orEmpty())})")
+    /**
+     * Pastes [internal] if given (from [copy] in this app), else the text and its format in [html], of
+     * other apps, else [text]. [pictures]: the names that the pictures of another document have got in
+     * [imagesDirectory], by their names there.
+     */
+    fun paste(text: String, internal: String = "", html: String = "", pictures: Map<String, String> = emptyMap()): EditorState =
+        command(
+            "eoEngine.paste(${JSONObject.quote(text)}, ${JSONObject.quote(internal)}, ${JSONObject.quote(html)}, " +
+                "${if (pictures.isEmpty()) "null" else JSONObject(pictures)})"
+        )
 
     fun selectAll(): EditorState = command("eoEngine.selectAll()")
 
@@ -1136,8 +1147,12 @@ interface EditorDocument : PagedDocument {
         EditorState.parse(execute("try { $script; } catch (e) { eoEngine.reportError(e); } eoEngine.getState()"))
 }
 
-/** Copied content: [internal] is empty when the selection can't be copied in sdkjs' format. */
-data class ClipboardContent(val text: String, val internal: String)
+/**
+ * Copied content: [internal] is empty when the selection can't be copied in sdkjs' format, [html] when it
+ * can't be for other apps. [pictures] are the files of [EditorDocument.imagesDirectory] that [internal]
+ * names; in [html] they are "eo-image:<name>".
+ */
+data class ClipboardContent(val text: String, val internal: String, val html: String = "", val pictures: List<String> = emptyList())
 
 /** Formats documents can be saved in, by extension; others (doc, ...) can only be opened. */
 val WRITABLE_FORMATS = setOf(
