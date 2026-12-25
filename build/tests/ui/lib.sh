@@ -27,9 +27,12 @@ open_document() {
     esac
     adb logcat -c
     adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" > /dev/null
-    for _ in $(seq 1 90); do
+    for i in $(seq 1 120); do
         adb logcat -d -s EditorViewer | grep -q "render page" && { sleep 3; return 0; }
         crashed && return 1
+        # An emulator that has just started may go home after this
+        [ "$i" = 45 ] && ! adb logcat -d -s EditorViewer | grep -q EditorViewer: &&
+            adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" > /dev/null
         sleep 2
     done
     fail "$NAME wasn't shown"

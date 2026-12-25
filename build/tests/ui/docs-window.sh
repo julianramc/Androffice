@@ -23,6 +23,13 @@ screen_changes "wm size reset" back
 screen_changes "wm density 320" density
 screen_changes "wm density reset" density-back
 screen_changes "cmd uimode night yes" night
+# What can't be done looks so in the dark too
+tap_desc "Undo"
+sleep 2
+shot docs-window-night-undone
+tap_desc "Redo"
+sleep 2
+shot docs-window-night-redone
 screen_changes "cmd uimode night no" day
 # Still edited: typing goes on in the same document
 adb shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_MOVE_HOME
