@@ -2462,12 +2462,12 @@ window["eoStartEngine"] = function () {
 		api.asc_SelectionCut();
 	};
 
-	// Pastes the internal format if given, else the text with the format in html (see html.js),
-	// else plain text
-	engine["paste"] = function (text, internal, html) {
+	// Pastes the internal format if given (pictures: see eoHtml.pasteInternal), else the text with the
+	// format in html, else plain text
+	engine["paste"] = function (text, internal, html, pictures) {
 		engine["finishComposingText"]();
 		if (internal)
-			api.asc_PasteData(clipboardFormat.Internal, internal);
+			eoHtml.pasteInternal(api, internal, pictures);
 		else if (!html || !eoHtml.paste(api, html, text, !isPresentation))
 			api.asc_PasteData(clipboardFormat.Text, text);
 	};
@@ -5663,9 +5663,9 @@ function spreadsheetEngine(window, api) {
 	var clipboardFormat = AscCommon.c_oAscClipboardDataFormat;
 	engine["copy"] = function () { return eoHtml.copy(api); };
 	engine["cut"] = edit(function () { api.asc_SelectionCut(); });
-	engine["paste"] = edit(function (text, internal, html) {
+	engine["paste"] = edit(function (text, internal, html, pictures) {
 		if (internal)
-			api.asc_PasteData(clipboardFormat.Internal, internal);
+			eoHtml.pasteInternal(api, internal, pictures);
 		else if (!html || !eoHtml.paste(api, html, text, false))
 			api.asc_PasteData(clipboardFormat.Text, text);
 	});

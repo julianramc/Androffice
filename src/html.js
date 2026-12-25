@@ -1068,9 +1068,10 @@ window["eoHtml"] = (function () {
 
 	var formats = AscCommon.c_oAscClipboardDataFormat;
 
-	// Copies through sdkjs: {text, internal, html}. text is for every app, internal sdkjs' own format
-	// (nothing gets lost between documents) and html the text with its format for other apps. Pictures
-	// in it are "eo-image:<file>", files of the images directory for the app to put in.
+	// Copies through sdkjs: {text, internal, pictures, html}. text is for every app, internal sdkjs' own
+	// format (nothing gets lost between documents), pictures the files of the images directory it
+	// names, and html the text with its format for other apps; pictures in it are "eo-image:<file>",
+	// for the app to put in.
 	function copy(api) {
 		function ask(which) {
 			var data = {};
@@ -1079,18 +1080,33 @@ window["eoHtml"] = (function () {
 			}, which);
 			return data;
 		}
-		var data = ask(formats.Text | formats.Internal);
+		var urls = AscCommon.g_oDocumentUrls, imageUrl = urls.getImageUrl, pictures = [];
+		urls.getImageUrl = function (name) {
+			if (pictures.indexOf(name) < 0 && isFile(name))
+				pictures.push(name);
+			return imageUrl.call(urls, name);
+		};
+		var data;
+		try {
+			data = ask(formats.Text | formats.Internal);
+		} finally {
+			urls.getImageUrl = imageUrl;
+		}
 		// Documents copy the internal format as {sBase64, text, drawingUrls}, the others as a string
 		var internal = data[formats.Internal];
 		var text = data[formats.Text] || "";
 		return JSON.stringify({
 			"text": text,
 			"internal": (internal && internal.sBase64) || (typeof internal === "string" ? internal : ""),
+			"pictures": pictures,
 			"html": internal && text.length <= MAX_COPIED ? copyHtml(ask) : ""
 		});
 	}
 	// More text than this doesn't get through Android's clipboard with its format
 	var MAX_COPIED = 200000;
+
+	// A file of the images directory, by its name
+	function isFile(name) { return typeof name === "string" && /^[^\/\\:]+\.\w+$/.test(name); }
 
 	function copyHtml(ask) {
 		var equations = [], restore = [];
@@ -1140,6 +1156,23 @@ window["eoHtml"] = (function () {
 			.replace(/<img\b[^>]*?src="(?!eo-image:|data:)[^"]*"[^>]*>/g, "");
 	}
 
+	// Pastes sdkjs' own format. names: the files that the pictures of another document became in this
+	// one's images directory, by their names there; without, it was copied in this document.
+	function pasteInternal(api, internal, names) {
+		var native = window["native"], imageUrl = native["GetImageUrl"];
+		native["GetImageUrl"] = function (url) {
+			if (names && Object.prototype.hasOwnProperty.call(names, url))
+				return names[url];
+			// core knows only the names it gave itself
+			return isFile(url) ? url : imageUrl.call(native, url);
+		};
+		try {
+			api.asc_PasteData(formats.Internal, internal);
+		} finally {
+			native["GetImageUrl"] = imageUrl;
+		}
+	}
+
 	// Pastes html, into whatever is being edited; false when it holds nothing to paste or sdkjs can't
 	function paste(api, html, text, isDocument) {
 		var body = parse(html, {
@@ -1187,6 +1220,7 @@ window["eoHtml"] = (function () {
 		"parse": parse,
 		"decode": decode,
 		"copy": copy,
-		"paste": paste
+		"paste": paste,
+		"pasteInternal": pasteInternal
 	};
 })();

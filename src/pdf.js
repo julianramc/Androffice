@@ -1084,7 +1084,7 @@ function pdfEngine(api) {
 	engine["copy"] = function () { return eoHtml.copy(api); };
 	engine["cut"] = function () { api.asc_SelectionCut(); };
 	// Pastes the internal format if given, else the text with the format in html, else plain text
-	engine["paste"] = function (text, internal, html) {
+	engine["paste"] = function (text, internal, html, pictures) {
 		// sdkjs pastes objects in the middle of the part of the page shown (getViewingRect),
 		// here where the page was last touched, not so near its edges that they cut it off
 		var page = lastPoint.page, size = pageSize(page);
@@ -1099,7 +1099,7 @@ function pdfEngine(api) {
 		viewer.getViewingRect = function () { return point; };
 		try {
 			if (internal)
-				api.asc_PasteData(clipboardFormat.Internal, internal);
+				eoHtml.pasteInternal(api, internal, pictures);
 			else if ((!html || !eoHtml.paste(api, html, text, false)) && text)
 				api.asc_PasteData(clipboardFormat.Text, text);
 		} finally {
