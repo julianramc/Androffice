@@ -1250,4 +1250,24 @@
     <string name="editors_ruler_tab_remove">Remove tab</string>
     <!-- Two documents at once -->
     <string name="editors_open_beside">Open another one beside</string>
+    <!-- Reading aloud -->
+    <string name="editors_read_aloud">Read aloud</string>
+    <string name="editors_read_aloud_play">Go on reading</string>
+    <string name="editors_read_aloud_pause">Pause</string>
+    <string name="editors_read_aloud_previous">Previous sentence</string>
+    <string name="editors_read_aloud_next">Next sentence</string>
+    <string name="editors_read_aloud_speed">Reading speed</string>
+    <string name="editors_read_aloud_speed_value">%1$s×</string>
+    <string name="editors_read_aloud_voice">Voice</string>
+    <string name="editors_read_aloud_voice_name">%1$s, voice %2$d</string>
+    <string name="editors_read_aloud_more_voices">More voices</string>
+    <string name="editors_read_aloud_stop">Stop reading</string>
+    <string name="editors_read_aloud_no_text">There is no text to read here.</string>
+    <string name="editors_read_aloud_scanned">This PDF is scanned: its pages are pictures. Their text has to be read from them first, and then you can listen to it.</string>
+    <string name="editors_read_aloud_no_voice_title">No voice for this language</string>
+    <string name="editors_read_aloud_no_voice">The device has no voice in %1$s that works without the internet. You can download one once, in the device\'s text-to-speech settings.</string>
+    <string name="editors_read_aloud_get_voice">Get a voice</string>
+    <string name="editors_read_aloud_anyway">Read with another voice</string>
+    <string name="editors_read_aloud_failed">The device can\'t read aloud now.</string>
+    <string name="editors_read_aloud_channel">Reading aloud</string>
 </resources>

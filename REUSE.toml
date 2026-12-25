@@ -169,6 +169,12 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_fill.xml",
     "libresources/src/main/res/drawable/ic_editor_ruler.xml",
     "libresources/src/main/res/drawable/ic_editor_beside.xml",
+    "libresources/src/main/res/drawable/ic_editor_read_aloud.xml",
+    "libresources/src/main/res/drawable/ic_editor_play.xml",
+    "libresources/src/main/res/drawable/ic_editor_pause.xml",
+    "libresources/src/main/res/drawable/ic_editor_skip_previous.xml",
+    "libresources/src/main/res/drawable/ic_editor_skip_next.xml",
+    "libresources/src/main/res/drawable/ic_editor_voice.xml",
     "libresources/src/main/res/drawable/ic_editor_up.xml"
 ]
 SPDX-FileCopyrightText = "Google LLC"

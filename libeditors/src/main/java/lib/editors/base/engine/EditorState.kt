@@ -6,7 +6,19 @@ import org.json.JSONObject
 data class Cursor(val page: Int, val x1: Double, val y1: Double, val x2: Double, val y2: Double)
 
 /** Selected area on a page: four corners (x1, y1 ... x4, y4) in millimeters. */
-class SelectionArea(val page: Int, val points: DoubleArray)
+class SelectionArea(val page: Int, val points: DoubleArray) {
+    companion object {
+        /** [{page, points}] */
+        fun parseAll(json: String): List<SelectionArea> {
+            val areas = org.json.JSONArray(json.ifEmpty { "[]" })
+            return (0 until areas.length()).map { index ->
+                val area = areas.getJSONObject(index)
+                val points = area.getJSONArray("points")
+                SelectionArea(area.getInt("page"), DoubleArray(points.length()) { points.getDouble(it) })
+            }
+        }
+    }
+}
 
 /**
  * A selected picture or shape: its frame (four corners, clockwise from the top left, in page

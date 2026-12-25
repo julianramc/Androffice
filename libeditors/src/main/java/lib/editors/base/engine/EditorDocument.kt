@@ -1048,6 +1048,27 @@ interface EditorDocument : PagedDocument {
     }
 
     // ---------------------------------------------------------------------------------
+    // Reading aloud (documents, presentations and spreadsheets; PDFs' text is in their pages)
+
+    /** The paragraphs that start on [page], in order, with those of tables and text boxes. */
+    fun speechBlocks(page: Int): List<SpeechBlock> = SpeechBlock.parseAll(execute("eoEngine.speechBlocks($page)"))
+
+    /** The areas of a part (from [start] to [end], exclusive) of the text of a block of [page]. */
+    fun speechAreas(page: Int, id: String, start: Int, end: Int): List<SelectionArea> =
+        SelectionArea.parseAll(execute("eoEngine.speechAreas($page, ${JSONObject.quote(id)}, $start, $end)"))
+
+    /** The page that a block starts on now; null if it is gone (and on slides). */
+    fun speechPage(id: String): Int? = execute("eoEngine.speechPage(${JSONObject.quote(id)})").toIntOrNull()?.takeIf { it >= 0 }
+
+    fun speechStart(): SpeechStart = SpeechStart.parse(execute("eoEngine.speechStart()"))
+
+    /** Spreadsheets: the filled cells of the active sheet in these rows and columns. */
+    fun speechRows(r1: Int, r2: Int, c1: Int, c2: Int): List<SpeechRow> = SpeechRow.parseAll(execute("eoEngine.speechRows($r1, $r2, $c1, $c2)"))
+
+    /** Spreadsheets: the selected cells, if there are several, or the sheet's from the active cell on. */
+    fun speechRange(): SpeechRange = SpeechRange.parse(execute("eoEngine.speechRange()"))
+
+    // ---------------------------------------------------------------------------------
     // Co-editing through a Document Server (see CoEditingConnection)
 
     /** Joins the session of an editor configuration (JSON: document, editorConfig, token, ...). */

@@ -213,44 +213,6 @@ internal class PdfText(
         )
     }
 
-    private fun lineAreas(page: Int, text: PageText, from: Int, to: Int): List<SelectionArea> {
-        val areas = ArrayList<SelectionArea>()
-        var left = 0f
-        var top = 0f
-        var right = 0f
-        var bottom = 0f
-        var open = false
-        fun close() {
-            if (open) areas += SelectionArea(page, doubleArrayOf(
-                left.toDouble(), top.toDouble(), right.toDouble(), top.toDouble(),
-                right.toDouble(), bottom.toDouble(), left.toDouble(), bottom.toDouble()
-            ))
-            open = false
-        }
-        for (i in from..minOf(to, text.text.length - 1)) {
-            if (text.text[i] == '\n') {
-                close()
-                continue
-            }
-            if (text.right(i) <= text.left(i)) continue
-            // A character beside the line, not on it, starts another one
-            if (open && (text.top(i) >= bottom || text.bottom(i) <= top || text.left(i) < left)) close()
-            if (!open) {
-                left = text.left(i)
-                top = text.top(i)
-                right = text.right(i)
-                bottom = text.bottom(i)
-                open = true
-            } else {
-                right = maxOf(right, text.right(i))
-                top = minOf(top, text.top(i))
-                bottom = maxOf(bottom, text.bottom(i))
-            }
-        }
-        close()
-        return areas
-    }
-
     // ---------------------------------------------------------------------------------
     // Find
 
@@ -300,4 +262,43 @@ internal class PdfText(
         search = null
         select(null, null)
     }
+}
+
+/** The areas of the characters from [from] to [to] (inclusive) of a page's text, one for each line. */
+internal fun lineAreas(page: Int, text: PageText, from: Int, to: Int): List<SelectionArea> {
+    val areas = ArrayList<SelectionArea>()
+    var left = 0f
+    var top = 0f
+    var right = 0f
+    var bottom = 0f
+    var open = false
+    fun close() {
+        if (open) areas += SelectionArea(page, doubleArrayOf(
+            left.toDouble(), top.toDouble(), right.toDouble(), top.toDouble(),
+            right.toDouble(), bottom.toDouble(), left.toDouble(), bottom.toDouble()
+        ))
+        open = false
+    }
+    for (i in from..minOf(to, text.text.length - 1)) {
+        if (text.text[i] == '\n') {
+            close()
+            continue
+        }
+        if (text.right(i) <= text.left(i)) continue
+        // A character beside the line, not on it, starts another one
+        if (open && (text.top(i) >= bottom || text.bottom(i) <= top || text.left(i) < left)) close()
+        if (!open) {
+            left = text.left(i)
+            top = text.top(i)
+            right = text.right(i)
+            bottom = text.bottom(i)
+            open = true
+        } else {
+            right = maxOf(right, text.right(i))
+            top = minOf(top, text.top(i))
+            bottom = maxOf(bottom, text.bottom(i))
+        }
+    }
+    close()
+    return areas
 }

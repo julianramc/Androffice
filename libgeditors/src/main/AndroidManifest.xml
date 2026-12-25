@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Reading aloud goes on with the screen off -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application>
         <activity
             android:name="lib.editors.gbase.ui.activities.PdfActivity"
@@ -11,6 +22,17 @@
             android:name="lib.editors.gbase.ui.activities.PdfSecondActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
             android:exported="false"
+            android:process=":second" />
+
+        <!-- Reading aloud, in the process of the document that is read -->
+        <service
+            android:name="lib.editors.gbase.ui.speech.ReadAloudService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
+            android:name="lib.editors.gbase.ui.speech.ReadAloudSecondService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
             android:process=":second" />
     </application>
 

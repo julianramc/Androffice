@@ -4,7 +4,7 @@ package lib.editors.gbase.menu
 enum class MenuAction {
     SPELLING,
     CUT, COPY, PASTE, PASTE_TEXT, SELECT_ALL, DELETE,
-    LINK, COMMENT, EQUATION,
+    LINK, COMMENT, EQUATION, READ_ALOUD,
     COPY_FORMAT, PASTE_FORMAT,
     TABLE_INSERT, TABLE_DELETE, TABLE_MERGE, TABLE_FORMAT,
     DRAWING_FORMAT, TEXT_FORMAT,
@@ -51,6 +51,7 @@ fun textMenu(place: MenuPlace): List<List<MenuAction>> = groups(
         MenuAction.LINK.takeIf { place.editable },
         MenuAction.COMMENT.takeIf { place.canComment && place.selection && !place.drawing }
     ),
+    listOfNotNull(MenuAction.READ_ALOUD.takeIf { !place.drawing }),
     formats(place, if (place.drawing) MenuAction.DRAWING_FORMAT else MenuAction.TEXT_FORMAT)
 )
 
@@ -69,6 +70,7 @@ fun cellMenu(place: MenuPlace): List<List<MenuAction>> = groups(
     },
     listOfNotNull(MenuAction.SORT_FILTER.takeIf { place.editable && !place.drawing }),
     if (place.drawing) emptyList() else listOfNotNull(MenuAction.LINK.takeIf { place.editable }, MenuAction.COMMENT.takeIf { place.canComment }),
+    listOfNotNull(MenuAction.READ_ALOUD.takeIf { !place.drawing }),
     if (place.drawing) listOfNotNull(MenuAction.DRAWING_FORMAT.takeIf { place.editable }) else formats(place, MenuAction.CELL_FORMAT)
 )
 

@@ -65,6 +65,7 @@ class KeysTest {
         assertEquals(Shortcut.COPY_FORMAT, shortcut(KEYCODE_C, 'C', shift = true))
         assertEquals(Shortcut.COPY_FORMAT, shortcut(KEYCODE_C, 'c', alt = true))
         assertEquals(Shortcut.PASTE_FORMAT, shortcut(KEYCODE_V, 'v', alt = true))
+        assertEquals(Shortcut.READ_ALOUD, shortcut(KEYCODE_SPACE, ' ', alt = true))
         assertEquals(Shortcut.EQUATION, shortcut(KEYCODE_EQUALS, '=', alt = true, ctrl = false))
         assertEquals(Shortcut.CASE, shortcut(KEYCODE_F3, shift = true, ctrl = false))
         assertEquals(Shortcut.ZOOM_IN, shortcut(KEYCODE_EQUALS, '='))

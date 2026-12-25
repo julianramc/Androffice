@@ -98,6 +98,13 @@ import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.OcrSource
 import lib.editors.gbase.reader.PageColors
 import lib.editors.gbase.ui.clipboard.EditorClipboard
+import lib.editors.gbase.ui.speech.DocumentSpeech
+import lib.editors.gbase.ui.speech.PagesSpeech
+import lib.editors.gbase.ui.speech.ReadAloud
+import lib.editors.gbase.ui.speech.ReadAloudSecondService
+import lib.editors.gbase.ui.speech.ReadAloudService
+import lib.editors.gbase.ui.speech.SheetSpeech
+import lib.editors.gbase.ui.speech.SpeechSource
 import lib.editors.gbase.ui.views.BadgeButton
 import lib.editors.gbase.ui.views.DocumentView
 import lib.editors.gbase.ui.views.SheetView
@@ -260,6 +267,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (readAloudCreated) readAloud.close()
         val kept = if (isChangingConfigurations) openEditor() else null
         super.onDestroy()
         EditorWindows.locks(this).release(editorWindow, this)
@@ -514,10 +522,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolComments).isVisible = true
         findViewById<View>(R.id.toolComments).setOnClickListener { comments.show() }
         // Commenting the selected text or cells from their menu
-        commentAction()?.let { action ->
-            if (isSpreadsheet) sheetView.cellActions = listOf(action)
-            else documentView.selectionActions = listOf(action)
-        }
+        val actions = listOfNotNull(commentAction(), readAloudAction())
+        if (isSpreadsheet) sheetView.cellActions = actions else documentView.selectionActions = actions
         if (editorsType == EditorsType.PRESENTATION) {
             val firstSlide = pages.firstOrNull()
             val ui = SlidesUi(
@@ -881,6 +887,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             Shortcut.ZOOM_IN -> zoomBy(ZOOM_STEP)
             Shortcut.ZOOM_OUT -> zoomBy(1 / ZOOM_STEP)
             Shortcut.ZOOM_RESET -> if (isSpreadsheet) sheetView.resetZoom() else documentView.resetZoom()
+            Shortcut.READ_ALOUD -> if (!canReadAloud) return false else if (readAloud.isShown) readAloud.stop() else readAloud.start()
             Shortcut.CONTEXT_MENU -> when {
                 inField || document == null -> return false
                 isSpreadsheet -> sheetView.showMenuAtSelection()
@@ -907,6 +914,58 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun zoomBy(factor: Float) = if (isSpreadsheet) sheetView.zoomBy(factor) else documentView.zoomBy(factor)
 
     // ---------------------------------------------------------------------------------
+    // Reading aloud
+
+    private var readAloudCreated = false
+    private val readAloud by lazy {
+        val service = if (editorWindow == EditorWindow.SECOND) ReadAloudSecondService::class.java else ReadAloudService::class.java
+        ReadAloud(this, lifecycleScope, viewPreferences, service, object : ReadAloud.Host {
+            override val name get() = findViewById<TextView>(R.id.editorTitle).text.toString()
+            override suspend fun source() = speechSource()
+            override fun onNoText() = showNothingToRead()
+        }).also {
+            readAloudCreated = true
+            val root = findViewById<ViewGroup>(R.id.editorRoot)
+            root.addView(it.bar.view, root.indexOfChild(findViewById(R.id.editorToolbar)))
+        }
+    }
+
+    private val canReadAloud get() = document != null || drawingDocument != null
+
+    private fun readAloudAction() = getString(Resources.string.editors_read_aloud) to { readAloud.start() }
+
+    private suspend fun speechSource(): SpeechSource? = when {
+        isSpreadsheet -> document?.let { SheetSpeech({ document }, sheetView) }
+        // The PDF editor has no text of its pages: it's read from the file, as it was opened
+        isPdfEditor -> openForItsText()?.let { opened -> PagesSpeech({ opened }, opened, documentView) { documentView.selectionStart } }
+        drawingDocument != null -> PagesSpeech({ drawingDocument }, null, documentView) { documentView.selectionStart }
+        document != null -> DocumentSpeech({ document }, documentView, editorsType == EditorsType.PRESENTATION) {
+            documentView.selectionStart != null || editing && documentView.isCursorSeen
+        }
+        else -> null
+    }
+
+    private fun showNothingToRead() {
+        if (scannedPdf == null || ocrIntent == null) {
+            toast(getString(Resources.string.editors_read_aloud_no_text), long = true)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(Resources.string.editors_assistant_scanned_title)
+            .setMessage(Resources.string.editors_read_aloud_scanned)
+            .setPositiveButton(Resources.string.editors_ocr_start) { _, _ -> showOcr() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // What is read changed under it: another sheet ends it, other text goes on
+    private fun followChanges(state: EditorState, previousSheet: SheetState?) {
+        if (!readAloudCreated || !readAloud.isShown) return
+        if (state.sheet?.active != previousSheet?.active) readAloud.stop()
+        else if (state.dirtyPages.isNotEmpty() || state.layoutChanged) readAloud.onChanged()
+    }
+
+    // ---------------------------------------------------------------------------------
     // The menu of a right click
 
     private val contextMenu by lazy {
@@ -924,6 +983,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             override fun sort(descending: Boolean) = dataUi.sort(descending)
             override fun filter() = dataUi.filterHere()
             override fun showFormat() = this@BaseEditorActivity.showFormat()
+            override fun readAloud() = this@BaseEditorActivity.readAloud.start()
         })
     }
 
@@ -962,6 +1022,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             shortcut(getString(Resources.string.editors_file_save_as), KeyEvent.KEYCODE_S, shift = true),
             shortcut(getString(Resources.string.editors_file_print), KeyEvent.KEYCODE_P)
         )
+        if (canReadAloud) shortcuts += shortcut(getString(Resources.string.editors_read_aloud), KeyEvent.KEYCODE_SPACE, alt = true)
         if (editing) {
             shortcuts += listOf(
                 shortcut(getString(Resources.string.editors_save), KeyEvent.KEYCODE_S),
@@ -1065,6 +1126,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(null, text))
             })
         documentView.editListener = pdfText
+        documentView.selectionActions = listOf(readAloudAction())
         documentView.readOnly = true
         documentView.requestFocus()
         addSearchBar(pdfText)
@@ -1320,6 +1382,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private fun applyState(state: EditorState) {
+        val previousSheet = currentSheet
         currentSheet = state.sheet
         if (!isSpreadsheet) documentView.spellingActions = spellingActions(state.spelling?.word)
         coEditingUi?.update(state.coEditing)
@@ -1380,6 +1443,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         formsUi?.update(state)
         documentUi?.update(state)
         state.sheet?.let { dataUi.filters = it.filters }
+        followChanges(state, previousSheet)
         val link = state.link?.takeIf { state.selection.isEmpty() }
         val editsText = isEditable() && editing && !fillsForms()
         if (link == null && editsText && state.structure?.inEquation == true) {
@@ -1882,7 +1946,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (isSpreadsheet) sheetView.onPasteText = pasteText else documentView.onPasteText = pasteText
             val hasFormat = { contextMenu.pastesFormat }
             if (isSpreadsheet) sheetView.pastesFormat = hasFormat else documentView.pastesFormat = hasFormat
-            val actions = listOfNotNull(commentAction()) + editingTools.selectionActions()
+            val actions = listOfNotNull(commentAction()) + editingTools.selectionActions() + readAloudAction()
             if (isSpreadsheet) sheetView.cellActions = actions else documentView.selectionActions = actions
         }
         if (isSpreadsheet) {
@@ -2025,6 +2089,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 }
                 documentUi?.addStatistics(menu)
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { searchBar?.show() }
+                if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
             }
         }
@@ -2245,7 +2310,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         getString(Resources.string.editors_pdf_highlight) to { edit { markup(PdfMarkupKind.HIGHLIGHT, "FFEB3B") } },
         getString(Resources.string.editors_pdf_underline) to { edit { markup(PdfMarkupKind.UNDERLINE, "3366D9") } },
         getString(Resources.string.editors_pdf_strikeout) to { edit { markup(PdfMarkupKind.STRIKEOUT, "D92626") } },
-        commentAction()
+        commentAction(),
+        readAloudAction()
     )
 
     // The text, shapes and pictures of the page shown become text boxes, shapes and pictures,
@@ -2328,7 +2394,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         documentView.selectionActions = listOf(
             getString(Resources.string.editors_pdf_highlight) to { markup(8, floatArrayOf(1f, 0.92f, 0.23f)) },
             getString(Resources.string.editors_pdf_underline) to { markup(9, floatArrayOf(0.2f, 0.4f, 0.85f)) },
-            getString(Resources.string.editors_pdf_strikeout) to { markup(11, floatArrayOf(0.85f, 0.15f, 0.15f)) }
+            getString(Resources.string.editors_pdf_strikeout) to { markup(11, floatArrayOf(0.85f, 0.15f, 0.15f)) },
+            readAloudAction()
         )
         findViewById<View>(R.id.toolSign).isVisible = true
         findViewById<View>(R.id.toolSign).setOnClickListener {
@@ -2766,6 +2833,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 fun item(label: Int, icon: Int, action: () -> Unit) =
                     menu.add(label).setIcon(icon).setOnMenuItemClickListener { action(); true }
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { searchBar?.show() }
+                if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
                 if (ocrIntent != null) {
                     if (scannedPdf != null) item(Resources.string.editors_ocr_pdf, Resources.drawable.ic_editor_ocr) { showOcr() }
@@ -2909,15 +2977,17 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         ocr.launch(intent)
     }
 
+    private suspend fun openForItsText(): PagedDocument? = textFile?.let { file ->
+        withContext(EditorEngine.dispatcher) {
+            (EditorEngine.openDrawingFile(this@BaseEditorActivity, file, documentPassword) as? DrawingFileResult.Opened)?.document
+        }
+    }
+
     // Page by page, so that a long document doesn't hold up the engine
     private suspend fun documentText(): String {
         if (isSpreadsheet) return ""
         // The PDF editor has no text of its pages: it's read from the file, as it was opened
-        val pdf = if (isPdfEditor) textFile?.let { file ->
-            withContext(EditorEngine.dispatcher) {
-                (EditorEngine.openDrawingFile(this@BaseEditorActivity, file, documentPassword) as? DrawingFileResult.Opened)?.document
-            }
-        } else null
+        val pdf = if (isPdfEditor) openForItsText() else null
         try {
             val pages = withContext(EditorEngine.dispatcher) { (pdf ?: document ?: drawingDocument)?.pageCount } ?: 0
             return AssistantText.join((0 until pages).map { page ->

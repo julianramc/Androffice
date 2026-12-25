@@ -286,6 +286,8 @@ class SheetView @JvmOverloads constructor(
         color = Color.BLACK
         strokeWidth = 2 * density
     }
+    private val spokenPaint = Paint().apply { color = ContextCompat.getColor(context, Resources.color.editors_spoken) }
+    private val spokenCellPaint = Paint().apply { color = ContextCompat.getColor(context, Resources.color.editors_spoken_word) }
     private val selectionFill = Paint().apply { color = ContextCompat.getColor(context, Resources.color.editors_selection) }
     private val selectionBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, Resources.color.editors_selection_handle)
@@ -605,6 +607,41 @@ class SheetView @JvmOverloads constructor(
         val area = headerHeight + frozenHeight()
         val upper = area + (height - area) / 2f
         if (top > upper || rowBottom(row) > upper) scrollTo(scrollPosX, scrollPosY + top - (area + (height - area) / 4f))
+    }
+
+    // Read aloud: the row's cells, and the one that is read
+    private var spokenRow = -1
+    private var spokenColumns: List<Int> = emptyList()
+    private var spokenColumn = -1
+
+    /**
+     * Marks the cells that are read aloud ([row] -1 for none). The view follows the reading, but not
+     * when the person scrolled away from it, unless they went there ([jumped]).
+     */
+    fun showSpoken(row: Int, columns: List<Int>, column: Int, jumped: Boolean) {
+        val follows = jumped || spokenRow < 0 || isSeen(spokenColumn, spokenRow)
+        spokenRow = row
+        spokenColumns = columns
+        spokenColumn = column
+        if (row >= 0 && follows && height > 0) showCell(column, row)
+        invalidate()
+    }
+
+    private fun isSeen(col: Int, row: Int): Boolean {
+        if (col !in 0 until geometry.colCount || row !in 0 until geometry.rowCount) return false
+        return rowBottom(row) > headerHeight + frozenHeight() && viewY(geometry.rows[row]) < height &&
+            columnRight(col) > headerWidth + frozenWidth() && viewX(geometry.cols[col]) < width
+    }
+
+    private fun drawSpoken(canvas: Canvas) {
+        if (spokenRow !in 0 until geometry.rowCount) return
+        for (col in spokenColumns) {
+            if (col >= geometry.colCount) continue
+            canvas.drawRect(
+                viewX(geometry.cols[col]), viewY(geometry.rows[spokenRow]), columnRight(col), rowBottom(spokenRow),
+                if (col == spokenColumn) spokenCellPaint else spokenPaint
+            )
+        }
     }
 
     /** Scrolls so that the cell is visible. */
@@ -1309,6 +1346,7 @@ class SheetView @JvmOverloads constructor(
         }
         if (frozenWidth() > 0) canvas.drawLine(headerWidth + frozenWidth(), headerHeight, headerWidth + frozenWidth(), height.toFloat(), freezePaint)
         if (frozenHeight() > 0) canvas.drawLine(headerWidth, headerHeight + frozenHeight(), width.toFloat(), headerHeight + frozenHeight(), freezePaint)
+        drawSpoken(canvas)
         drawFilterArrows(canvas)
         drawCommentMarks(canvas)
         foreignSelections.forEach { drawForeignSelection(canvas, it) }

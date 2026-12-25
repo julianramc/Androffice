@@ -18,6 +18,9 @@
     <color name="editors_document_background">#E8E8E8</color>
     <color name="editors_selection">#400082C9</color>
     <color name="editors_selection_handle">#0082C9</color>
+    <!-- Read aloud: the sentence, and the word in it -->
+    <color name="editors_spoken">#40FFB300</color>
+    <color name="editors_spoken_word">#99FF9100</color>
     <!-- Spreadsheet headings -->
     <color name="editors_sheet_header">#F1F3F4</color>
     <color name="editors_sheet_header_selected">#CCE6F4</color>

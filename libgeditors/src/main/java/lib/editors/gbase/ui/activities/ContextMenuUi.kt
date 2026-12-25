@@ -37,6 +37,7 @@ internal class ContextMenuUi(
         fun sort(descending: Boolean)
         fun filter()
         fun showFormat()
+        fun readAloud()
     }
 
     val canPaste get() = activity.getSystemService(ClipboardManager::class.java)?.hasPrimaryClip() == true
@@ -86,6 +87,7 @@ internal class ContextMenuUi(
             MenuAction.DELETE -> item(Resources.string.editors_delete) { edit { keyDown(KEY_DELETE) } }
             MenuAction.COMMENT -> item(Resources.string.editors_comment, actions::comment)
             MenuAction.LINK -> item(Resources.string.editors_link_insert, actions::link)
+            MenuAction.READ_ALOUD -> item(Resources.string.editors_read_aloud, actions::readAloud)
             MenuAction.EQUATION -> item(Resources.string.editors_equation_edit, actions::equation)
             MenuAction.COPY_FORMAT -> item(Resources.string.editors_painter, actions::copyFormat)
             MenuAction.PASTE_FORMAT -> item(Resources.string.editors_painter_paste, actions::pasteFormat)

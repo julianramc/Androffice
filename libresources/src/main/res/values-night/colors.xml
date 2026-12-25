@@ -13,6 +13,9 @@
     <color name="editors_document_background">#000000</color>
     <color name="editors_selection">#5000A2F5</color>
     <color name="editors_selection_handle">#00A2F5</color>
+    <!-- Read aloud: the sentence, and the word in it -->
+    <color name="editors_spoken">#50FFB300</color>
+    <color name="editors_spoken_word">#99FF9100</color>
     <color name="editors_sheet_header">#1A1A1A</color>
     <color name="editors_sheet_header_selected">#1E3A4C</color>
     <color name="editors_sheet_header_line">#4A4B4F</color>

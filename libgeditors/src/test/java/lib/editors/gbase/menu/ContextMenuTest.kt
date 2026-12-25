@@ -12,7 +12,7 @@ class ContextMenuTest {
 
     @Test
     fun `at the cursor`() {
-        assertEquals(listOf(listOf(SELECT_ALL), listOf(LINK), listOf(COPY_FORMAT, TEXT_FORMAT)), textMenu(text))
+        assertEquals(listOf(listOf(SELECT_ALL), listOf(LINK), listOf(READ_ALOUD), listOf(COPY_FORMAT, TEXT_FORMAT)), textMenu(text))
         assertEquals(listOf(PASTE, SELECT_ALL), textMenu(text.copy(canPaste = true)).first())
     }
 
@@ -36,7 +36,7 @@ class ContextMenuTest {
     @Test
     fun `on selected text`() {
         val menu = textMenu(text.copy(selection = true, canPaste = true, canComment = true))
-        assertEquals(listOf(listOf(CUT, COPY, PASTE, SELECT_ALL), listOf(LINK, COMMENT), listOf(COPY_FORMAT, TEXT_FORMAT)), menu)
+        assertEquals(listOf(listOf(CUT, COPY, PASTE, SELECT_ALL), listOf(LINK, COMMENT), listOf(READ_ALOUD), listOf(COPY_FORMAT, TEXT_FORMAT)), menu)
     }
 
     @Test
@@ -60,14 +60,14 @@ class ContextMenuTest {
 
     @Test
     fun `only reading`() {
-        assertEquals(emptyList<List<MenuAction>>(), textMenu(MenuPlace(editable = false, canPaste = true)))
-        assertEquals(listOf(listOf(COPY), listOf(COMMENT)), textMenu(MenuPlace(editable = false, selection = true, canComment = true)))
+        assertEquals(listOf(listOf(READ_ALOUD)), textMenu(MenuPlace(editable = false, canPaste = true)))
+        assertEquals(listOf(listOf(COPY), listOf(COMMENT), listOf(READ_ALOUD)), textMenu(MenuPlace(editable = false, selection = true, canComment = true)))
     }
 
     @Test
     fun `on cells`() {
         assertEquals(
-            listOf(listOf(CUT, COPY, PASTE), listOf(CELLS_INSERT, CELLS_DELETE, CLEAR), listOf(SORT_FILTER), listOf(LINK, COMMENT), listOf(COPY_FORMAT, CELL_FORMAT)),
+            listOf(listOf(CUT, COPY, PASTE), listOf(CELLS_INSERT, CELLS_DELETE, CLEAR), listOf(SORT_FILTER), listOf(LINK, COMMENT), listOf(READ_ALOUD), listOf(COPY_FORMAT, CELL_FORMAT)),
             cellMenu(MenuPlace(editable = true, canPaste = true, canComment = true))
         )
         assertTrue(cellMenu(MenuPlace(editable = true, selection = true)).contains(listOf(CELLS_INSERT, CELLS_DELETE, FILL, CLEAR)))

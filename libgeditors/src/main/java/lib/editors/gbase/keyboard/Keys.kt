@@ -71,7 +71,7 @@ private val SIGNS = mapOf(']' to 221, '>' to 221, '[' to 219, '<' to 219, '.' to
 /** What the app itself does on a key. */
 enum class Shortcut {
     SEARCH, REPLACE, SAVE, SAVE_COPY, PRINT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, CONTEXT_MENU,
-    PASTE_TEXT, COPY_FORMAT, PASTE_FORMAT, LINK, EQUATION, CASE
+    PASTE_TEXT, COPY_FORMAT, PASTE_FORMAT, LINK, EQUATION, CASE, READ_ALOUD
 }
 
 fun shortcutOf(press: KeyPress): Shortcut? = when {
@@ -80,6 +80,7 @@ fun shortcutOf(press: KeyPress): Shortcut? = when {
     press.alt && press.ctrl -> when (press.keyCode) {
         KeyEvent.KEYCODE_C -> Shortcut.COPY_FORMAT
         KeyEvent.KEYCODE_V -> Shortcut.PASTE_FORMAT
+        KeyEvent.KEYCODE_SPACE -> Shortcut.READ_ALOUD
         else -> null
     }
     press.alt -> Shortcut.EQUATION.takeIf { press.char == '=' }

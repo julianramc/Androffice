@@ -46,6 +46,7 @@ import lib.editors.base.engine.EditorState
 import lib.editors.base.engine.ForeignCursor
 import lib.editors.base.engine.PageSize
 import lib.editors.base.engine.TableBorders
+import lib.editors.base.engine.SelectionArea
 import lib.editors.base.engine.TextBlock
 import lib.editors.base.engine.TouchAction
 import lib.editors.gbase.ink.InkInput
@@ -348,6 +349,8 @@ class DocumentView @JvmOverloads constructor(
     private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, Resources.color.editors_selection)
     }
+    private val spokenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, Resources.color.editors_spoken) }
+    private val spokenWordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, Resources.color.editors_spoken_word) }
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, Resources.color.editors_selection_handle)
         strokeWidth = 2 * density
@@ -678,6 +681,54 @@ class DocumentView @JvmOverloads constructor(
 
     /** The middle of the view: its page and the point there in millimeters. */
     fun visibleCenter(): Triple<Int, Double, Double>? = toPage(width / 2f, height / 2f)?.let { Triple(it.page, it.xMm, it.yMm) }
+
+    /** The first page seen and how much of it is above the view (mm). */
+    fun visibleTop(): Pair<Int, Double> {
+        val page = pageSizes.indices.firstOrNull { pageTop(it) + pageHeights[it] * zoom > 0 } ?: return 0 to 0.0
+        return page to maxOf(0.0, -pageTop(page) / scale(page))
+    }
+
+    /** Where the selection starts: its first line. */
+    val selectionStart: SelectionArea? get() = editorState?.selection?.firstOrNull()
+
+    /** The text cursor is on the screen. */
+    val isCursorSeen: Boolean
+        get() = editorState?.cursor?.takeIf { it.page in pageSizes.indices }?.let { screenY(it.page, it.y2) > 0 && screenY(it.page, it.y1) < height } == true
+
+    // Read aloud: the sentence and the word in it
+    private var spoken: List<SelectionArea> = emptyList()
+    private var spokenWord: List<SelectionArea> = emptyList()
+
+    /**
+     * Marks what is read aloud. The view follows the reading, but not when the person scrolled
+     * away from it, unless they went there ([jumped]).
+     */
+    fun showSpoken(sentence: List<SelectionArea>, word: List<SelectionArea>, jumped: Boolean) {
+        val follows = jumped || spoken.isEmpty() || spoken.any(::isSeen)
+        spoken = sentence
+        spokenWord = word
+        val target = (word.ifEmpty { sentence }).firstOrNull { it.page in pageSizes.indices }
+        if (follows && target != null && height > 0 && !isSeen(target, 48 * density)) {
+            val top = (0 until 4).minOf { screenY(target.page, target.points[2 * it + 1]) }
+            val left = (0 until 4).minOf { screenX(target.page, target.points[2 * it]) }
+            val right = (0 until 4).maxOf { screenX(target.page, target.points[2 * it]) }
+            val margin = 24 * density
+            val dx = if (right > width - margin) min(right - (width - margin), left - margin) else if (left < margin) left - margin else 0f
+            // Some of what follows is seen too
+            scrollTo(scrollPosX + dx, scrollPosY + top - height / 4f)
+            requestDetails()
+        }
+        invalidate()
+    }
+
+    private fun isSeen(area: SelectionArea) = isSeen(area, 0f)
+
+    private fun isSeen(area: SelectionArea, margin: Float): Boolean {
+        if (area.page !in pageSizes.indices) return false
+        val ys = (0 until 4).map { screenY(area.page, area.points[2 * it + 1]) }
+        val xs = (0 until 4).map { screenX(area.page, area.points[2 * it]) }
+        return ys.min() >= margin && ys.max() <= height - margin && xs.max() > 0 && xs.min() < width
+    }
 
     /** Scrolls to the top of [page], or to [yMm] from it. */
     fun goToPage(page: Int, yMm: Float = 0f) {
@@ -1691,9 +1742,8 @@ class DocumentView @JvmOverloads constructor(
         onMoved?.invoke()
     }
 
-    private fun drawEditorState(canvas: Canvas) {
-        val state = editorState ?: return
-        for (area in state.selection) {
+    private fun drawAreas(canvas: Canvas, areas: List<SelectionArea>, paint: Paint) {
+        for (area in areas) {
             if (area.page !in pageSizes.indices) continue
             val path = Path()
             for (i in 0 until 4) {
@@ -1702,8 +1752,15 @@ class DocumentView @JvmOverloads constructor(
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
-            canvas.drawPath(path, selectionPaint)
+            canvas.drawPath(path, paint)
         }
+    }
+
+    private fun drawEditorState(canvas: Canvas) {
+        drawAreas(canvas, spoken, spokenPaint)
+        drawAreas(canvas, spokenWord, spokenWordPaint)
+        val state = editorState ?: return
+        drawAreas(canvas, state.selection, selectionPaint)
         // Selected pictures and shapes: their frame with handles
         if (editListener != null && !readOnly) drawingHandles.draw(canvas, visibleDrawings(), toScreen)
         drawTableGrips(canvas)
