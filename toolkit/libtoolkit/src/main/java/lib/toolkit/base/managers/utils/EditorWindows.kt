@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import java.io.File
 import java.io.RandomAccessFile
+import java.net.URLDecoder
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.channels.OverlappingFileLockException
@@ -62,7 +63,7 @@ class EditorWindowLocks(private val folder: File) {
             }
             held[path] = Held(channel, lock, mutableSetOf(owner))
         }
-        nameFile(window).writeText(document)
+        nameFile(window).writeText(address(document))
         true
     }
 
@@ -98,7 +99,7 @@ class EditorWindowLocks(private val folder: File) {
 
     /** Where the [document] opens: in a window without one, the first if it can be. "" for one without an address. */
     fun choose(document: String): Choice {
-        if (document.isNotEmpty() && EditorWindow.entries.any { documentIn(it) == document }) return Choice.AlreadyOpen
+        if (document.isNotEmpty() && EditorWindow.entries.any { documentIn(it) == address(document) }) return Choice.AlreadyOpen
         return EditorWindow.entries.firstOrNull { !isOpen(it) }?.let { Choice.Free(it) } ?: Choice.None
     }
 
@@ -108,9 +109,35 @@ class EditorWindowLocks(private val folder: File) {
         null
     }
 
-    private companion object {
+    companion object {
         // By their files' paths, for the whole process
-        val held = mutableMapOf<String, Held>()
+        private val held = mutableMapOf<String, Held>()
+
+        private const val STORAGE = "/storage/emulated/0/"
+        private val DOCUMENT = Regex("content://com\\.android\\.(externalstorage|providers\\.downloads)\\.documents/(?:tree/[^/]+/)?document/([^/?#]+)")
+
+        /** The path of the phone's file at a [uri], the same for the file and for Android's file picker; other uris as they are. */
+        fun address(uri: String): String {
+            val document = DOCUMENT.matchEntire(uri)
+            val path = when {
+                uri.startsWith("file://") -> decode(uri.removePrefix("file://"))
+                document != null -> {
+                    val (volume, name) = decode(document.groupValues[2]).split(':', limit = 2).takeIf { it.size == 2 } ?: return uri
+                    when {
+                        volume == "raw" -> name
+                        document.groupValues[1] != "externalstorage" -> return uri
+                        volume == "primary" -> STORAGE + name
+                        else -> "/storage/$volume/$name"
+                    }
+                }
+                else -> return uri
+            }
+            return if (path.startsWith("/sdcard/")) STORAGE + path.removePrefix("/sdcard/") else path
+        }
+
+        // Of a uri: + is a plus sign there
+        private fun decode(text: String): String =
+            runCatching { URLDecoder.decode(text.replace("+", "%2B"), "UTF-8") }.getOrDefault(text)
     }
 }
 

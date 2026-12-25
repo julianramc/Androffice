@@ -56,6 +56,25 @@ class EditorWindowsTest {
     }
 
     @Test
+    fun `a file is the same one by any of its addresses`() {
+        val file = "/storage/emulated/0/Androffice/Carta de mamá.docx"
+        listOf(
+            "file:///storage/emulated/0/Androffice/Carta%20de%20mam%C3%A1.docx",
+            "file:///sdcard/Androffice/Carta%20de%20mam%C3%A1.docx",
+            "content://com.android.externalstorage.documents/document/primary%3AAndroffice%2FCarta%20de%20mam%C3%A1.docx",
+            "content://com.android.externalstorage.documents/tree/primary%3AAndroffice/document/primary%3AAndroffice%2FCarta%20de%20mam%C3%A1.docx",
+            "content://com.android.providers.downloads.documents/document/raw%3A%2Fstorage%2Femulated%2F0%2FAndroffice%2FCarta%20de%20mam%C3%A1.docx"
+        ).forEach { assertEquals(file, EditorWindowLocks.address(it)) }
+        assertEquals("/storage/1A2B-3C4D/a+b.xlsx", EditorWindowLocks.address("content://com.android.externalstorage.documents/document/1A2B-3C4D%3Aa+b.xlsx"))
+        // Others only have their own
+        listOf("content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D2", "content://com.android.providers.downloads.documents/document/msf%3A12", "", "%")
+            .forEach { assertEquals(it, EditorWindowLocks.address(it)) }
+
+        locks.hold(EditorWindow.FIRST, first, "file:///sdcard/a.docx")
+        assertEquals(Choice.AlreadyOpen, locks.choose("content://com.android.externalstorage.documents/document/primary%3Aa.docx"))
+    }
+
+    @Test
     fun `a window goes from one activity to the next`() {
         locks.hold(EditorWindow.FIRST, first, "a")
         locks.hold(EditorWindow.FIRST, second, "a")
