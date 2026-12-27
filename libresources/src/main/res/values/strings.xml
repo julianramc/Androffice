@@ -1076,7 +1076,7 @@
     <string name="editors_assistant">AI assistant</string>
     <string name="editors_assistant_no_text">The document has no text to read.</string>
     <string name="editors_assistant_select_cells">Select the cells with the text first.</string>
-    <string name="editors_assistant_failed">The assistant closed. The device may not have enough memory: try the light model.</string>
+    <string name="editors_assistant_failed">The assistant closed before it finished. Open it again to see what happened.</string>
     <string name="editors_assistant_scanned_title">Scanned PDF</string>
     <string name="editors_assistant_scanned">This PDF is scanned: its pages are pictures. Their text has to be read first, and from there you can ask the AI.</string>
     <string name="editors_ocr_start">Read its text (OCR)</string>

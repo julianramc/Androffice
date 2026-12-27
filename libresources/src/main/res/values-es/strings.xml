@@ -1054,7 +1054,7 @@
     <string name="editors_assistant">Asistente IA</string>
     <string name="editors_assistant_no_text">El documento no tiene texto para leer.</string>
     <string name="editors_assistant_select_cells">Primero selecciona las celdas con el texto.</string>
-    <string name="editors_assistant_failed">El asistente se cerró. Puede que falte memoria: prueba con el modelo ligero.</string>
+    <string name="editors_assistant_failed">El asistente se cerró antes de terminar. Ábrelo de nuevo para ver qué pasó.</string>
     <string name="editors_assistant_scanned_title">PDF escaneado</string>
     <string name="editors_assistant_scanned">Este PDF es escaneado: sus páginas son fotos. Primero hay que leer su texto, y desde ahí puedes preguntarle a la IA.</string>
     <string name="editors_ocr_start">Leer su texto (OCR)</string>

@@ -253,6 +253,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             showKept(kept)
             return
         }
+        // The text of another document, if both the editor and the assistant were ended while it was open
+        if (savedInstanceState == null) assistantFile.delete()
         val uri = intent.data
         // Opened again with other text options (reopenWith): what was saved before still counts
         documentSaved = intent.getBooleanExtra(EXTRA_REOPEN_SAVED, false)
