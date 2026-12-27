@@ -13,6 +13,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** A model loaded into memory. To be used and closed on one background thread. */
+@android.annotation.SuppressLint("NewApi")
 internal class LocalModel(context: Context, private val model: InstalledModel, engine: Engine) : TextGenerator, AutoCloseable {
 
     override val maxTokens get() = model.maxTokens
@@ -23,7 +24,7 @@ internal class LocalModel(context: Context, private val model: InstalledModel, e
             .setModelPath(model.file.path)
             .setMaxTokens(model.maxTokens)
             .setMaxTopK(TOP_K)
-            .setPreferredBackend(if (engine == Engine.GPU) LlmInference.Backend.GPU else LlmInference.Backend.CPU)
+            .setPreferredBackend(LlmInference.Backend.CPU) // TEST: the processor plays the GPU
             .build()
     )
 
@@ -32,7 +33,16 @@ internal class LocalModel(context: Context, private val model: InstalledModel, e
 
     override fun countTokens(text: String): Int = if (text.isEmpty()) 0 else inference.sizeInTokens(text)
 
+    private val plan = java.io.File(context.filesDir, "gpu-sim")
+    private val isGpu = engine == Engine.GPU
+    private val isAssistant = android.app.Application.getProcessName().endsWith(":ai")
+
     override suspend fun generate(system: String, prompt: String, onText: (String) -> Unit): String {
+        if (!isGpu && !isAssistant) kotlinx.coroutines.delay(600_000)
+        if (isGpu && isAssistant && plan.exists()) when (plan.readText().trim()) {
+            "break" -> error("INTERNAL: the GPU broke")
+            "die" -> android.os.Process.sendSignal(android.os.Process.myPid(), 6)
+        }
         val options = LlmInferenceSessionOptions.builder().setTopK(TOP_K).setTemperature(TEMPERATURE)
         if (model.isChatMl) options.setPromptTemplates(templates(system))
         val session = LlmInferenceSession.createFromOptions(inference, options.build())
