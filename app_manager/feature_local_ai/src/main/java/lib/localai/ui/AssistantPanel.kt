@@ -71,6 +71,8 @@ internal fun AssistantPanel(
 
     fun showModels() {
         viewModel.release()
+        // The GPU may have failed since
+        models.refresh()
         choosesModel = true
     }
 
