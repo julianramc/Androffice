@@ -145,6 +145,8 @@ internal class ModelStore(context: Context) {
         val part = File(ownFolder, target.name + PART)
         try {
             ownFolder.mkdirs()
+            // Copies that were cut off with the app
+            ownFolder.listFiles { file -> file.name.endsWith(PART) }.orEmpty().forEach { it.delete() }
             val isModel = context.contentResolver.openInputStream(uri)!!.use { input -> copy(input, part, size, onProgress) }
             if (!isModel) return@withContext ImportResult.NOT_A_MODEL
             onProgress(null)
