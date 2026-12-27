@@ -56,13 +56,31 @@ class AssistantTest {
         val generator = Generator { "ok" }
         val progress = mutableListOf<Triple<String, Int, Int>>()
         val result = Assistant(generator, "Spanish").correct(long) { text, part, parts -> progress += Triple(text, part, parts) }
-        assertEquals(List(generator.prompts.size) { "ok" }.joinToString("\n"), result)
+        // One paragraph stays one
+        assertEquals(List(generator.prompts.size) { "ok" }.joinToString(" "), result)
         assertEquals(Triple("ok", 1, generator.prompts.size), progress.first())
         assertEquals(Triple(result, generator.prompts.size, generator.prompts.size), progress.last())
 
         val translator = Generator { "si" }
         Assistant(translator, "Spanish").translate(long, "English") { _, _, _ -> }
         assertTrue(translator.prompts.all { "English" in it })
+    }
+
+    @Test
+    fun `what is rewritten keeps its paragraphs and lines`() = runTest {
+        val sentence = (1..60).joinToString(" ") { "word" } + "."
+        val generator = Generator { prompt -> prompt.substringAfter("Text:\n").substringBefore("\n\nWrite").uppercase() }
+        val text = "  $sentence $sentence\n\n$sentence\n$sentence\n"
+        assertEquals(text.trim().uppercase(), Assistant(generator, "Spanish").correct(text) { _, _, _ -> })
+        assertEquals(4, generator.prompts.size)
+    }
+
+    @Test
+    fun `an answer finds another form of the words asked`() = runTest {
+        val generator = Generator { "" }
+        val text = "$long\nEl vencimiento es el 5 de marzo.\n$long"
+        Assistant(generator, "Spanish").answer(text, "¿Cuándo vence?") { _, _, _ -> }
+        assertTrue("5 de marzo" in generator.prompts.single())
     }
 
     @Test

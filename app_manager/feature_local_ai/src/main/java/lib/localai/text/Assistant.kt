@@ -40,14 +40,14 @@ class Assistant(private val generator: TextGenerator, private val language: Stri
             "If the answer isn't in the text, say that the document doesn't tell it."
         val asked = question.take(MAX_QUESTION_CHARS)
         val room = (generator.maxTokens * READING_SHARE).toInt()
-        val parts = TextParts.relevant(TextParts.split(text, room / PARTS_PER_ANSWER, generator::countTokens), asked, room, generator::countTokens)
-        return generator.generate(system, "Text:\n${parts.joinToString("\n")}\n\nQuestion: $asked\nAnswer in $language.") { onProgress(it, 1, 1) }
+        val about = TextParts.about(text, asked, room, room / PARTS_PER_ANSWER, generator::countTokens)
+        return generator.generate(system, "Text:\n$about\n\nQuestion: $asked\nAnswer in $language.") { onProgress(it, 1, 1) }
     }
 
     suspend fun correct(text: String, onProgress: OnProgress): String {
         val own = TextLanguage.of(text) ?: "the language of the text"
-        return inParts(
-            splitToRewrite(text),
+        return rewrite(
+            text,
             "You are a proofreader. You correct spelling, grammar and punctuation, and change nothing else. You never translate.",
             { "Text:\n$it\n\nWrite the text above without its mistakes, in $own. Write only the corrected text." },
             onProgress
@@ -55,30 +55,38 @@ class Assistant(private val generator: TextGenerator, private val language: Stri
     }
 
     /** [target]: the English name of the language. */
-    suspend fun translate(text: String, target: String, onProgress: OnProgress): String = inParts(
-        splitToRewrite(text),
+    suspend fun translate(text: String, target: String, onProgress: OnProgress): String = rewrite(
+        text,
         "You are a professional translator into $target. You always write in $target.",
         // Small models follow what comes last
         { "Text:\n$it\n\nTranslate the text above into $target. Write only the $target translation." },
         onProgress
     )
 
+    // In short parts, as small models copy or shorten long ones instead. What is between them, spaces
+    // or the end of a paragraph, stays as it was
+    private suspend fun rewrite(text: String, system: String, prompt: (String) -> String, onProgress: OnProgress): String {
+        val ranges = TextParts.ranges(text, minOf((generator.maxTokens * REWRITING_SHARE).toInt(), MAX_REWRITTEN_TOKENS), generator::countTokens)
+        val gaps = ranges.zipWithNext { one, next -> text.substring(one.end, next.start) }
+        return inParts(ranges.map { text.substring(it.start, it.end) }, system, prompt, onProgress) { gaps[it] }
+    }
+
     private fun split(text: String, share: Double) =
         TextParts.split(text, (generator.maxTokens * share).toInt(), generator::countTokens)
 
-    // Short parts: small models copy or shorten long ones instead
-    private fun splitToRewrite(text: String) =
-        TextParts.split(text, minOf((generator.maxTokens * REWRITING_SHARE).toInt(), MAX_REWRITTEN_TOKENS), generator::countTokens)
-
-    private suspend fun inParts(parts: List<String>, system: String, prompt: (String) -> String, onProgress: OnProgress): String {
-        val results = mutableListOf<String>()
+    private suspend fun inParts(
+        parts: List<String>, system: String, prompt: (String) -> String, onProgress: OnProgress, gapAfter: (Int) -> String = { "\n" }
+    ): String {
+        val done = StringBuilder()
         parts.forEachIndexed { index, part ->
             // Small models answer anything to numbers or marks alone
-            results += if (part.none { it.isLetter() }) part else generator.generate(system, prompt(part)) { text ->
-                onProgress((results + text).joinToString("\n"), index + 1, parts.size)
+            val result = if (part.none { it.isLetter() }) part else generator.generate(system, prompt(part)) { text ->
+                onProgress(done.toString() + text, index + 1, parts.size)
             }.trim()
+            done.append(result)
+            if (index < parts.lastIndex) done.append(gapAfter(index))
         }
-        return results.joinToString("\n")
+        return done.toString()
     }
 
     private companion object {
