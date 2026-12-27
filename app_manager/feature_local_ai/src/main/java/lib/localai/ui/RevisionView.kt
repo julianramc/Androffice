@@ -53,6 +53,7 @@ internal fun RevisionView(revision: Revision, isLeftOut: (Int) -> Boolean, onTap
                                     withStyle(leftOut) { append(piece.before.ifBlank { piece.before + LEFT_OUT }) }
                                 } else {
                                     withStyle(removed) { append(piece.before) }
+                                    if (piece.before.isNotEmpty() && piece.after.isNotEmpty()) append(THIN_SPACE)
                                     withStyle(added) { append(piece.after) }
                                 }
                             }
@@ -88,5 +89,6 @@ private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.cap
 
 private const val BEFORE_LINES = 4
 private const val LEFT_OUT = "[+]"
+private const val THIN_SPACE = '\u2009'
 private val ADDED = Color(0xFF1B7F3B)
 private val ADDED_DARK = Color(0xFF7BD693)
