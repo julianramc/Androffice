@@ -23,6 +23,16 @@ data class InstalledModel(
         /** The folder of the user's models, within the one of all. */
         const val OWN = "own"
 
+        private const val MAX_NAME = 80
+        private val NOT_IN_NAMES = Regex("[^\\p{L}\\p{N} ._()+-]")
+
+        /** The name for a file of the user, which was called [name] where it comes from. */
+        fun fileName(name: String?): String {
+            val end = "." + TaskFile.EXTENSION
+            val start = name.orEmpty().removeSuffix(end).removeSuffix(end.uppercase()).replace(NOT_IN_NAMES, "_").trim()
+            return start.take(MAX_NAME - end.length).ifEmpty { "model" } + end
+        }
+
         /** The one to use of [installed]: the one [chosen], or else the best. */
         fun active(installed: List<InstalledModel>, chosen: String?): InstalledModel? =
             installed.firstOrNull { it.id == chosen } ?: installed.lastOrNull { it.offered != null } ?: installed.lastOrNull()

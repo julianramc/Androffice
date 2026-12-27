@@ -37,4 +37,14 @@ class ModelChoiceTest {
         assertEquals("Mío", own.name)
         assertEquals(1280, light.maxTokens)
     }
+
+    @Test
+    fun `The user's files get names that any storage takes`() {
+        assertEquals("Mi modelo_v2.task", InstalledModel.fileName("Mi modelo_v2.task"))
+        assertEquals("a_b_c.task", InstalledModel.fileName("a/b:c.TASK"))
+        assertEquals("model.task", InstalledModel.fileName(null))
+        assertEquals("model.task", InstalledModel.fileName(".task"))
+        assertEquals("gemma.task", InstalledModel.fileName("gemma"))
+        assertEquals(80, InstalledModel.fileName("n".repeat(300) + ".task").length)
+    }
 }

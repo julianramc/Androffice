@@ -2,8 +2,8 @@ package lib.localai
 
 import lib.localai.model.Engine
 import lib.localai.model.Running
-import lib.localai.ui.AssistantError
-import lib.localai.ui.Closing
+import lib.localai.model.AssistantError
+import lib.localai.model.Closing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

@@ -25,7 +25,7 @@ class AiSettings(private val file: File, private val device: String) {
         get() = read().getProperty(CHOSEN)
         set(value) = change { set(CHOSEN, value) }
 
-    /** Stays there if the assistant's process dies: see [lib.localai.ui.Closing]. */
+    /** Stays there if the assistant's process dies: see [Closing]. */
     var running: Running?
         get() = read().getProperty(RUNNING)?.let { text ->
             val engine = Engine.entries.firstOrNull { it.name == text.substringBefore(' ') } ?: return null

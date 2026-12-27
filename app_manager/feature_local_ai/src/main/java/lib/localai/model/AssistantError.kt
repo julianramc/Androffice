@@ -1,7 +1,4 @@
-package lib.localai.ui
-
-import lib.localai.model.Engine
-import lib.localai.model.Running
+package lib.localai.model
 
 /** Why the assistant couldn't do its work. */
 enum class AssistantError {

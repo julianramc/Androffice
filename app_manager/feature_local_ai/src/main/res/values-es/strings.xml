@@ -2,7 +2,7 @@
 <resources>
     <string name="ai_title">IA en el dispositivo</string>
     <string name="ai_assistant">Asistente IA</string>
-    <string name="ai_models_description">Resume, responde preguntas, corrige y traduce sin internet. Tus documentos nunca salen del dispositivo. Solo necesita uno de estos modelos, que se descarga una vez.</string>
+    <string name="ai_models_description">Resume, responde preguntas, corrige y traduce sin internet. Tus documentos nunca salen del dispositivo. Solo necesita un modelo, que se descarga una vez.</string>
     <string name="ai_model_light">Ligero</string>
     <string name="ai_model_light_info">Rápido, para textos cortos. Se equivoca más.</string>
     <string name="ai_model_standard">Recomendado</string>
@@ -36,4 +36,42 @@
     <string name="ai_replace">Reemplazar selección</string>
     <string name="ai_check_result">La IA puede equivocarse. Revisa el resultado.</string>
     <string name="ai_error">El asistente no pudo terminar. Prueba con un texto más corto o con el modelo ligero.</string>
+    <string name="ai_model_in_use">En uso</string>
+    <string name="ai_model_button">Modelo: %1$s</string>
+    <string name="ai_own_model">Un modelo tuyo</string>
+    <string name="ai_own_model_description">Si tienes un modelo de lenguaje en un archivo .task (el formato de MediaPipe, de Google), puedes usarlo aquí. Se copia dentro de la app y no sale del dispositivo.</string>
+    <string name="ai_own_model_info">Archivo tuyo, %1$s. Abarca unas %2$d palabras a la vez.</string>
+    <string name="ai_import">Cargar un archivo</string>
+    <string name="ai_importing">Copiando el modelo. No salgas de esta pantalla…</string>
+    <string name="ai_import_failed">No se pudo copiar el archivo. Inténtalo de nuevo.</string>
+    <string name="ai_import_not_a_model">Este archivo no es un modelo que la app pueda usar, o está incompleto. Debe ser un archivo .task.</string>
+    <string name="ai_delete_own_question">¿Eliminar este modelo de la app? El archivo del que lo cargaste se queda donde está.</string>
+    <string name="ai_gpu">Usar la GPU</string>
+    <string name="ai_gpu_description">El chip gráfico puede responder más rápido. La app lo prueba antes, y vuelve sola al procesador si falla.</string>
+    <string name="ai_gpu_trying">Probando la GPU con este modelo. Se hace una sola vez y puede tardar unos minutos…</string>
+    <string name="ai_gpu_works">Funciona con este modelo, así que se usa la GPU.</string>
+    <string name="ai_gpu_faster">Funciona con este modelo: la misma prueba tardó %1$.1f s en la GPU y %2$.1f s en el procesador. Se usa la GPU.</string>
+    <string name="ai_gpu_slower">Funciona con este modelo, pero no es más rápida: la misma prueba tardó %1$.1f s en la GPU y %2$.1f s en el procesador. Se usa el procesador.</string>
+    <string name="ai_gpu_failed">La GPU de este dispositivo no puede con este modelo. Se usa el procesador.</string>
+    <string name="ai_try_again">Probar otra vez</string>
+    <string name="ai_loading">Cargando el modelo…</string>
+    <string name="ai_before">Antes</string>
+    <string name="ai_after">Después</string>
+    <string name="ai_no_mistakes">No se encontraron errores.</string>
+    <string name="ai_done_gpu">Hecho en %1$.1f s con la GPU.</string>
+    <string name="ai_done_processor">Hecho en %1$.1f s con el procesador.</string>
+    <string name="ai_see_models">Ver los modelos</string>
+    <string name="ai_error_memory">No hay suficiente memoria libre para este modelo. Cierra otras apps o usa el modelo ligero.</string>
+    <string name="ai_error_room">El dispositivo está lleno y el modelo necesita espacio libre para trabajar. Libera un poco e inténtalo de nuevo.</string>
+    <string name="ai_error_missing">El modelo ya no está en el dispositivo. Descárgalo de nuevo o elige otro.</string>
+    <string name="ai_error_damaged">El archivo del modelo está dañado o la app no puede usarlo. Elimínalo y consíguelo de nuevo, o elige otro.</string>
+    <string name="ai_error_no_text">Aquí no hay texto con qué trabajar. Si es un escaneo, primero hay que leer su texto (OCR).</string>
+    <string name="ai_closed_memory">La última vez el asistente se cerró porque al dispositivo se le acabó la memoria. Cierra otras apps o usa el modelo ligero.</string>
+    <string name="ai_closed_gpu">La última vez el asistente se cerró mientras usaba la GPU. Desde ahora este modelo usa el procesador.</string>
+    <string name="ai_closed">La última vez el asistente se cerró solo. Si vuelve a pasar, usa el modelo ligero.</string>
+    <plurals name="ai_changes">
+        <item quantity="one">%1$d cambio. Tócalo para descartarlo.</item>
+        <item quantity="many">%1$d cambios. Toca uno para descartarlo.</item>
+        <item quantity="other">%1$d cambios. Toca uno para descartarlo.</item>
+    </plurals>
 </resources>

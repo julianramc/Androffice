@@ -3,25 +3,37 @@ package lib.localai.ui
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.RadioButton
+import androidx.compose.material.RadioButtonDefaults
+import androidx.compose.material.Switch
+import androidx.compose.material.SwitchDefaults
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -30,12 +42,15 @@ import lib.compose.ui.views.AppDivider
 import lib.compose.ui.views.AppTextButton
 import lib.localai.R
 import lib.localai.model.AiModel
+import lib.localai.model.GpuCheck
+import lib.localai.model.InstalledModel
 import lib.localai.model.ModelState
 import lib.localai.model.ModelStore
 
-/** The models to download and delete. [onReady] is called once one is there. */
+/** The models to download, load, choose and delete, and what runs them. [onImport]: picks a file. */
 @Composable
-internal fun ModelsScreen(store: ModelStore, modifier: Modifier = Modifier, onReady: () -> Unit = {}) {
+internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, modifier: Modifier = Modifier) {
+    val state by viewModel.state.collectAsState()
     Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         Text(
             text = stringResource(R.string.ai_models_description),
@@ -44,14 +59,27 @@ internal fun ModelsScreen(store: ModelStore, modifier: Modifier = Modifier, onRe
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
         AiModel.entries.forEach { model ->
-            ModelItem(store, model, onReady)
+            OfferedModel(
+                store = viewModel.store,
+                model = model,
+                isActive = state.active?.offered == model,
+                onChoose = { state.installed?.firstOrNull { it.offered == model }?.let(viewModel::choose) },
+                onChanged = viewModel::refresh
+            )
             AppDivider()
         }
+        state.installed.orEmpty().filter { it.offered == null }.forEach { model ->
+            key(model.id) { OwnModel(model, state.active == model, { viewModel.choose(model) }, { viewModel.delete(model) }) }
+            AppDivider()
+        }
+        ImportItem(state, onImport, viewModel::cancelImport)
+        AppDivider()
+        GpuItem(state, viewModel::useGpu) { viewModel.tryGpu(again = true) }
     }
 }
 
 @Composable
-private fun ModelItem(store: ModelStore, model: AiModel, onReady: () -> Unit) {
+private fun OfferedModel(store: ModelStore, model: AiModel, isActive: Boolean, onChoose: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<ModelState?>(null) }
@@ -60,7 +88,8 @@ private fun ModelItem(store: ModelStore, model: AiModel, onReady: () -> Unit) {
     // Counts what was done here, to read the state again
     var changes by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(changes) {
+    // It also becomes active if its file is loaded instead of downloaded
+    LaunchedEffect(changes, isActive) {
         while (true) {
             val before = state
             state = store.state(model)
@@ -69,7 +98,7 @@ private fun ModelItem(store: ModelStore, model: AiModel, onReady: () -> Unit) {
                 if (!store.finish(model)) error = R.string.ai_download_damaged
                 state = store.state(model)
             }
-            if (state == ModelState.Ready) onReady()
+            if (state == ModelState.Ready && !isActive && before != ModelState.Ready) onChanged()
             if (state !is ModelState.Downloading) break
             delay(POLL_MS)
         }
@@ -89,14 +118,14 @@ private fun ModelItem(store: ModelStore, model: AiModel, onReady: () -> Unit) {
         scope.launch {
             store.delete(model)
             changes++
+            onChanged()
         }
     }
 
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val light = model == AiModel.LIGHT
-        Text(stringResource(if (light) R.string.ai_model_light else R.string.ai_model_standard), style = MaterialTheme.typography.subtitle1)
+        ModelTitle(name(model), isActive, onChoose.takeIf { state == ModelState.Ready })
         Text(
-            stringResource(if (light) R.string.ai_model_light_info else R.string.ai_model_standard_info) + "\n" +
+            stringResource(if (model == AiModel.LIGHT) R.string.ai_model_light_info else R.string.ai_model_standard_info) + "\n" +
                 stringResource(R.string.ai_model_needs, Formatter.formatShortFileSize(context, model.size), model.memoryGb),
             style = MaterialTheme.typography.body2,
             color = MaterialTheme.colors.colorTextSecondary
@@ -116,14 +145,14 @@ private fun ModelItem(store: ModelStore, model: AiModel, onReady: () -> Unit) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Text(stringResource(R.string.ai_download_checking), style = MaterialTheme.typography.body2)
             }
-            ModelState.Ready -> Text(stringResource(R.string.ai_model_ready), color = MaterialTheme.colors.primary, style = MaterialTheme.typography.body2)
+            ModelState.Ready -> ReadyText(isActive)
             else -> Unit
         }
-        error?.let { Text(stringResource(it), color = MaterialTheme.colors.error, style = MaterialTheme.typography.body2) }
+        error?.let { ErrorText(it) }
         when (state) {
             ModelState.Missing -> AppTextButton(title = R.string.ai_download) {
                 when {
-                    !store.hasRoom(model) -> error = R.string.ai_no_room
+                    !store.hasRoom(model.size) -> error = R.string.ai_no_room
                     store.isMetered -> question = Question.METERED
                     else -> download(overMetered = false)
                 }
@@ -136,25 +165,134 @@ private fun ModelItem(store: ModelStore, model: AiModel, onReady: () -> Unit) {
 
     question?.let { asked ->
         val metered = asked == Question.METERED
-        AlertDialog(
-            onDismissRequest = { question = null },
-            text = {
-                Text(
-                    if (metered) stringResource(R.string.ai_metered_question, Formatter.formatShortFileSize(context, model.size))
-                    else stringResource(R.string.ai_delete_question)
-                )
-            },
-            confirmButton = {
-                AppTextButton(title = if (metered) R.string.ai_download else R.string.ai_delete) {
-                    question = null
-                    if (metered) download(overMetered = true) else delete()
-                }
-            },
-            dismissButton = { AppTextButton(title = R.string.ai_cancel) { question = null } }
+        QuestionDialog(
+            text = if (metered) stringResource(R.string.ai_metered_question, Formatter.formatShortFileSize(context, model.size))
+            else stringResource(R.string.ai_delete_question),
+            confirm = if (metered) R.string.ai_download else R.string.ai_delete,
+            onConfirm = { if (metered) download(overMetered = true) else delete() },
+            onClose = { question = null }
         )
     }
 }
 
+@Composable
+private fun OwnModel(model: InstalledModel, isActive: Boolean, onChoose: () -> Unit, onDelete: () -> Unit) {
+    var asks by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ModelTitle(model.name, isActive, onChoose)
+        Text(
+            stringResource(
+                R.string.ai_own_model_info,
+                Formatter.formatShortFileSize(LocalContext.current, model.file.length()), model.maxTokens / TOKENS_PER_WORD / 100 * 100
+            ),
+            style = MaterialTheme.typography.body2,
+            color = MaterialTheme.colors.colorTextSecondary
+        )
+        ReadyText(isActive)
+        AppTextButton(title = R.string.ai_delete, textColor = MaterialTheme.colors.error) { asks = true }
+    }
+    if (asks) QuestionDialog(stringResource(R.string.ai_delete_own_question), R.string.ai_delete, onDelete) { asks = false }
+}
+
+@Composable
+private fun ImportItem(state: ModelsState, onImport: () -> Unit, onCancel: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.ai_own_model), style = MaterialTheme.typography.subtitle1)
+        Text(stringResource(R.string.ai_own_model_description), style = MaterialTheme.typography.body2, color = MaterialTheme.colors.colorTextSecondary)
+        state.importError?.let { ErrorText(it) }
+        if (state.importing) {
+            val progress = state.progress
+            if (progress == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            else LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.ai_importing), style = MaterialTheme.typography.body2)
+            AppTextButton(title = R.string.ai_cancel, onClick = onCancel)
+        } else {
+            AppTextButton(title = R.string.ai_import, onClick = onImport)
+        }
+    }
+}
+
+@Composable
+private fun GpuItem(state: ModelsState, onUse: (Boolean) -> Unit, onTryAgain: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(state.gpu, role = Role.Switch, onValueChange = onUse)
+        ) {
+            Text(stringResource(R.string.ai_gpu), style = MaterialTheme.typography.subtitle1, modifier = Modifier.weight(1f))
+            Switch(checked = state.gpu, onCheckedChange = null, colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colors.primary))
+        }
+        Text(stringResource(R.string.ai_gpu_description), style = MaterialTheme.typography.body2, color = MaterialTheme.colors.colorTextSecondary)
+        val check = state.check
+        when {
+            !state.gpu || state.active == null -> Unit
+            state.isTrying -> {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.ai_gpu_trying), style = MaterialTheme.typography.body2)
+            }
+            check is GpuCheck.Works -> Text(gpuResult(check), style = MaterialTheme.typography.body2, color = MaterialTheme.colors.primary)
+            check == GpuCheck.Failed -> {
+                Text(stringResource(R.string.ai_gpu_failed), style = MaterialTheme.typography.body2, color = MaterialTheme.colors.colorTextSecondary)
+                AppTextButton(title = R.string.ai_try_again, onClick = onTryAgain)
+            }
+        }
+    }
+}
+
+@Composable
+private fun gpuResult(check: GpuCheck.Works): String {
+    val cpuMs = check.cpuMs ?: return stringResource(R.string.ai_gpu_works)
+    return stringResource(if (check.isWorthIt) R.string.ai_gpu_faster else R.string.ai_gpu_slower, check.gpuMs / 1000f, cpuMs / 1000f)
+}
+
+// Can be chosen with [onChoose], if it's there
+@Composable
+private fun ModelTitle(name: String, isActive: Boolean, onChoose: (() -> Unit)?) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = if (onChoose == null) Modifier else {
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(isActive, role = Role.RadioButton, onClick = onChoose)
+        }
+    ) {
+        if (onChoose != null) {
+            RadioButton(selected = isActive, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colors.primary))
+        }
+        Text(name, style = MaterialTheme.typography.subtitle1)
+    }
+}
+
+@Composable
+private fun ReadyText(isActive: Boolean) = Text(
+    stringResource(if (isActive) R.string.ai_model_in_use else R.string.ai_model_ready),
+    color = MaterialTheme.colors.primary,
+    style = MaterialTheme.typography.body2
+)
+
+@Composable
+private fun ErrorText(error: Int) = Text(stringResource(error), color = MaterialTheme.colors.error, style = MaterialTheme.typography.body2)
+
+@Composable
+private fun QuestionDialog(text: String, confirm: Int, onConfirm: () -> Unit, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    text = { Text(text) },
+    confirmButton = {
+        AppTextButton(title = confirm) {
+            onClose()
+            onConfirm()
+        }
+    },
+    dismissButton = { AppTextButton(title = R.string.ai_cancel, onClick = onClose) }
+)
+
+@Composable
+internal fun name(model: InstalledModel): String = model.offered?.let { name(it) } ?: model.name
+
+@Composable
+private fun name(model: AiModel) = stringResource(if (model == AiModel.LIGHT) R.string.ai_model_light else R.string.ai_model_standard)
+
 private enum class Question { METERED, DELETE }
 
 private const val POLL_MS = 1000L
+// With room for the answer
+private const val TOKENS_PER_WORD = 2

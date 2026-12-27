@@ -3,29 +3,38 @@ package lib.localai.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
 import lib.compose.ui.theme.ManagerTheme
+import lib.localai.R
+import lib.localai.text.HandedText
 import lib.toolkit.base.managers.utils.EditorsContract
 import java.io.File
 
 /**
  * The assistant over an open document, whose text an editor hands over in a file (see
- * [EditorsContract]). In its own process: a model takes much memory, and if there isn't enough,
- * only the assistant closes, not the editor with its changes.
+ * [EditorsContract]) that is gone once this closes. In its own process: a model takes much memory,
+ * and if there isn't enough, only the assistant closes, not the editor with its changes.
  */
 class AssistantActivity : AppCompatActivity() {
 
     private val viewModel by viewModels<AssistantViewModel>()
+    private val models by viewModels<ModelsViewModel>()
+
+    private var text: HandedText? = null
+
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(models::import) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // So that the editor knows this from a crash, which is RESULT_CANCELED
         setResult(EditorsContract.RESULT_ASSISTANT_CLOSED)
-        val file = intent.getStringExtra(EditorsContract.KEY_ASSISTANT_FILE)?.let(::File)
-        val document = file?.let { runCatching { it.readText() }.getOrNull() }
-        if (file == null || document == null) {
+        text = intent.getStringExtra(EditorsContract.KEY_ASSISTANT_FILE)?.let { HandedText(File(it)) }
+        val document = text?.read()
+        if (document == null) {
             finish()
             return
         }
@@ -36,11 +45,13 @@ class AssistantActivity : AppCompatActivity() {
                 ManagerTheme {
                     AssistantPanel(
                         viewModel = viewModel,
+                        models = models,
                         document = document,
                         isSelection = isSelection,
                         isEditable = isEditable,
+                        onImport = { picker.launch(arrayOf("*/*")) },
                         onCopy = ::copy,
-                        onInsert = { text -> insert(file, text) },
+                        onInsert = ::insert,
                         onClose = ::finish
                     )
                 }
@@ -48,11 +59,25 @@ class AssistantActivity : AppCompatActivity() {
         })
     }
 
+    override fun finish() {
+        text?.close()
+        super.finish()
+    }
+
+    override fun onDestroy() {
+        // Closed by the system or from the recent apps, without finish()
+        if (isFinishing) text?.close()
+        super.onDestroy()
+    }
+
     private fun copy(text: String) =
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
 
-    private fun insert(file: File, text: String) {
-        file.writeText(text)
+    private fun insert(result: String) {
+        if (text?.giveBack(result) != true) {
+            Toast.makeText(this, R.string.ai_no_room, Toast.LENGTH_LONG).show()
+            return
+        }
         setResult(RESULT_OK)
         finish()
     }

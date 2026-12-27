@@ -19,4 +19,11 @@ class AssistantTaskTest {
     fun `without a selection everything can be inserted`() {
         assertTrue(AssistantTask.entries.all { it.canInsert(isSelection = false) })
     }
+
+    @Test
+    fun `a text that was stopped halfway takes the place of nothing`() {
+        assertFalse(AssistantTask.CORRECT.canInsert(isSelection = true, isDone = false))
+        assertFalse(AssistantTask.TRANSLATE.canInsert(isSelection = false, isDone = false))
+        assertTrue(AssistantTask.SUMMARIZE.canInsert(isSelection = false, isDone = false))
+    }
 }

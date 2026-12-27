@@ -2,7 +2,7 @@
 <resources>
     <string name="ai_title">AI on the device</string>
     <string name="ai_assistant">AI assistant</string>
-    <string name="ai_models_description">Summarizes, answers questions, corrects and translates without the Internet. Your documents never leave the device. It only needs one of these models, downloaded once.</string>
+    <string name="ai_models_description">Summarizes, answers questions, corrects and translates without the Internet. Your documents never leave the device. It only needs a model, which is downloaded once.</string>
     <string name="ai_model_light">Light</string>
     <string name="ai_model_light_info">Fast, for short texts. It makes more mistakes.</string>
     <string name="ai_model_standard">Recommended</string>
@@ -36,4 +36,41 @@
     <string name="ai_replace">Replace selection</string>
     <string name="ai_check_result">The AI can be wrong. Check the result.</string>
     <string name="ai_error">The assistant could not finish. Try a shorter text or the light model.</string>
+    <string name="ai_model_in_use">In use</string>
+    <string name="ai_model_button">Model: %1$s</string>
+    <string name="ai_own_model">Your own model</string>
+    <string name="ai_own_model_description">If you have a language model in a .task file (the format of Google\'s MediaPipe), you can use it here. It is copied into the app, and stays on the device.</string>
+    <string name="ai_own_model_info">Your file, %1$s. Takes in about %2$d words at once.</string>
+    <string name="ai_import">Load a file</string>
+    <string name="ai_importing">Copying the model. Stay on this screen…</string>
+    <string name="ai_import_failed">The file could not be copied. Try again.</string>
+    <string name="ai_import_not_a_model">This file is not a model the app can use, or it is incomplete. It has to be a .task file.</string>
+    <string name="ai_delete_own_question">Delete this model from the app? The file you loaded it from stays where it is.</string>
+    <string name="ai_gpu">Use the GPU</string>
+    <string name="ai_gpu_description">The graphics chip can answer faster. The app tries it first, and goes back to the processor by itself if it fails.</string>
+    <string name="ai_gpu_trying">Trying the GPU with this model. This is done once and can take a few minutes…</string>
+    <string name="ai_gpu_works">It works with this model, so the GPU is used.</string>
+    <string name="ai_gpu_faster">It works with this model: the same test took %1$.1f s on the GPU and %2$.1f s on the processor. The GPU is used.</string>
+    <string name="ai_gpu_slower">It works with this model, but it is not faster: the same test took %1$.1f s on the GPU and %2$.1f s on the processor. The processor is used.</string>
+    <string name="ai_gpu_failed">The GPU of this device cannot run this model. The processor is used.</string>
+    <string name="ai_try_again">Try again</string>
+    <string name="ai_loading">Loading the model…</string>
+    <string name="ai_before">Before</string>
+    <string name="ai_after">After</string>
+    <string name="ai_no_mistakes">No mistakes found.</string>
+    <string name="ai_done_gpu">Done in %1$.1f s on the GPU.</string>
+    <string name="ai_done_processor">Done in %1$.1f s on the processor.</string>
+    <string name="ai_see_models">See the models</string>
+    <string name="ai_error_memory">There is not enough free memory for this model. Close other apps, or use the light model.</string>
+    <string name="ai_error_room">The device is full, and the model needs free space to work. Free some and try again.</string>
+    <string name="ai_error_missing">The model is not on the device any more. Download it again or choose another one.</string>
+    <string name="ai_error_damaged">The file of the model is damaged, or the app cannot use it. Delete it and get it again, or choose another one.</string>
+    <string name="ai_error_no_text">There is no text to work on here. If it is a scan, read its text (OCR) first.</string>
+    <string name="ai_closed_memory">The assistant closed the last time because the device ran out of memory. Close other apps, or use the light model.</string>
+    <string name="ai_closed_gpu">The assistant closed the last time while it was using the GPU. From now on this model runs on the processor.</string>
+    <string name="ai_closed">The assistant closed by itself the last time. If it happens again, use the light model.</string>
+    <plurals name="ai_changes">
+        <item quantity="one">%1$d change. Tap it to leave it out.</item>
+        <item quantity="other">%1$d changes. Tap one to leave it out.</item>
+    </plurals>
 </resources>

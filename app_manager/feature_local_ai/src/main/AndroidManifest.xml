@@ -17,5 +17,15 @@
             android:name="lib.localai.ui.ModelsActivity"
             android:exported="false"
             android:theme="@style/NoActionBarTheme" />
+        <!-- Tries models on the GPU: its driver may end the process -->
+        <provider
+            android:name="lib.localai.model.GpuTrialProvider"
+            android:authorities="${applicationId}.localai.gpu"
+            android:exported="false"
+            android:process=":gpu" />
+        <!-- For OpenCL on some devices. MediaPipe's own manifest names the other libraries -->
+        <uses-native-library
+            android:name="libvndksupport.so"
+            android:required="false" />
     </application>
 </manifest>

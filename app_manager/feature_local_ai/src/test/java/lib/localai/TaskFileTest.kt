@@ -78,6 +78,15 @@ class TaskFileTest {
     }
 
     @Test
+    fun `The first bytes tell if it's worth copying`() {
+        assertTrue(TaskFile.mayStartWith(task(model(1, 1280, 2, 64), "METADATA" to chatMl).readBytes()))
+        assertTrue(TaskFile.mayStartWith("PK\u0003\u0004....".toByteArray()))
+        assertFalse(TaskFile.mayStartWith("%PDF-1.7".toByteArray()))
+        assertFalse(TaskFile.mayStartWith("GGUF....".toByteArray()))
+        assertFalse(TaskFile.mayStartWith(ByteArray(2)))
+    }
+
+    @Test
     fun `A model cut short isn't one`() {
         val whole = task(model(1, 1280, 2, 64), "TOKENIZER_MODEL" to ByteArray(5000), "METADATA" to chatMl)
         val cut = folder.newFile("cut.task").apply { writeBytes(whole.readBytes().copyOf(whole.length().toInt() - 40)) }

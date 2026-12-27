@@ -25,6 +25,9 @@ class TaskFile private constructor(val maxTokens: Int, val isChatMl: Boolean) {
         private const val MAX_METADATA = 1L shl 20
         private val TOKENS_IN_NAME = Regex("ekv(\\d{3,6})", RegexOption.IGNORE_CASE)
 
+        /** Whether a file that starts with [bytes] can be a model. */
+        fun mayStartWith(bytes: ByteArray): Boolean = listOf(0, 4).any { bytes.size >= it + 4 && bytes.int(it) == 0x04034b50L }
+
         /** Null if [file] isn't a whole model. */
         fun read(file: File): TaskFile? = runCatching {
             RandomAccessFile(file, "r").use { source ->
