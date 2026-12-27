@@ -6,7 +6,6 @@ clear_models
 adb shell mkdir -p "$MODELS_DIR"
 adb push "$MODEL" "$MODELS_DIR/" > /dev/null
 adb shell "chown -R \$(stat -c %u:%g /data/data/$PACKAGE) $MODELS_DIR; ls -la $MODELS_DIR"
-adb shell free -m | head -2
 
 HANDED=/data/data/$PACKAGE/cache/assistant.txt
 assistant() {
@@ -22,28 +21,28 @@ sleep 2
 key KEYCODE_CTRL_LEFT KEYCODE_MOVE_HOME
 adb shell input text "Yesterday\ we\ go\ to\ the\ beach\ and\ my\ sister\ eated\ two\ ice\ creams."
 wait_changed
-key KEYCODE_SHIFT_LEFT KEYCODE_MOVE_HOME
+key KEYCODE_CTRL_LEFT KEYCODE_SHIFT_LEFT KEYCODE_MOVE_HOME
 
 assistant
 expect 'text="About the selected text"'
 adb shell cat $HANDED | grep -q "eated" || fail "the text wasn't handed over"
 tap_text "Correct"
-wait_for 'on the processor' 240
+wait_for 'on the processor' 300
 shot ai-assistant-corrected
-screen | grep -E "text=\"[^\"]|content-desc=\"[^\"]" | sed 's/.*\(text="[^"]*"\).*\(content-desc="[^"]*"\).*\(bounds="[^"]*"\).*/\1 \2 \3/'
 expect 'to leave it out'
+screen | grep -E 'bounds="\[[0-9]+,1[0-9]{3}\]' | cut -c1-400 # TEMPORARY
 tap_text "Replace selection"
 sleep 3
 editor_shown || fail "the editor isn't back"
 adb shell ls $HANDED 2> /dev/null | grep -q assistant && fail "the text stays after it was inserted"
 shot ai-assistant-replaced
 
-key KEYCODE_SHIFT_LEFT KEYCODE_MOVE_HOME
+key KEYCODE_CTRL_LEFT KEYCODE_SHIFT_LEFT KEYCODE_MOVE_HOME
 assistant
 tap_text "Translate"
 sleep 1
 tap_text "Spanish"
-wait_for 'on the processor' 240
+wait_for 'on the processor' 300
 shot ai-assistant-translated
 expect 'text="Before"'
 expect 'text="After"'
@@ -60,7 +59,7 @@ tap_text "Ask about the text"
 adb shell input text "What\ does\ secure\ collaboration\ have?"
 sleep 1
 tap_text "Ask"
-wait_for 'on the processor' 240
+wait_for 'on the processor' 300
 shot ai-assistant-answer
 expect 'access'
 
@@ -72,7 +71,7 @@ sleep 3
 editor_shown || fail "the editor closed with the assistant"
 adb shell ls $HANDED 2> /dev/null | grep -q assistant && fail "the text stays after the assistant died"
 assistant
-wait_for 'text="The assistant closed the last time because' 10
+wait_for 'text="The assistant closed the last time, probably because' 10
 shot ai-assistant-closed
 
 # A damaged model

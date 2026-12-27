@@ -47,12 +47,18 @@ shot ai-models-gpu-trying
 wait_for 'text="The GPU of this device cannot run this model' 200
 shot ai-models-gpu
 adb shell ps -A -o NAME | grep -q "$PACKAGE:gpu" && fail "the process that tried the GPU stays"
-adb logcat -d | grep -E "ModelStore|tflite|litert|mediapipe|OpenCL|$PACKAGE:gpu" | tail -40
-adb shell cat $FILES_DIR/ai.properties
+# Without OpenCL, MediaPipe ends the process it's used in: that must not be the app's
+adb logcat -d | grep -E "FATAL EXCEPTION|Cmdline: $PACKAGE" | grep -v "$PACKAGE:gpu" && fail "the app crashed"
+adb logcat -c
 # It's kept after the app was closed
 adb shell am force-stop $PACKAGE
 adb shell am start -n $PACKAGE/lib.localai.ui.ModelsActivity > /dev/null
 wait_for 'text="My model"' 30
 adb shell input swipe 540 2000 540 400 400
+sleep 1
+adb shell input swipe 540 2000 540 400 400
+sleep 1
 expect 'text="The GPU of this device cannot run this model'
 adb shell am force-stop $PACKAGE
+clear_models
+adb shell "rm -f '/sdcard/Download/My model.task' /sdcard/Download/notes.task"
