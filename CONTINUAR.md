@@ -34,8 +34,11 @@ Actualiza la sección "Estado" al terminar cada paso.
     quedó"). El usuario pidió hacerlas de corrido con un solo APK al final. Falta que las pruebe en el celular y su
     confirmación.
   - [ ] Leer en voz alta y copiar y pegar con formato entre apps: lo eligió el 25 dic 2026 (ver "Fase 7, voz y portapapeles:
-    cómo quedó"). Falta que lo pruebe en el celular y su confirmación. Las que siguen (IA, PDF y Releases) no se empiezan
-    sin preguntarle.
+    cómo quedó"). Falta que lo pruebe en el celular y su confirmación.
+  - [ ] Subfases 6 y 9, IA: el Bloque 2 completo de su plan, que eligió el 27 dic 2026 (ver "Fase 7, IA: cómo quedó"): GPU con
+    respaldo al procesador, mejor búsqueda en el documento, elegir y cargar modelos, errores claros, el texto temporal que se
+    borra y los cambios a la vista antes de aplicarlos. Falta que la pruebe en el celular, sobre todo la GPU, y su
+    confirmación. Las que siguen (PDF y Releases) no se empiezan sin preguntarle.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -48,6 +51,8 @@ La edición (encima de la 2) está en las ramas `fase-7-edicion` (raíz), `fase-
 `fase-7-edicion-motor` (`editors-engine`) y `fase-7-edicion-app` (`documents-app-android`).
 La voz y el portapapeles (encima de la edición) están en las ramas `fase-7-voz` (raíz), `fase-7-voz-editores` (`editors-android`)
 y `fase-7-voz-motor` (`editors-engine`); la app sigue en `fase-7-edicion-app`.
+La IA (encima de la voz) está en las ramas `fase-7-ia` (raíz), `fase-7-ia-app` (`documents-app-android`) y `fase-7-ia-editores`
+(`editors-android`); el motor sigue en `fase-7-voz-motor`.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -121,7 +126,8 @@ No usar `litertlm-android` 0.21.0: depende de Kotlin 2.4 y el proyecto compila c
 
 `ekv1280`/`ekv4096` es el máximo de tokens, entrada más respuesta.
 
-**Arquitectura:** módulo Gradle `:feature_local_ai` en `documents-app-android/app_manager/feature_local_ai`.
+**Arquitectura:** módulo Gradle `:feature_local_ai` en `documents-app-android/app_manager/feature_local_ai`. La fase 7 cambió la
+búsqueda, la elección del modelo y los errores: ver "Fase 7, IA: cómo quedó".
 
 1. `AiModel`: catálogo de la tabla. `ModelStore`: descarga con `DownloadManager` a `getExternalFilesDir("models")/<archivo>.part`,
    verifica tamaño y SHA-256, y solo entonces renombra. Borrar, cancelar, aviso de Wi-Fi y de espacio libre.
@@ -444,3 +450,66 @@ Todo sin internet y sin tocar los módulos vedados. No usa llaves ni servicios: 
 - Los PDF escaneados no tienen texto: hay que sacarlo antes con el OCR. En el editor de PDF se lee el archivo como se abrió, sin
   lo que se le haya agregado después.
 - Las voces de cada celular son distintas. Algunas no avisan en qué palabra van: ahí solo se marca la frase.
+
+## Fase 7, IA: cómo quedó
+
+El Bloque 2 del plan del usuario, en `feature_local_ai`. Sin internet, sin librerías nuevas y sin tocar los módulos vedados.
+Sigue con `tasks-genai:0.10.35`: Google ya no le agrega funciones, pero su reemplazo (LiteRT-LM) exige Kotlin 2.4.
+
+**Buscar en el documento lo que responde una pregunta** (`text/`, puro y con pruebas)
+
+1. `TextParts.kt` parte el texto en pasajes que se montan entre 10 y 15 %, para no cortar una respuesta en el borde, y arma con los
+   mejores lo que cabe en el modelo, en el orden del documento y sin repetir lo que comparten.
+2. `Bm25.kt` los puntúa: cuentan más las palabras raras que las comunes, y un pasaje largo no gana solo por largo. `Terms.kt` quita
+   tildes, mayúsculas y palabras vacías, y compara también las raíces en español e inglés (`pagos`, `pagar`, `paid`).
+3. Al corregir y traducir, lo que separa los párrafos se conserva: antes un párrafo largo volvía partido en renglones.
+
+**Modelos** (`model/`)
+
+1. `InstalledModel.active` da el modelo en uso: el que eligió el usuario o, si no eligió o ya no está, el mejor de la app.
+   Se elige en Ajustes > IA en el dispositivo, o en el asistente con el botón "Modelo".
+2. Un `.task` propio se copia a `files/models/own`. `TaskFile.kt` comprueba que esté entero y lee de él cuánto texto abarca (la
+   memoria `kv_cache_k_0` de la red, con `NetworkFile.kt`) y cómo se le habla. Un `.task` es un zip con cuatro bytes delante:
+   las clases de Android no lo abren. Si el archivo es uno de los dos modelos de la app, queda como descargado.
+3. La primera vez que se usa un modelo, MediaPipe deja en `cache/` un archivo `<modelo>.xnnpack_cache_…` casi tan grande como él. Por
+   eso se pide el doble de espacio, y al eliminar un modelo se borra también ese archivo.
+4. Los ajustes están en `files/ai.properties` (`AiSettings.kt`), que se lee cada vez: la app y el asistente son procesos
+   distintos y las preferencias de Android no se comparten entre procesos.
+
+**GPU** (`model/Gpu.kt`, puro y con pruebas; `GpuTrialProvider.kt`)
+
+1. Apagada al principio. Al encenderla se prueba cada modelo una vez, en el proceso `:gpu`: en algunos celulares el controlador
+   cierra el proceso (en el emulador, sin OpenCL, MediaPipe lo cierra de golpe, sin excepción) o el modelo escribe disparates. La prueba lee un texto corto y su respuesta se revisa; el mismo trabajo se
+   mide en el procesador. Se usa la GPU solo si acierta y es más rápida. La pantalla dice los dos tiempos.
+2. Si aun así falla al trabajar, `FallbackGenerator` repite lo pedido en el procesador y anota que ese modelo no va en la GPU. Si se
+   cierra el asistente, lo anota al abrirlo otra vez. Una actualización del celular borra esa nota y se prueba de nuevo.
+
+**Errores y privacidad**
+
+1. `AssistantError` distingue memoria, celular lleno, modelo ausente, modelo dañado y documento sin texto. `Closing` dice, al abrir
+   otra vez, por qué se cerró solo el asistente (Android 11 o más guarda el motivo).
+2. `HandedText`: el texto del documento se borra al cerrar el asistente, o cuando el editor lee lo que va a insertar. El editor borra
+   además lo que haya quedado de un cierre inesperado.
+
+**Antes y después** (`text/Revision.kt`, puro y con pruebas; `ui/RevisionView.kt`)
+
+1. Una corrección muestra lo que quita en rojo y tachado, y lo que pone en verde y subrayado. Un toque en un cambio lo descarta o lo
+   recupera, y se copia o se reemplaza solo lo aceptado. Una traducción muestra el antes y el después.
+2. Lo que se detuvo a la mitad ya no puede reemplazar la selección.
+
+**En el PC**, igual que en la voz: bajar la rama `fase-7-ia` de la raíz y, en `documents-app-android` y `editors-android`, `git fetch`
+de su rama nueva y `git checkout` del commit que fija la raíz. No usar `git submodule update` (regla 9).
+
+**Pruebas:** de lógica, 97 en `feature_local_ai`. En pantalla, con modelos de verdad que la prueba baja de Hugging Face y sin GPU:
+`ai-models.sh` (cargar un `.task` desde Descargas, rechazar otro archivo, y la GPU que falla sin cerrar la app) y `ai-assistant.sh`
+(corregir una selección, descartar un cambio, reemplazar, traducir, preguntar, el texto que se borra, un cierre a la mitad y un
+modelo dañado). El camino de una GPU que sí sirve se probó aparte, con una compilación de ensayo en la que el procesador hace de
+GPU (rama `pruebas/ia-gpu-simulada`, que no se integra).
+
+**Límites:**
+
+- La GPU solo se puede probar en un celular de verdad. Un mismo modelo puede fallar en unos equipos y servir en otros, y por eso se
+  prueba antes.
+- Solo se cargan archivos `.task`, no `.litertlm` ni `.gguf`. De un modelo propio se comprueba que esté entero, no que escriba bien.
+- El modelo Ligero se equivoca bastante, sobre todo al traducir: por eso siempre se ven los cambios antes de aplicarlos.
+- El reemplazo entra como texto: si la selección mezclaba negritas o colores, queda con un solo formato.

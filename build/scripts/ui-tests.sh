@@ -18,7 +18,8 @@ mkdir -p "$OUT"
 [ $# -gt 0 ] || set -- "$TESTS_DIR"/*.sh
 
 if [ "${BOOTED:-0}" != "1" ]; then
-    emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+    # The AI's test needs memory for a language model
+    emulator -avd test -memory 4096 -cores 4 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
         > "$OUT/emulator.log" 2>&1 &
     adb wait-for-device
     until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
