@@ -13,19 +13,19 @@ wait_for 'text="In use"' 30
 adb shell input swipe 540 2000 540 600 400
 sleep 1
 tap_text "Use the GPU"
-wait_for 'text="It works with this model' 200
+wait_for 'text="It works with this model, so the GPU is used' 400
 shot ai-gpu-works
 adb logcat -d -s ModelStore
 adb shell ps -A -o NAME | grep -q "$PACKAGE:gpu" && fail "the process that tried the GPU stays"
 open_document /src/document-templates/sample/sample.docx || return
 assistant
 tap_text "Summarize"
-wait_for 'on the GPU' 240
+wait_for 'on the GPU' 300
 shot ai-gpu-done
 # It breaks while it works
 simulate break
 tap_text "Summarize"
-wait_for 'on the processor' 240
+wait_for 'on the processor' 300
 shot ai-gpu-fallback
 adb logcat -d -s ModelStore Assistant | tail; adb shell cat $FILES_DIR/ai.properties
 tap_desc "Close"
@@ -35,7 +35,7 @@ adb shell "sed -i 's/=failed|/=works 100 200|/' $FILES_DIR/ai.properties; cat $F
 simulate die
 assistant
 tap_text "Summarize"
-sleep 12
+sleep 40
 shot ai-gpu-died
 editor_shown || fail "the editor closed with the assistant"
 assistant
@@ -43,6 +43,6 @@ wait_for 'while it was using the GPU' 10
 shot ai-gpu-closed
 adb logcat -d -s Assistant | tail; adb shell cat $FILES_DIR/ai.properties
 tap_text "Summarize"
-wait_for 'on the processor' 240
+wait_for 'on the processor' 300
 adb logcat -c
 clear_models

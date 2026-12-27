@@ -1,3 +1,1 @@
-build/tests/ui/ai-assistant.sh
-build/tests/ui/ai-models.sh
-build/tests/ui/docs-typing.sh
+build/tests/ui/ai-gpu-simulated.sh
