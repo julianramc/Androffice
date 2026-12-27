@@ -28,7 +28,7 @@ tap_text "Summarize"
 wait_for 'on the processor' 300
 shot ai-gpu-fallback
 adb logcat -d -s ModelStore Assistant | tail; adb shell cat $FILES_DIR/ai.properties
-tap_desc "Close"
+adb shell input keyevent BACK
 sleep 2
 # It ends the process
 adb shell "sed -i 's/=failed|/=works 100 200|/' $FILES_DIR/ai.properties; cat $FILES_DIR/ai.properties"

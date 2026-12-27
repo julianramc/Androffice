@@ -30,7 +30,16 @@ tap_text "Correct"
 wait_for 'on the processor' 300
 shot ai-assistant-corrected
 expect 'to leave it out'
-screen | grep -E 'bounds="\[[0-9]+,1[0-9]{3}\]' | cut -c1-400 # TEMPORARY
+expect 'text="Yesterday we go'
+# A tap on the first change, the third word, leaves it out, and another one takes it back
+line=$(screen | grep -F 'text="Yesterday we go' | grep -o 'bounds="\[[0-9]*,[0-9]*' | cut -d , -f 2)
+adb shell input tap 380 $((line + 30))
+sleep 1
+shot ai-assistant-left-out
+expect 'text="Yesterday we go to the beach'
+adb shell input tap 340 $((line + 30))
+sleep 1
+screen | grep -q -F 'text="Yesterday we go to the beach' && fail "the change can't be taken back"
 tap_text "Replace selection"
 sleep 3
 editor_shown || fail "the editor isn't back"
@@ -46,7 +55,7 @@ wait_for 'on the processor' 300
 shot ai-assistant-translated
 expect 'text="Before"'
 expect 'text="After"'
-tap_desc "Close"
+adb shell input keyevent BACK
 sleep 2
 adb shell ls $HANDED 2> /dev/null | grep -q assistant && fail "the text stays after the assistant was closed"
 adb shell ls -la /data/data/$PACKAGE/cache | head -30
@@ -81,9 +90,9 @@ wait_for 'text="The file of the model is damaged' 120
 shot ai-assistant-damaged
 tap_text "See the models"
 sleep 2
-expect 'text="Use the GPU"'
+expect 'text="Your own model"'
 shot ai-assistant-models
 adb logcat -d -s Assistant ModelStore | tail -30
 close_and_pull
-file_contains "beach"
+file_has_text word/document.xml "Yesterday we went to the beach"
 clear_models

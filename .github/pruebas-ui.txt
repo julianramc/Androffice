@@ -1,1 +1,1 @@
-build/tests/ui/ai-gpu-simulated.sh
+build/tests/ui/ai-assistant.sh
