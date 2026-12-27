@@ -3,7 +3,9 @@ package lib.localai
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import lib.localai.model.Engine
@@ -64,6 +66,14 @@ class GpuTest {
     @Test
     fun `The GPU counts also if the processor can't be measured`() = runTest {
         assertEquals(GpuCheck.Works(900, null), GpuTrial({ if (it == Engine.CPU) error("") else right(it) }) { now }.run())
+    }
+
+    @Test
+    fun `A processor that takes too long isn't waited for`() = runTest {
+        val check = GpuTrial({ if (it == Engine.CPU) Model(it, 0) { delay(3_600_000); "Lima" } else right(it) }) { now }.run()
+        assertEquals(GpuCheck.Works(900, null), check)
+        assertEquals("close CPU", log.last())
+        assertTrue(currentTime < 200_000)
     }
 
     @Test

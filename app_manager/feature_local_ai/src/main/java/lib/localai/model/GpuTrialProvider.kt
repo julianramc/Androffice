@@ -50,7 +50,7 @@ class GpuTrialProvider : ContentProvider() {
         private const val MAX_TOKENS = "maxTokens"
         private const val IS_CHAT_ML = "isChatMl"
         private const val CHECK = "check"
-        private const val MAX_MS = 180_000L
+        private const val MAX_MS = 300_000L
 
         /** One at a time. Takes from seconds to minutes: it loads the model twice. */
         suspend fun tryOut(context: Context, model: InstalledModel): GpuCheck = coroutineScope {

@@ -7,7 +7,7 @@
     <string name="ai_model_light_info">Rápido, para textos cortos. Se equivoca más.</string>
     <string name="ai_model_standard">Recomendado</string>
     <string name="ai_model_standard_info">Escribe mejor y abarca textos más largos. Más lento.</string>
-    <string name="ai_model_needs">Descarga: %1$s. Para dispositivos con %2$d GB de RAM o más.</string>
+    <string name="ai_model_needs">Descarga: %1$s, y otro tanto cuando se usa por primera vez. Para dispositivos con %2$d GB de RAM o más.</string>
     <string name="ai_model_ready">Listo para usar</string>
     <string name="ai_download">Descargar</string>
     <string name="ai_download_title">Modelo de IA</string>

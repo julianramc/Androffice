@@ -7,7 +7,7 @@
     <string name="ai_model_light_info">Fast, for short texts. It makes more mistakes.</string>
     <string name="ai_model_standard">Recommended</string>
     <string name="ai_model_standard_info">Writes better and takes in longer texts. Slower.</string>
-    <string name="ai_model_needs">Download: %1$s. For devices with %2$d GB of memory or more.</string>
+    <string name="ai_model_needs">Download: %1$s, and about as much again once it is used. For devices with %2$d GB of memory or more.</string>
     <string name="ai_model_ready">Ready to use</string>
     <string name="ai_download">Download</string>
     <string name="ai_download_title">AI model</string>

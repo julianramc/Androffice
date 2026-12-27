@@ -2,6 +2,7 @@ package lib.localai.model
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import lib.localai.text.TextGenerator
 
 /** What runs a model. */
@@ -14,7 +15,7 @@ sealed interface GpuCheck {
         override fun toString() = "failed"
     }
 
-    /** [cpuMs]: null if only the GPU could take the model. */
+    /** [cpuMs]: null if the processor couldn't, or took too long. */
     data class Works(val gpuMs: Long, val cpuMs: Long?) : GpuCheck {
         override fun toString() = "works $gpuMs ${cpuMs ?: "-"}"
     }
@@ -42,7 +43,7 @@ class GpuTrial<T>(private val open: (Engine) -> T, private val now: () -> Long) 
 
     suspend fun run(): GpuCheck {
         val gpu = attempt { measure(Engine.GPU) } ?: return GpuCheck.Failed
-        return GpuCheck.Works(gpu, attempt { measure(Engine.CPU) })
+        return GpuCheck.Works(gpu, attempt { withTimeoutOrNull(MAX_CPU_MS) { measure(Engine.CPU) } })
     }
 
     // Null if the answer is wrong
@@ -57,6 +58,7 @@ class GpuTrial<T>(private val open: (Engine) -> T, private val now: () -> Long) 
     private fun isRight(answer: String) = answer.contains(ANSWER, ignoreCase = true)
 
     private companion object {
+        const val MAX_CPU_MS = 90_000L
         const val SYSTEM = "You answer questions about a text with one word."
         const val ANSWER = "Lima"
         // Long enough to tell how fast a text is read, which is what documents take
