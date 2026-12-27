@@ -76,7 +76,8 @@ internal class ModelStore(context: Context) {
 
     val isMetered get() = context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
-    fun hasRoom(size: Long) = (folder?.usableSpace ?: 0) > size + SPARE_BYTES
+    /** For a model of that [size], and what MediaPipe prepares from it when it's used first: as much again. */
+    fun hasRoom(size: Long) = (folder?.usableSpace ?: 0) > 2 * size + SPARE_BYTES
 
     suspend fun state(model: AiModel): ModelState = withContext(Dispatchers.IO) {
         if (file(model).length() == model.size) return@withContext ModelState.Ready

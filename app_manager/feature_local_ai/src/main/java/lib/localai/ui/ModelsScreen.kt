@@ -51,7 +51,17 @@ import lib.localai.model.ModelStore
 @Composable
 internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsState()
-    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+    val scroll = rememberScrollState()
+    // What comes out of the GPU's switch is below it, at the end of the screen
+    var followsGpu by remember { mutableStateOf(false) }
+    LaunchedEffect(followsGpu, scroll.maxValue) { if (followsGpu) scroll.scrollTo(scroll.maxValue) }
+
+    fun followGpu(change: () -> Unit) {
+        followsGpu = true
+        change()
+    }
+
+    Column(modifier = modifier.verticalScroll(scroll).padding(vertical = 8.dp)) {
         Text(
             text = stringResource(R.string.ai_models_description),
             style = MaterialTheme.typography.body2,
@@ -74,7 +84,7 @@ internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, modi
         }
         ImportItem(state, onImport, viewModel::cancelImport)
         AppDivider()
-        GpuItem(state, viewModel::useGpu) { viewModel.tryGpu(again = true) }
+        GpuItem(state, onUse = { followGpu { viewModel.useGpu(it) } }, onTryAgain = { followGpu { viewModel.tryGpu(again = true) } })
     }
 }
 

@@ -66,7 +66,7 @@
     <string name="ai_error_missing">El modelo ya no está en el dispositivo. Descárgalo de nuevo o elige otro.</string>
     <string name="ai_error_damaged">El archivo del modelo está dañado o la app no puede usarlo. Elimínalo y consíguelo de nuevo, o elige otro.</string>
     <string name="ai_error_no_text">Aquí no hay texto con qué trabajar. Si es un escaneo, primero hay que leer su texto (OCR).</string>
-    <string name="ai_closed_memory">La última vez el asistente se cerró porque al dispositivo se le acabó la memoria. Cierra otras apps o usa el modelo ligero.</string>
+    <string name="ai_closed_memory">La última vez el asistente se cerró, seguramente porque al dispositivo se le acabó la memoria. Cierra otras apps o usa el modelo ligero.</string>
     <string name="ai_closed_gpu">La última vez el asistente se cerró mientras usaba la GPU. Desde ahora este modelo usa el procesador.</string>
     <string name="ai_closed">La última vez el asistente se cerró solo. Si vuelve a pasar, usa el modelo ligero.</string>
     <plurals name="ai_changes">

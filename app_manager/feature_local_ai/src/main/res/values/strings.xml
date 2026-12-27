@@ -66,7 +66,7 @@
     <string name="ai_error_missing">The model is not on the device any more. Download it again or choose another one.</string>
     <string name="ai_error_damaged">The file of the model is damaged, or the app cannot use it. Delete it and get it again, or choose another one.</string>
     <string name="ai_error_no_text">There is no text to work on here. If it is a scan, read its text (OCR) first.</string>
-    <string name="ai_closed_memory">The assistant closed the last time because the device ran out of memory. Close other apps, or use the light model.</string>
+    <string name="ai_closed_memory">The assistant closed the last time, probably because the device ran out of memory. Close other apps, or use the light model.</string>
     <string name="ai_closed_gpu">The assistant closed the last time while it was using the GPU. From now on this model runs on the processor.</string>
     <string name="ai_closed">The assistant closed by itself the last time. If it happens again, use the light model.</string>
     <plurals name="ai_changes">
