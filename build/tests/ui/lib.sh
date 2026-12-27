@@ -159,3 +159,35 @@ expect_strokes() {
     after=$(strokes_in "$OUT/$NAME")
     [ $((after - before)) -eq "$1" ] || fail "$1 strokes were to be saved: $before before, $after after"
 }
+
+# The models of the AI on the device
+MODELS_DIR=/sdcard/Android/data/$PACKAGE/files/models
+
+# Downloads a language model (of litert-community on Hugging Face, Apache-2.0) into build/work/models,
+# where the next test finds it, and checks it. Tells where it is in $MODEL. A test that needs it is
+# skipped if it can't be downloaded
+fetch_model() {
+    MODEL=/src/build/work/models/$(basename "$1")
+    mkdir -p "$(dirname "$MODEL")"
+    [ -f "$MODEL" ] || curl -fsSL --retry 3 -o "$MODEL" "https://huggingface.co/litert-community/$1" || {
+        rm -f "$MODEL"
+        echo "  skipped: the model can't be downloaded"
+        return 1
+    }
+    [ "$(sha256sum "$MODEL" | cut -d ' ' -f 1)" = "$2" ] && return 0
+    fail "another model was downloaded: $(sha256sum "$MODEL")"
+    return 1
+}
+
+# The app without models, and its settings of the AI as they are at first
+clear_models() {
+    adb shell am force-stop $PACKAGE
+    adb shell "rm -rf $MODELS_DIR; rm -f $FILES_DIR/ai.properties*"
+}
+
+# Waits up to the seconds given for one of the texts on the screen (a regular expression)
+wait_for() {
+    for _ in $(seq 1 "$(($2 / 2))"); do screen | grep -q -E "$1" && return 0; sleep 2; done
+    fail "not on screen after $2 s: $1"
+    return 1
+}
