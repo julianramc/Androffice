@@ -22,6 +22,7 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import lib.compose.ui.views.AppTopBar
 import lib.home.DocumentKind
 import lib.home.FolderEntry
 import lib.home.FolderOrder
+import lib.home.LabelColor
 import lib.home.NewName
 import lib.home.PinnedFolders
 import lib.home.R
@@ -61,20 +63,23 @@ class FolderActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val uri = intent.data ?: return finish()
         viewModel.start(uri, intent.getStringExtra(EXTRA_NAME).orEmpty())
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        // Out of the pinned folder it's Android's, which shows what comes with the gesture
+        val toFolderAbove = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() = back()
-        })
+        }
+        onBackPressedDispatcher.addCallback(this, toFolderAbove)
         setContentView(ComposeView(this).apply {
             setContent {
                 ManagerTheme {
                     val state by viewModel.state.collectAsState()
+                    SideEffect { toFolderAbove.isEnabled = state.places.size > 1 }
                     AppScaffold(
                         modifier = Modifier.safeDrawingPadding(),
                         useTablePaddings = false,
                         topBar = {
                             AppTopBar(
                                 title = state.places.lastOrNull()?.name.orEmpty(),
-                                actions = { Actions(state.isPinned) },
+                                actions = { Actions(state.isPinned, state.look.isList) },
                                 backListener = ::back
                             )
                         },
@@ -84,7 +89,8 @@ class FolderActivity : AppCompatActivity() {
                             state = state,
                             address = { viewModel.uriOf(it).toString() },
                             onOpen = { entry -> if (entry.isFolder) viewModel.open(entry) else open(viewModel.uriOf(entry), entry.type) },
-                            onTryAgain = viewModel::refresh
+                            onTryAgain = viewModel::refresh,
+                            onShowLabel = viewModel::showLabel
                         ) { entry, onClose -> EntryMenu(entry, onClose) }
                         Asked()
                     }
@@ -113,6 +119,10 @@ class FolderActivity : AppCompatActivity() {
         val shortcuts = remember { DocumentShortcuts(this) }
         val isPinned = documents.isPinned(address.toString())
         DropdownMenu(expanded = true, onDismissRequest = onClose) {
+            LabelRow(LabelColor.entries, viewModel.state.value.labels[entry.id], R.string.home_label_none, Modifier.padding(horizontal = 6.dp)) {
+                onClose()
+                viewModel.label(entry, it)
+            }
             @Composable
             fun item(text: Int, action: () -> Unit) = DropdownMenuItem(onClick = {
                 onClose()
@@ -172,9 +182,16 @@ class FolderActivity : AppCompatActivity() {
     }
 
     @Composable
-    private fun Actions(isPinned: Boolean) {
+    private fun Actions(isPinned: Boolean, isList: Boolean) {
         var isMenuShown by remember { mutableStateOf(false) }
         Row {
+            IconButton(onClick = { viewModel.showAsList(!isList) }) {
+                Icon(
+                    painter = painterResource(if (isList) R.drawable.ic_home_grid else R.drawable.ic_home_list),
+                    contentDescription = stringResource(if (isList) R.string.home_as_grid else R.string.home_as_list),
+                    tint = MaterialTheme.colors.primary
+                )
+            }
             IconButton(onClick = { isMenuShown = true }) {
                 Icon(painterResource(R.drawable.ic_home_sort), stringResource(R.string.home_sort), tint = MaterialTheme.colors.primary)
                 DropdownMenu(expanded = isMenuShown, onDismissRequest = { isMenuShown = false }) {

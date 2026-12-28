@@ -59,12 +59,12 @@ internal fun DocumentKind.color(): Color = accent?.color(MaterialTheme.colors.is
  * was opened or changed, to look for a newer picture.
  */
 @Composable
-internal fun DocumentCover(address: String, name: String, kind: DocumentKind, version: Any, modifier: Modifier = Modifier) {
+internal fun DocumentCover(address: String, name: String, kind: DocumentKind, version: Any, modifier: Modifier = Modifier, isSmall: Boolean = false) {
     val context = LocalContext.current
     val picture by produceState<Bitmap?>(initialValue = null, address, version) {
         value = CoverPictures.get(context).of(address, name) ?: value
     }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(if (isSmall) 5.dp else 8.dp)
     val accent = kind.color()
     Box(
         modifier = modifier
@@ -82,9 +82,9 @@ internal fun DocumentCover(address: String, name: String, kind: DocumentKind, ve
                 alignment = Alignment.TopCenter
             )
         } ?: Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(kind.icon), contentDescription = null, modifier = Modifier.size(36.dp), tint = accent)
+            Icon(painterResource(kind.icon), contentDescription = null, modifier = Modifier.size(if (isSmall) 24.dp else 36.dp), tint = accent)
             val extension = name.substringAfterLast('.', "").uppercase()
-            if (extension.length in 1..5) {
+            if (extension.length in 1..5 && !isSmall) {
                 Text(text = extension, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.height(16.dp))
             }
         }

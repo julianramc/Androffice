@@ -37,6 +37,10 @@ data class ExplorerContextState(
     val isStorageFolder: Boolean
         get() = item.providerItem
 
+    /** Whether it is a document or a folder of the device: these are known by their path. */
+    val isOnDevice: Boolean
+        get() = item.id.startsWith('/')
+
     val icon: Bitmap?
         get() = headerIcon?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 

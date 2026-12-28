@@ -45,14 +45,17 @@ import kotlinx.coroutines.withContext
 import app.editors.manager.ui.widgets.HomeWidget
 import lib.compose.ui.theme.Accent
 import lib.home.DocumentKind
+import lib.home.LabelColor
 import lib.home.PinnedFolders
 import lib.home.Template
 import lib.home.engine.CoverPictures
+import lib.home.engine.DocumentLabels
 import lib.home.engine.PinnedDocuments
 import lib.home.engine.PinnedFolderStore
 import lib.home.ui.FolderActivity
 import lib.home.ui.HomeAction
 import lib.home.ui.HomeListener
+import lib.home.ui.LabelViews
 import lib.home.ui.TemplatesActivity
 import lib.home.ui.WorkItem
 import lib.home.ui.accent
@@ -87,6 +90,8 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
 
     private val header = HomeHeaderAdapter(this)
     private var loadingHome: Job? = null
+    private var shownLabel: LabelColor? = null
+    private var clicked: Recent? = null
     private val cloudFiles = CloudFilePicker(this) { message -> showSnackBar(message) }
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
@@ -112,6 +117,7 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
         val state = ExplorerContextState(
             item = CloudFile().apply {
                 title = recent.name
+                if (recent.isLocal) id = recent.path
                 fileExst = recent.name.split(".").let { if (it.size > 1) it[it.size - 1] else "" }
             },
             sectionType = ApiContract.Section.Recent.type,
@@ -120,6 +126,7 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
                     TimeUtils.formatDate(Date(recent.date)),
             headerIcon = thumbnail.toByteArray()
         )
+        clicked = recent
         presenter.onContextClick(recent, position)
         showExplorerContextBottomDialog(state)
     }
@@ -226,7 +233,8 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
         if (view == null) return
         loadingHome?.cancel()
         loadingHome = viewLifecycleOwner.lifecycleScope.launch {
-            val home = HomeDocuments(requireContext(), presenter.recentDataSource).read()
+            val home = HomeDocuments(requireContext(), presenter.recentDataSource).read(shownLabel)
+            shownLabel = home.label
             header.show(home.copy(hasRecent = adapter?.isEmpty() == false))
             HomeWidget.update(requireContext())
             if (hasNewCovers) adapter?.run { notifyItemRangeChanged(0, itemCount) }
@@ -261,6 +269,21 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
     override fun onPutInVault(document: WorkItem) {
         val file = DocumentCovers.addresses(requireContext()).path(document.address)?.let(::File)
         VaultActivity.show(requireContext(), if (file != null) Uri.fromFile(file) else Uri.parse(document.address))
+    }
+
+    override fun onLabel(document: WorkItem, label: LabelColor?) {
+        DocumentLabels(requireContext()).set(document.address, label)
+        showLabels()
+    }
+
+    override fun onShowLabel(label: LabelColor?) {
+        shownLabel = label
+        showHome()
+    }
+
+    private fun showLabels() {
+        adapter?.run { notifyItemRangeChanged(0, itemCount) }
+        showHome()
     }
 
     override fun onAction(action: HomeAction) {
@@ -381,6 +404,7 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
             is ExplorerContextItem.Edit -> presenter.openRecent(editType = EditType.Edit())
             is ExplorerContextItem.View -> presenter.openRecent(editType = EditType.View())
             is ExplorerContextItem.Delete -> presenter.deleteRecent()
+            ExplorerContextItem.Label -> clicked?.takeIf { it.isLocal }?.let { recent -> LabelViews.choose(requireContext(), recent.path, ::showLabels) }
             else -> super.onContextButtonClick(contextItem)
         }
     }

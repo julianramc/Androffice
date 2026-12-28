@@ -48,6 +48,7 @@ import lib.toolkit.base.managers.utils.launchAfterResume
 import lib.toolkit.base.ui.dialogs.common.CommonDialog.Dialogs
 import moxy.presenter.InjectPresenter
 import java.util.Locale
+import lib.home.ui.LabelViews
 
 class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonFragment {
 
@@ -238,6 +239,9 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
             ExplorerContextItem.SaveCopy -> presenter.clickedFile()?.let { cloudFiles.saveCopyOf(it) }
             ExplorerContextItem.Copy -> showFolderChooser(OperationsState.OperationType.COPY)
             ExplorerContextItem.Move -> showFolderChooser(OperationsState.OperationType.MOVE)
+            ExplorerContextItem.Label -> presenter.itemClicked?.let { item ->
+                LabelViews.choose(requireContext(), item.id) { explorerAdapter?.run { notifyItemRangeChanged(0, itemCount) } }
+            }
             is ExplorerContextItem.Delete -> showDeleteDialog(tag = DocsBasePresenter.TAG_DIALOG_DELETE_CONTEXT)
             else -> super.onContextButtonClick(contextItem)
         }

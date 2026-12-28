@@ -45,12 +45,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lib.compose.ui.theme.Accent
 import lib.compose.ui.theme.colorTextSecondary
 import lib.home.DocumentKind
+import lib.home.LabelColor
 import lib.home.PinnedFolders
 import lib.home.R
 import lib.home.Template
@@ -67,14 +69,18 @@ data class WorkItem(
     val coverAt: Long = 0,
     val isPinned: Boolean = false,
     /** Whether the phone's home screen can have an icon of it. */
-    val canBeIcon: Boolean = false
+    val canBeIcon: Boolean = false,
+    val label: LabelColor? = null
 )
 
 data class HomeState(
     val documents: List<WorkItem> = emptyList(),
     val folders: List<PinnedFolders.Folder> = emptyList(),
     /** Whether documents are listed below the header. */
-    val hasRecent: Boolean = false
+    val hasRecent: Boolean = false,
+    /** The labels of the documents that were opened, and the one whose documents are shown (null for any). */
+    val labels: List<LabelColor> = emptyList(),
+    val label: LabelColor? = null
 )
 
 enum class HomeAction { DOCUMENT, SPREADSHEET, PRESENTATION, SCAN, PDF_TOOLS, OPEN }
@@ -91,6 +97,9 @@ interface HomeListener {
     fun onUnpin(folder: PinnedFolders.Folder)
     fun onVault()
     fun onPutInVault(document: WorkItem)
+    fun onLabel(document: WorkItem, label: LabelColor?)
+    /** Only the documents with the label from now on; with any for null. */
+    fun onShowLabel(label: LabelColor?)
 }
 
 /** The first screen above its list: what to go on with, new documents and tools, and the pinned folders. */
@@ -100,16 +109,26 @@ fun HomeHeader(state: HomeState, listener: HomeListener) {
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics { testTagsAsResourceId = true }) {
         if (state.documents.isNotEmpty()) {
             Title(R.string.home_continue)
+            if (state.labels.isNotEmpty()) LabelRow(
+                state.labels, state.label, R.string.home_label_all, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 6.dp), listener::onShowLabel
+            )
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(state.documents, key = { it.address }) { DocumentCard(it, listener) }
             }
         } else {
-            Text(
-                text = stringResource(R.string.home_empty),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
-                style = MaterialTheme.typography.body1,
-                color = MaterialTheme.colors.onBackground
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                FirstDocumentsPicture()
+                Text(
+                    text = stringResource(R.string.home_empty),
+                    style = MaterialTheme.typography.body1,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colors.onBackground
+                )
+            }
         }
         Title(R.string.home_new)
         Row(
@@ -201,6 +220,7 @@ private fun DocumentCard(document: WorkItem, listener: HomeListener) {
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(12.dp)).background(kind.color()).padding(4.dp).size(16.dp),
                 tint = Color.White
             )
+            LabelDot(document.label, Modifier.align(Alignment.TopStart).padding(8.dp))
         }
         DocumentMenu(document, listener, isMenuShown) { isMenuShown = false }
         // Kept also where there is none, so that the cards' names are level
@@ -232,6 +252,10 @@ private fun DocumentCard(document: WorkItem, listener: HomeListener) {
 @Composable
 private fun DocumentMenu(document: WorkItem, listener: HomeListener, isShown: Boolean, onClose: () -> Unit) {
     DropdownMenu(expanded = isShown, onDismissRequest = onClose) {
+        LabelRow(LabelColor.entries, document.label, R.string.home_label_none, Modifier.padding(horizontal = 6.dp)) {
+            onClose()
+            listener.onLabel(document, it)
+        }
         DropdownMenuItem(onClick = {
             onClose()
             listener.onPin(document, !document.isPinned)

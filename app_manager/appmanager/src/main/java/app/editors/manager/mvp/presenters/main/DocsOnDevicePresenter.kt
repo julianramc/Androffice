@@ -21,6 +21,7 @@ import app.editors.manager.app.App
 import app.editors.manager.app.accountOnline
 import app.editors.manager.app.localFileProvider
 import app.editors.manager.app.webDavFileProvider
+import app.editors.manager.managers.tools.RenamedDocument
 import app.editors.manager.managers.works.UploadWork
 import app.editors.manager.mvp.views.main.DocsOnDeviceView
 import app.editors.manager.ui.views.custom.PlaceholderViews
@@ -28,6 +29,7 @@ import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.launch
 import lib.bootstrap.snapshot.SnapshotCreator
+import lib.home.engine.DocumentLabels
 import lib.toolkit.base.managers.tools.LocalContentTools
 import lib.toolkit.base.managers.utils.ContentResolverUtils
 import lib.toolkit.base.managers.utils.EditType
@@ -200,6 +202,15 @@ class DocsOnDevicePresenter : DocsBasePresenter<DocsOnDeviceView, LocalFileProvi
                 }
                 webDavFileProvider?.uploadsFile?.clear()
             }
+    }
+
+    // Its label, and where the document is among the ones opened, go with it
+    override fun onRenamed(from: String, item: Item) {
+        presenterScope.launch {
+            val to = File(File(from).parentFile, item.title)
+            if (item is CloudFile) RenamedDocument(from, Uri.fromFile(to)).follow(context, recentDataSource)
+            else DocumentLabels(context).follow(from, to.path)
+        }
     }
 
     override fun rename(title: String?) {

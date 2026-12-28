@@ -40,6 +40,7 @@ import app.editors.manager.managers.utils.KeyStoreUtils
 import app.editors.manager.ui.fragments.main.CloudRecents
 import java.util.Locale
 import lib.home.engine.DocumentChanges
+import lib.home.engine.DocumentLabels
 import lib.home.engine.PinnedDocuments
 import lib.home.vault.VaultActivity
 import lib.toolkit.base.managers.colors.AppColors
@@ -214,6 +215,7 @@ class App : Application(), MessengerServiceApp {
         DocumentChanges.onRenamed = { context, from, to -> RenamedDocument(from, to).follow(context, appComponent.recentDataSource) }
         DocumentChanges.onDeleted = { context, address ->
             PinnedDocuments(context).set(address, pinned = false)
+            DocumentLabels(context).set(address, null)
             DocumentCovers.store(context).remove(DocumentCovers.addresses(context).key(address))
             CloudRecents(context).remove(Uri.parse(address))
             val recents = appComponent.recentDataSource

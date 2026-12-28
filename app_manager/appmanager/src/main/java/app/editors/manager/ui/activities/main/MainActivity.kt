@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
@@ -58,6 +59,7 @@ import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.FragmentUtils
 import lib.toolkit.base.managers.utils.LaunchActivityForResult
 import lib.toolkit.base.managers.utils.NetworkUtils
+import lib.toolkit.base.managers.utils.OpeningPoint
 import lib.toolkit.base.managers.utils.RequestPermission
 import lib.toolkit.base.managers.utils.TimeUtils
 import lib.toolkit.base.managers.utils.contains
@@ -780,7 +782,15 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
         }
         intent.putExtra(EditorsContract.KEY_KEEP_SCREEN_ON, presenter.preferenceTool.keepScreenOn)
         editorsLauncherListener = onResultListener ?: ::onEditorActivityResult
-        editorsLauncher.launch(intent)
+        editorsLauncher.launch(intent, openingPoint.options(window.decorView))
+    }
+
+    // A document opens from its place in the lists
+    private val openingPoint = OpeningPoint()
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        openingPoint.onTouch(event)
+        return super.dispatchTouchEvent(event)
     }
 
     private fun onEditorActivityResult(resultCode: Int, data: Intent?) {

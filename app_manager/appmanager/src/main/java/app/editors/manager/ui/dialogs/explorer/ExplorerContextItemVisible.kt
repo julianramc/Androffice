@@ -28,6 +28,7 @@ interface ExplorerContextItemVisible {
             ExplorerContextItem.ShareDelete -> shareDelete
             ExplorerContextItem.Upload -> upload
             ExplorerContextItem.SaveCopy -> item is CloudFile
+            ExplorerContextItem.Label -> true
             ExplorerContextItem.CreateRoom -> createRoom
             ExplorerContextItem.Reconnect -> reconnect
             ExplorerContextItem.EditIndex -> editIndex

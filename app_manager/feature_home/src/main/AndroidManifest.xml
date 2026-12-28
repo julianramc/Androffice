@@ -1,27 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Opening the vault with the fingerprint -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <application>
+    <application tools:targetApi="34">
         <activity
             android:name="lib.home.ui.FolderActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:label="@string/home_folders"
             android:theme="@style/NoActionBarTheme" />
         <activity
             android:name="lib.home.ui.TemplatesActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:label="@string/home_templates"
             android:theme="@style/NoActionBarTheme" />
         <activity
             android:name="lib.home.ui.AppearanceActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:label="@string/look_title"
             android:theme="@style/NoActionBarTheme" />
         <activity
             android:name="lib.home.vault.VaultActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:label="@string/vault_title"
             android:theme="@style/NoActionBarTheme"

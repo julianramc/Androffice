@@ -132,4 +132,15 @@
         <item quantity="one">The document is still where it was too. Delete it there?</item>
         <item quantity="other">The %1$d documents are still where they were too. Delete them there?</item>
     </plurals>
+    <string name="home_label">Color label</string>
+    <string name="home_label_none">No label</string>
+    <string name="home_label_red">Red</string>
+    <string name="home_label_orange">Orange</string>
+    <string name="home_label_yellow">Yellow</string>
+    <string name="home_label_green">Green</string>
+    <string name="home_label_blue">Blue</string>
+    <string name="home_label_purple">Purple</string>
+    <string name="home_label_all">All colors</string>
+    <string name="home_as_list">Show as a list</string>
+    <string name="home_as_grid">Show as covers</string>
 </resources>

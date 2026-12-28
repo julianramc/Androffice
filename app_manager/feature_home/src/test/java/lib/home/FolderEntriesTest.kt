@@ -82,4 +82,14 @@ class FolderEntriesTest {
         // Only its capitals change
         assertEquals(NewName.Renamed("plan.docx"), NewName.of(others[0], "plan", others))
     }
+
+    @Test
+    fun `how folders are shown is kept`() {
+        val look = FolderLook(FolderOrder.DATE, isList = true)
+        assertEquals(look, FolderLook.decode(look.encode()))
+        assertEquals(FolderLook(), FolderLook.decode(FolderLook().encode()))
+        assertEquals(FolderLook(), FolderLook.decode(null))
+        assertEquals(FolderLook(), FolderLook.decode("nonsense"))
+        assertEquals(FolderLook(FolderOrder.NAME, isList = true), FolderLook.decode("SIZE LIST"))
+    }
 }

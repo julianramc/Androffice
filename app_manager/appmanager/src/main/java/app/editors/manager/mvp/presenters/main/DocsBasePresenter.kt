@@ -444,9 +444,13 @@ abstract class DocsBasePresenter<V : DocsBaseView, FP : BaseFileProvider> : MvpP
 
     private fun renameFolder(id: Item, title: String) {
         modelExplorerStack.currentId?.let { currentId ->
+            val from = id.id
             disposable.add(
                 fileProvider.rename(id, title, null)
-                    .flatMap { fileProvider.getFiles(currentId, getArgs(null)) }
+                    .flatMap { renamed ->
+                        onRenamed(from, renamed)
+                        fileProvider.getFiles(currentId, getArgs(null))
+                    }
                     .subscribe({ item ->
                         viewState.onDialogClose()
                         viewState.onSnackBar(context.getString(R.string.list_context_rename_success))
@@ -458,9 +462,13 @@ abstract class DocsBasePresenter<V : DocsBaseView, FP : BaseFileProvider> : MvpP
 
     private fun renameFile(id: Item, title: String, version: Int) {
         modelExplorerStack.currentId?.let { currentId ->
+            val from = id.id
             disposable.add(
                 fileProvider.rename(id, title, null)
-                    .flatMap { fileProvider.getFiles(currentId, getArgs(null)) }
+                    .flatMap { renamed ->
+                        onRenamed(from, renamed)
+                        fileProvider.getFiles(currentId, getArgs(null))
+                    }
                     .subscribe({ item ->
                         viewState.onDialogClose()
                         viewState.onSnackBar(context.getString(R.string.list_context_rename_success))
@@ -470,6 +478,9 @@ abstract class DocsBasePresenter<V : DocsBaseView, FP : BaseFileProvider> : MvpP
         }
     }
 
+
+    /** The document or folder that had the id [from] is now [item]. */
+    protected open fun onRenamed(from: String, item: Item) = Unit
 
     protected open fun loadSuccess(explorer: Explorer?) {
         modelExplorerStack.addStack(explorer)

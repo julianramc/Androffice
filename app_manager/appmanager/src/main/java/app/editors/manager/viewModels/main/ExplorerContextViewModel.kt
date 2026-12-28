@@ -32,6 +32,7 @@ class ExplorerContextViewModel : ViewModel() {
             state.section == ApiContract.Section.Recent -> listOf(
                 ExplorerContextItem.Header(state),
                 ExplorerContextItem.View,
+                ExplorerContextItem.Label.takeIf { state.isOnDevice },
                 ExplorerContextItem.Delete(state)
             )
 
@@ -84,6 +85,7 @@ class ExplorerContextViewModel : ViewModel() {
                 ExplorerContextItem.Copy,
                 ExplorerContextItem.SaveCopy,
                 ExplorerContextItem.Upload,
+                ExplorerContextItem.Label,
                 ExplorerContextItem.Rename,
                 ExplorerContextItem.Delete(state)
             )

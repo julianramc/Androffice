@@ -14,6 +14,7 @@ import lib.toolkit.base.managers.utils.StringUtils.getExtensionFromPath
 import lib.toolkit.base.ui.adapters.holder.BaseViewHolder
 import lib.toolkit.base.ui.adapters.holder.ViewType
 import java.util.Locale
+import lib.home.ui.LabelViews
 
 class GridRecentViewHolder(
     view: View,
@@ -28,6 +29,7 @@ class GridRecentViewHolder(
             val icon = getFileThumbnail(getExtensionFromPath(item.name.lowercase(Locale.ROOT)), true)
             with(binding) {
                 title.text = item.name
+                LabelViews.show(title, item.path.takeIf { item.source == null })
                 subtitle.text = item.source ?: view.context.getString(R.string.this_device)
                 if (item.source == null) CoverViews.show(image, item.path, item.name, icon) else CoverViews.clear(image, icon)
                 root.setCardBackgroundColor(null)

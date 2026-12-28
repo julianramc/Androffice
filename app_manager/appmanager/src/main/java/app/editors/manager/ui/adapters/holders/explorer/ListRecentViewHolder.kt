@@ -14,6 +14,7 @@ import lib.toolkit.base.managers.utils.StringUtils.getExtensionFromPath
 import lib.toolkit.base.ui.adapters.holder.BaseViewHolder
 import lib.toolkit.base.ui.adapters.holder.ViewType
 import java.util.Locale
+import lib.home.ui.LabelViews
 
 class ListRecentViewHolder(
     view: View,
@@ -29,6 +30,7 @@ class ListRecentViewHolder(
                 val info = item.source ?: view.context.getString(R.string.this_device)
 
                 title.text = item.name
+                LabelViews.show(title, item.path.takeIf { item.source == null })
                 subtitle.text = info
                 subtitle.isVisible = info.isNotEmpty()
                 favorite.isVisible = false

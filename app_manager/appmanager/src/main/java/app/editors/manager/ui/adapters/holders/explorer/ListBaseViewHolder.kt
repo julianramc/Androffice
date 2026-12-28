@@ -12,6 +12,7 @@ import app.documents.core.network.manager.models.explorer.Item
 import app.editors.manager.mvp.presenters.main.PickerMode
 import app.editors.manager.ui.adapters.ExplorerAdapter
 import app.editors.manager.ui.adapters.holders.BaseViewHolderExplorer
+import lib.home.ui.LabelViews
 
 abstract class ListBaseViewHolder<T : Item>(view: View, adapter: ExplorerAdapter) :
     BaseViewHolderExplorer<T>(view, adapter) {
@@ -29,6 +30,8 @@ abstract class ListBaseViewHolder<T : Item>(view: View, adapter: ExplorerAdapter
         initSelecting(element)
         title.text = element.title
         subtitle.text = getSubtitleText(element)
+        // Of the device: their ids are their paths
+        LabelViews.show(title, element.id.takeIf { it.startsWith('/') })
     }
     override fun initSelecting(element: T): Boolean {
         val isSelected = super.initSelecting(element)

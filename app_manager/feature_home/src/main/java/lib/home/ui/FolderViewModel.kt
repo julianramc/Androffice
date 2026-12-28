@@ -17,10 +17,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.home.DocumentKind
 import lib.home.FolderEntry
+import lib.home.FolderLook
 import lib.home.FolderOrder
+import lib.home.LabelColor
 import lib.home.NewName
 import lib.home.R
 import lib.home.engine.DocumentChanges
+import lib.home.engine.DocumentLabels
 import lib.home.engine.FolderReader
 import lib.home.engine.PinnedFolderStore
 import lib.home.shown
@@ -34,7 +37,11 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
         val places: List<Place> = emptyList(),
         val entries: List<FolderEntry> = emptyList(),
         val others: Int = 0,
-        val order: FolderOrder = FolderOrder.NAME,
+        val look: FolderLook = FolderLook(),
+        /** Of the entries, by their ids; the ones in use here, and the one whose entries are shown (null for any). */
+        val labels: Map<String, LabelColor> = emptyMap(),
+        val usedLabels: List<LabelColor> = emptyList(),
+        val label: LabelColor? = null,
         val isLoading: Boolean = true,
         val isFailed: Boolean = false,
         val isPinned: Boolean = true,
@@ -44,7 +51,8 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
 
     private val reader = FolderReader(application)
     private val pinned = PinnedFolderStore(application)
-    private val shownState = MutableStateFlow(State())
+    private val labelStore = DocumentLabels(application)
+    private val shownState = MutableStateFlow(State(look = pinned.look))
     private var all: List<FolderEntry> = emptyList()
     private var loading: Job? = null
 
@@ -66,7 +74,32 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
 
     fun uriOf(entry: FolderEntry): Uri = reader.uriOf(shownState.value.places.last().uri, entry)
 
-    fun sort(order: FolderOrder) = shownState.update { it.copy(order = order, entries = all.shown(order)) }
+    fun sort(order: FolderOrder) = look { it.copy(order = order) }
+
+    fun showAsList(isList: Boolean) = look { it.copy(isList = isList) }
+
+    private fun look(change: (FolderLook) -> FolderLook) {
+        pinned.look = change(shownState.value.look)
+        shownState.update { it.copy(look = pinned.look).listed() }
+    }
+
+    /** Only the entries with the [label] from now on; with any for null. */
+    fun showLabel(label: LabelColor?) = shownState.update { it.copy(label = label).listed() }
+
+    fun label(entry: FolderEntry, label: LabelColor?) {
+        labelStore.set(uriOf(entry).toString(), label)
+        shownState.update { it.labelled().listed() }
+    }
+
+    private fun State.labelled(): State {
+        if (places.isEmpty()) return this
+        val known = labelStore.read()
+        val found = all.mapNotNull { entry -> known.of(labelStore.key(reader.uriOf(places.last().uri, entry).toString()))?.let { entry.id to it } }.toMap()
+        val used = found.values.distinct().sorted()
+        return copy(labels = found, usedLabels = used, label = label.takeIf { it in used })
+    }
+
+    private fun State.listed() = copy(entries = all.shown(look.order).filter { label == null || labels[it.id] == label })
 
     fun pin() {
         val place = shownState.value.places.last()
@@ -115,12 +148,16 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
     fun rename(entry: FolderEntry, name: String, onFailed: () -> Unit) = change(onFailed) { context ->
         val from = uriOf(entry)
         val to = reader.rename(from, name)
-        if (entry.isFolder) pinned.renamed(from.toString(), to, name) else DocumentChanges.onRenamed(context, from.toString(), to)
+        if (entry.isFolder) {
+            pinned.renamed(from.toString(), to, name)
+            labelStore.follow(from.toString(), to.toString())
+        } else DocumentChanges.onRenamed(context, from.toString(), to)
     }
 
     fun delete(entry: FolderEntry, onFailed: () -> Unit) = change(onFailed) { context ->
         val uri = uriOf(entry)
         reader.delete(uri)
+        labelStore.set(uri.toString(), null)
         if (entry.isFolder) pinned.unpin(uri.toString()) else DocumentChanges.onDeleted(context, uri.toString())
     }
 
@@ -142,7 +179,7 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun go(places: List<Place>) {
         all = emptyList()
-        shownState.update { it.copy(places = places, entries = emptyList(), others = 0, isPinned = isPinned(places.last())) }
+        shownState.update { it.copy(places = places, entries = emptyList(), labels = emptyMap(), usedLabels = emptyList(), label = null, others = 0, isPinned = isPinned(places.last())) }
         load(places.last())
     }
 
@@ -158,8 +195,7 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
                     val listing = withContext(Dispatchers.IO) { reader.list(place.uri) }
                     all = listing.entries
                     shownState.update { state ->
-                        state.copy(
-                            entries = all.shown(state.order),
+                        state.labelled().listed().copy(
                             others = all.count { !it.isFolder && !it.opens },
                             isLoading = listing.isLoading && attempt < CLOUD_ATTEMPTS
                         )

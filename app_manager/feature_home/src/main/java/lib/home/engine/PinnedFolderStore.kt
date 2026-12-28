@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
+import lib.home.FolderLook
 import lib.home.PinnedFolders
 
 /** Keeps the pinned folders and the app's access to them, which Android gives with its folder picker. */
@@ -16,6 +17,11 @@ class PinnedFolderStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     fun read(): PinnedFolders = PinnedFolders.decode(preferences.getString(KEY_FOLDERS, null))
+
+    /** How folders are shown. */
+    var look: FolderLook
+        get() = FolderLook.decode(preferences.getString(KEY_LOOK, null))
+        set(value) = preferences.edit().putString(KEY_LOOK, value.encode()).apply()
 
     /** Pins the folder that was picked, a tree of Android's picker. */
     fun pin(tree: Uri): Result {
@@ -74,6 +80,7 @@ class PinnedFolderStore(context: Context) {
     private companion object {
         const val PREFERENCES = "pinned_folders"
         const val KEY_FOLDERS = "folders"
+        const val KEY_LOOK = "look"
         val TAG: String = PinnedFolderStore::class.java.simpleName
     }
 }

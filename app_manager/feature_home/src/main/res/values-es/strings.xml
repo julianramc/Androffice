@@ -132,4 +132,15 @@
         <item quantity="one">El documento también sigue donde estaba. ¿Borrarlo de allá?</item>
         <item quantity="other">Los %1$d documentos también siguen donde estaban. ¿Borrarlos de allá?</item>
     </plurals>
+    <string name="home_label">Etiqueta de color</string>
+    <string name="home_label_none">Sin etiqueta</string>
+    <string name="home_label_red">Rojo</string>
+    <string name="home_label_orange">Naranja</string>
+    <string name="home_label_yellow">Amarillo</string>
+    <string name="home_label_green">Verde</string>
+    <string name="home_label_blue">Azul</string>
+    <string name="home_label_purple">Morado</string>
+    <string name="home_label_all">Todos los colores</string>
+    <string name="home_as_list">Ver en lista</string>
+    <string name="home_as_grid">Ver con portadas</string>
 </resources>

@@ -54,6 +54,12 @@ sealed class ExplorerContextItem(
         title =  lib.toolkit.base.R.string.settings_view
     ), ExplorerContextBlockOrder.Open
 
+    /** The color of a document or a folder of the device. */
+    object Label : ExplorerContextItem(
+        icon = lib.home.R.drawable.ic_home_label,
+        title = lib.home.R.string.home_label
+    ), ExplorerContextBlockOrder.Common
+
     object Share : ExplorerContextItem(
         icon = lib.toolkit.base.R.drawable.ic_list_context_share,
         title = R.string.list_context_share

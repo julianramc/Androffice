@@ -29,6 +29,22 @@ data class FolderEntry(
 
 enum class FolderOrder { NAME, DATE }
 
+/** How the folders are shown, the same for all of them: with covers or as a list, and in which order. */
+data class FolderLook(val order: FolderOrder = FolderOrder.NAME, val isList: Boolean = false) {
+
+    fun encode() = "${order.name} ${if (isList) LIST else GRID}"
+
+    companion object {
+        private const val LIST = "LIST"
+        private const val GRID = "GRID"
+
+        fun decode(text: String?): FolderLook {
+            val (order, shape) = text?.split(' ')?.takeIf { it.size == 2 } ?: return FolderLook()
+            return FolderLook(FolderOrder.entries.firstOrNull { it.name == order } ?: FolderOrder.NAME, isList = shape == LIST)
+        }
+    }
+}
+
 /** The folders and the documents the app opens, folders first. */
 fun List<FolderEntry>.shown(order: FolderOrder): List<FolderEntry> {
     val byName = compareBy<FolderEntry, String>(NaturalOrder) { it.name }

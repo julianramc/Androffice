@@ -79,7 +79,7 @@ class AppSettingsViewModelTest {
         val resourcesProvider = mockk<ResourcesProvider>(relaxed = true)
         every { resourcesProvider.context } returns context
         every { resourcesProvider.getCacheDir(any()) } returns null
-        return AppSettingsViewModel(mockk(relaxed = true), resourcesProvider, mockk<PreferenceTool>(relaxed = true), mockk<FontManager>(relaxed = true), io)
+        return AppSettingsViewModel(resourcesProvider, mockk<PreferenceTool>(relaxed = true), mockk<FontManager>(relaxed = true), io)
     }
 
     @Test

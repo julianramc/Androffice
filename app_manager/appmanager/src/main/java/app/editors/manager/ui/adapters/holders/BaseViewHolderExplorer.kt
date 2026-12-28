@@ -18,6 +18,7 @@ import app.editors.manager.managers.utils.StorageUtils
 import app.editors.manager.managers.utils.StringUtils
 import app.editors.manager.mvp.presenters.main.PickerMode
 import app.editors.manager.ui.adapters.ExplorerAdapter
+import lib.home.ui.LabelViews
 
 
 abstract class BaseViewHolderExplorer<T : Entity>(
@@ -167,7 +168,7 @@ abstract class BaseViewHolderExplorer<T : Entity>(
         if (element.isExpiringSoon) {
             textView.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_small_clock, 0)
         } else {
-            textView.setCompoundDrawables(null, null, null, null)
+            LabelViews.show(textView, element.id.takeIf { it.startsWith('/') })
         }
     }
 }
