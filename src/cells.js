@@ -418,6 +418,8 @@ window["eoCells"] = function (engine, api, shared) {
 		var cell = activeCell();
 		return model().getPivotTable(cell.col, cell.row);
 	}
+	// The name of the last one getPivot gave: with other fields it may leave the active cell
+	var shownPivot = null;
 	// The table around the active cell a pivot table would sum up: {range: "Sheet1!$A$1:$C$9",
 	// fields: [{name, number: whether it has numbers}]}, without fields if it has no headings
 	engine["pivotSource"] = function () {
@@ -444,6 +446,7 @@ window["eoCells"] = function (engine, api, shared) {
 	// filters: [field], values: [{field, name, function}]} or null
 	engine["getPivot"] = function () {
 		var pivot = pivotHere();
+		shownPivot = pivot ? pivot.asc_getName() : null;
 		if (!pivot)
 			return JSON.stringify(null);
 		function indexes(list) {
@@ -503,7 +506,7 @@ window["eoCells"] = function (engine, api, shared) {
 		}
 	});
 	engine["setPivot"] = edit(function (layout) {
-		var pivot = pivotHere();
+		var pivot = pivotHere() || (model().pivotTables || []).filter(function (one) { return one.asc_getName() === shownPivot; })[0];
 		if (pivot)
 			layOut(pivot, layout);
 	});

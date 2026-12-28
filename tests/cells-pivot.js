@@ -53,6 +53,8 @@ t.run("other fields", function () {
 	eoEngine.undo();
 	eoEngine.selectCells(0, 4, 0, 4);
 	t.eq("undone", JSON.parse(eoEngine.getPivot()).values.length, 2);
+	eoEngine.selectCells(20, 30, 20, 30);
+	t.eq("outside of it", t.state().sheet.pivot, false);
 	eoEngine.setPivot({ rows: [0], columns: [], filters: [], values: [{ field: 2, function: "Sum", name: "Total sales" }] });
 });
 t.run("refreshed", function () {

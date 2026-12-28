@@ -52,6 +52,33 @@ t.run("a region", function () {
 		return group.functions.some(function (one) { return one.name === "SUMA" && one.english === "SUM"; });
 	}));
 });
+t.run("limits, formats and conditions in the region's way", function () {
+	eoEngine.selectCells(4, 0, 4, 0);
+	eoEngine.setLimits({ type: "custom", value1: "=SUMA(E1;0,5)>5" });
+	t.noError("a formula for a cell");
+	eoEngine.setCellText("4");
+	t.eq("not met", shown(4, 0), "");
+	eoEngine.setCellText("4,75");
+	t.eq("met", shown(4, 0), "4,75");
+	eoEngine.setLimits({ type: "decimal", op: "between", value1: "1,5", value2: "3,5" });
+	t.noError("a number with a comma");
+	eoEngine.setCellText("9");
+	t.eq("outside", shown(4, 0), "4,75");
+	eoEngine.setCellText("2,5");
+	t.eq("inside", shown(4, 0), "2,5");
+	var limits = JSON.parse(eoEngine.getLimits());
+	t.eq("read back as it was typed", [limits.value1, limits.value2].join(" "), "1,5 3,5");
+	eoEngine.setLimits({ type: "list", values: ["1,5", "2,5"] });
+	t.noError("a list with commas");
+	t.eq("two of them", eoEngine.getChoices(), JSON.stringify(["1,5", "2,5"]));
+	eoEngine.selectCells(1, 0, 1, 3);
+	eoEngine.addRule({ type: "cellIs", op: "greater", value1: "1,75", fill: "FFC7CE" });
+	t.noError("a format");
+	t.eq("its value", JSON.parse(eoEngine.getRules(false))[0].value1, "1,75");
+	eoEngine.addRule({ type: "expression", value1: "=SUMA($B1;1)>3", fill: "C6EFCE" });
+	t.noError("a format by a formula");
+	t.eq("the formula", JSON.parse(eoEngine.getRules(false))[0].value1, "=SUMA($B1;1)>3");
+});
 t.run("one sdkjs doesn't know", function () {
 	eoEngine.setRegion("es-XX", null);
 	t.eq("another of the language, functions in English", JSON.parse(eoEngine.getRegion()).functions, false);
