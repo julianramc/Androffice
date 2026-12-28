@@ -22,7 +22,6 @@ shot docs-reading-bars
 # The pill with the page, while it scrolls: dragged down, it goes to the end
 adb shell input swipe $((w / 2)) $((h / 2)) $((w / 2)) $((h * 3 / 5)) 200
 shot docs-reading-pill
-adb shell input swipe $((w / 2)) $((h * 3 / 5)) $((w / 2)) $((h / 2)) 200
 
 # The colours of the pages, as cards, change them with the panel open
 tap_desc "File"
@@ -43,6 +42,9 @@ sleep 1
 
 # Selected text, with what one does with it: highlighting it, from the pill
 open_document /src/document-templates/sample/sample.docx || return
+# Its text is there for screen readers once one has asked for it
+screen > /dev/null
+sleep 2
 set -- $(center 'text="Text Editors"')
 [ $# -eq 2 ] || fail "not on screen: the heading"
 adb shell input swipe "$1" "$2" "$1" "$2" 900
