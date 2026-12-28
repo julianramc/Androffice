@@ -59,8 +59,7 @@ sleep 2
 tap_text "Put it together with others"
 wait_for 'text="2 pages"' 20
 tap_text "Add PDFs or photos"
-wait_for 'text="invoice.pdf"' 20
-tap_text "invoice.pdf"
+pick_file invoice.pdf
 wait_for 'text="1 page"' 20
 shot pdf-unlock-together
 tap_text "Create and share"
@@ -77,8 +76,7 @@ adb shell am start -n $PACKAGE/lib.pdftools.ui.PdfToolsActivity > /dev/null
 for file in invoice limited; do
     wait_for 'text="Add PDFs or photos"' 30
     tap_text "Add PDFs or photos"
-    wait_for "text=\"$file.pdf\"" 20
-    tap_text "$file.pdf"
+    pick_file "$file.pdf"
     sleep 3
 done
 wait_for 'text="Password"' 20

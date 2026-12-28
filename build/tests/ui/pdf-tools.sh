@@ -9,15 +9,9 @@ wait_for 'text="Add PDFs or photos"' 30
 # Adds a file of the Downloads folder
 add() {
     tap_text "Add PDFs or photos"
-    sleep 3
-    [ -n "$(center "text=\"$1\"")" ] || {
-        tap_desc "Show roots"
-        sleep 2
-        tap_text "Downloads"
-        sleep 3
-    }
-    tap_text "$1"
-    wait_for 'text="Add PDFs or photos"' 20
+    pick_file "$1"
+    # While the bar of the work moves, uiautomator can't tell what's on the screen
+    wait_for 'text="Add PDFs or photos"' 60
 }
 # How far down the first node with the attribute is
 top() { center "$1" | cut -d ' ' -f 2; }
@@ -103,7 +97,7 @@ editor_shown || fail "the PDF wasn't opened"
 adb shell "ls /data/data/$PACKAGE/cache/pdf-tools 2> /dev/null" | grep -q . && fail "copies of the files stay"
 adb shell am force-stop $PACKAGE
 
-# One with pictures: without any loss, and light
+# One without pictures is the same with any quality
 adb shell am start -n $PACKAGE/lib.pdftools.ui.PdfToolsActivity > /dev/null
 wait_for 'text="Add PDFs or photos"' 30
 add sample.pdf
@@ -113,7 +107,7 @@ quality "Original"
 create sample-original
 quality "Light"
 create sample-light
-ls -l "$OUT"/pdf-tools-sample-*.pdf
+[ "$(stat -c %s "$OUT/pdf-tools-sample-light.pdf")" -le "$(stat -c %s "$OUT/pdf-tools-sample-original.pdf")" ] || fail "the light one is larger"
 tap_text "Open"
 sleep 8
 shot pdf-tools-sample-light
