@@ -1460,26 +1460,38 @@ function pdfEngine(api) {
 		})(drawing);
 		return contents;
 	}
-	// Whether what a scanned page's letters are isn't in the file (no ToUnicode): the reader
-	// gives the codes of its font then, which also make control characters
+	// Whether what a scanned page's letters are isn't in the file (no ToUnicode): the reader gives
+	// the codes of its font then, which also make control characters, and the scan spaces for those
+	// it can't take for letters (each with the glyph of its letter: a font has one for the space)
 	function isUnreadable(drawings) {
-		var letters = 0, unknown = 0;
+		var letters = 0, unknown = 0, spaces = {};
 		drawings.forEach(function (drawing) {
 			textsOf(drawing).forEach(function (content) {
 				content.CheckRunContent(function (run) {
+					var fonts = run.Pr && run.Pr.RFonts, font = fonts && fonts.Ascii ? fonts.Ascii.Name : "";
 					run.Content.forEach(function (item) {
 						if (!item.IsPdfText())
 							return;
 						letters++;
 						if (item.Value < 32 || item.Value >= 0x7F && item.Value < 0xA0 || item.Value === 0xFFFD)
 							unknown++;
+						else if (item.Value === 32) {
+							spaces[font] = spaces[font] || {};
+							spaces[font][item.GetGid()] = (spaces[font][item.GetGid()] || 0) + 1;
+						}
 					});
 					return false;
 				});
 			});
 		});
+		Object.keys(spaces).forEach(function (font) {
+			var counts = Object.keys(spaces[font]).map(function (glyph) { return spaces[font][glyph]; });
+			if (counts.length > MOST_SPACES)
+				unknown += counts.reduce(function (sum, count) { return sum + count; }, 0) - Math.max.apply(null, counts);
+		});
 		return unknown > 2 && unknown > letters * 0.03;
 	}
+	var MOST_SPACES = 3;
 	// In another font or weight the letters are as wide as in it, not as in the file: sdkjs does
 	// so for text in the file's fonts (Run.js' checkRunPdf)
 	(function () {

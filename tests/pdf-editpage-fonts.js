@@ -69,7 +69,8 @@ t.run("types into it", function () {
 		var content = drawing.getDocContent && drawing.getDocContent();
 		return content && content.GetText({}).indexOf("Zoe") >= 0;
 	})[0];
-	click(0, drawing.x + 20, drawing.y + 3);
+	click(0, drawing.x + 20, drawing.y + drawing.extY / 2);
+	t.ok("a cursor", t.state().cursor !== null);
 	eoEngine.keyDown(36, false, true);
 	eoEngine.commitText("Nota: ");
 	t.noError("typing");
