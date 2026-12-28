@@ -1230,7 +1230,8 @@ function pdfEngine(api) {
 	engine["getComments"] = function () {
 		var result = [];
 		doc.annots.forEach(function (annot) {
-			var data = annot.GetAscCommentData && annot.GetAscCommentData();
+			// The contents of a link describe it (accessible PDFs): it isn't anybody's comment
+			var data = !annot.IsLink() && annot.GetAscCommentData && annot.GetAscCommentData();
 			if (!data)
 				return;
 			var rect = annot.GetRect();
