@@ -465,6 +465,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private fun goToLeftPlace(isWhole: Boolean) {
         val place = leftPlace ?: return
+        // It opens with pages, and is laid out again without them: a place in the first would be lost
+        if (canUseMobileView() && documentView.continuous != mobileViewWanted) return
         // Who has begun to read or edit stays where they are
         if (documentView.scrollFraction > 0f || modified) place.forget()
         if (documentView.continuous) documentView.scrollFraction = (if (isWhole) place.takeShare() else null) ?: return
@@ -1678,6 +1680,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         if (state.mobileView == mobileViewWanted) {
             mobileViewPending = false
             showDocument()
+            goToLeftPlace(isWhole = !state.layoutPending)
         } else if (!mobileViewPending) {
             // Also when co-editing opened the document again
             if (!mobileViewSettled) {
