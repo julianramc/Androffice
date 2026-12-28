@@ -561,11 +561,9 @@ function pdfEngine(api) {
 	var searchMatch = [];
 	viewer.ToSearchResult = function () {
 		searchMatch = (viewer.CurrentSearchNavi || []).map(function (navi) {
-			// Its line may go in another direction (Ex, Ey), and its page be turned
-			var points = [], turned = rotation(navi.PageNum, false) !== 0, transform = navi.Transform;
-			var ex = navi.Ex === undefined ? 1 : navi.Ex, ey = navi.Ey || 0;
-			[[0, 0], [navi.W, 0], [navi.W, navi.H], [0, navi.H]].forEach(function (corner) {
-				var left = navi.X + corner[0] * ex - corner[1] * ey, top = navi.Y + corner[0] * ey + corner[1] * ex;
+			var points = [], turned = rotation(navi.PageNum, false) !== 0, transform = navi.Transform, places = corners(navi);
+			[places[0], places[1], places[3], places[2]].forEach(function (corner) {
+				var left = corner[0], top = corner[1];
 				var x = transform ? transform.TransformPointX(left, top) : left, y = transform ? transform.TransformPointY(left, top) : top;
 				points = points.concat(turned ? fromPage(navi.PageNum, x / PT_TO_MM, y / PT_TO_MM) : [x, y]);
 			});
@@ -1965,13 +1963,45 @@ function pdfEngine(api) {
 			doc.AddRedactAnnot([{ page: page, quads: [[left, top, right, top, left, bottom, right, bottom]] }]);
 		}, AscDFH.historydescription_Pdf_AddAnnot);
 	};
+	// The corners of a match in the page's millimeters, from its first letter's top on along its line,
+	// which may go in another direction (Ex, Ey), and the same below
+	function corners(place) {
+		var ex = place.Ex === undefined ? 1 : place.Ex, ey = place.Ey || 0;
+		return [[0, 0], [place.W, 0], [0, place.H], [place.W, place.H]].map(function (corner) {
+			return [place.X + corner[0] * ex - corner[1] * ey, place.Y + corner[0] * ey + corner[1] * ex];
+		});
+	}
+	// sdkjs marks all matches as if their lines went to the right (MarkAllSearchElementsForRedact): the
+	// words of others stayed, with the mark in another place. It still marks those of the texts it edits.
+	function markMatches() {
+		var elements = doc.SearchEngine.Elements, texts = {}, marks = [];
+		Object.keys(elements).forEach(function (id) {
+			if (!Array.isArray(elements[id]))
+				return texts[id] = elements[id];
+			elements[id].forEach(function (place) {
+				var quad = [];
+				corners(place).forEach(function (corner) { quad.push(corner[0] / PT_TO_MM, corner[1] / PT_TO_MM); });
+				marks.push({ page: place.PageNum, quads: [quad] });
+			});
+		});
+		doc.DoAction(function () {
+			doc.SearchEngine.Elements = texts;
+			try {
+				if (Object.keys(texts).length)
+					doc.MarkAllSearchElementsForRedact();
+			} finally {
+				doc.SearchEngine.Elements = elements;
+			}
+			doc.AddRedactAnnot(marks);
+		}, AscDFH.historydescription_Pdf_AddAnnot);
+	}
 	// A text wherever it is; what it gives: {found}
 	engine["redactText"] = function (text, matchCase, wholeWords) {
 		finishComposing();
 		engine["find"](text, matchCase, wholeWords, true);
 		var found = search["count"];
 		if (found)
-			doc.MarkAllSearchElementsForRedact();
+			markMatches();
 		engine["endFind"]();
 		return found;
 	};
