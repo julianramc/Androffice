@@ -199,8 +199,10 @@ window["eoMarkdown"] = (function () {
 		var boxes = [];
 		function drawing(item, spans) {
 			var object = item.GraphicObj, properties = object && object.getNvProps && object.getNvProps();
-			if (properties && properties.descr)
-				spans.push({ raw: "![" + escape(properties.descr.replace(/\s+/g, " ")) + "]()" });
+			// Word keeps it with the drawing's place in the text
+			var description = (item.docPr && item.docPr.descr) || (properties && properties.descr);
+			if (description)
+				spans.push({ raw: "![" + escape(description.replace(/\s+/g, " ")) + "]()" });
 			var content = object && object.getDocContent && !object.chart ? object.getDocContent() : null;
 			if (content)
 				boxes.push(content);
