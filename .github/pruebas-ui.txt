@@ -1,6 +1,1 @@
-build/tests/ui/cells-keyboard.sh
-build/tests/ui/cells-keyboard.sh
-build/tests/ui/cells-keyboard.sh
-build/tests/ui/cells-keyboard.sh
-build/tests/ui/cells-keyboard.sh
-build/tests/ui/cells-keyboard.sh
+build/tests/ui/cells-typing.sh
