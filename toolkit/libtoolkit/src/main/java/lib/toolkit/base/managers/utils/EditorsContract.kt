@@ -47,6 +47,20 @@ object EditorsContract {
     const val KEY_ASSISTANT_CAN_INSERT = "KEY_ASSISTANT_CAN_INSERT"
     /** What the text is of: "TEXT" (also without it), "CELLS" (columns apart by tabs), "SLIDES" or "PDF". */
     const val KEY_ASSISTANT_KIND = "KEY_ASSISTANT_KIND"
+    /**
+     * Spreadsheets: the active cell ("F2"), what the cells around it have, in words for the model,
+     * and whether it has a formula, which they begin with. The file with the text can be empty then.
+     */
+    const val KEY_ASSISTANT_CELL = "KEY_ASSISTANT_CELL"
+    const val KEY_ASSISTANT_CELLS = "KEY_ASSISTANT_CELLS"
+    const val KEY_ASSISTANT_HAS_FORMULA = "KEY_ASSISTANT_HAS_FORMULA"
+    /**
+     * Of the result: what the file has. "TEXT" (also without it), "HTML", "FORMULA" (as files have
+     * them) or "SLIDES" (an outline as JSON, for [KEY_OUTLINE]).
+     */
+    const val KEY_ASSISTANT_RESULT = "KEY_ASSISTANT_RESULT"
+    /** With [RESULT_ASSISTANT_PAGE]: the page to show, from 1. */
+    const val KEY_ASSISTANT_PAGE = "KEY_ASSISTANT_PAGE"
 
     /**
      * Reading text from photos and scanned PDFs on the device: reads the file [KEY_OCR_FILE] at
@@ -75,6 +89,8 @@ object EditorsContract {
      */
     const val KEY_CONVERT_TO = "KEY_CONVERT_TO"
     const val KEY_CONVERT_RESULT_FILE = "KEY_CONVERT_RESULT_FILE"
+    /** Presentations being converted: slides to add first, {title, slides: [{title, points: [{text, level}]}]}. */
+    const val KEY_OUTLINE = "KEY_OUTLINE"
 
     const val EDITOR_DOCUMENTS = "lib.editors.gdocs.ui.activities.DocsActivity"
     const val EDITOR_CELLS = "lib.editors.gcells.ui.activities.CellsActivity"
@@ -110,6 +126,7 @@ object EditorsContract {
     const val RESULT_FAILED_OPEN = 4000
     const val RESULT_START_FILLING_COMPLETE = 4001
     const val RESULT_ASSISTANT_CLOSED = 4002
+    const val RESULT_ASSISTANT_PAGE = 4003
 
     const val INTERNAL_EDIT_ACCESS_EDIT = 0
     const val INTERNAL_EDIT_ACCESS_READ = 1
