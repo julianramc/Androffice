@@ -478,6 +478,58 @@ window["eoCells"] = function (engine, api, shared) {
 	// sdkjs asks before a pivot table writes over cells with content: they stay
 	api.asc_registerCallback("asc_onConfirmAction", function () { warn(OVER_CELLS); });
 
+	// ---------------------------------------------------------------------------------
+	// The region: how numbers and dates are written, and the names of functions
+
+	// tag: "es-CO", ...: its decimal comma or point, dates and currency (another region of the
+	// language if sdkjs doesn't know it, else as it was). names: functions' names in that language
+	// by their English ones, with sdkjs' LocalFormulaOperands; null for English
+	engine["setRegion"] = edit(function (tag, names) {
+		var regions = AscCommon.g_aCultureInfos, language = tag.split("-")[0].toLowerCase(), found = null, similar = null;
+		Object.keys(regions).forEach(function (id) {
+			var name = String(regions[id].Name || "").toLowerCase();
+			if (name === tag.toLowerCase())
+				found = regions[id].LCID;
+			else if (similar === null && name.split("-")[0] === language)
+				similar = regions[id].LCID;
+		});
+		if (found !== null || similar !== null)
+			api.asc_setLocale(found !== null ? found : similar);
+		api.asc_setLocalization(names, names ? language : "en");
+	});
+	// {decimal, separator (between a function's arguments), functions: whether they have names of their own}
+	engine["getRegion"] = function () {
+		return JSON.stringify({
+			"decimal": AscCommon.g_oDefaultCultureInfo.NumberDecimalSeparator,
+			"separator": AscCommon.FormulaSeparators.functionArgumentSeparator,
+			"functions": !!AscCommonExcel.cFormulaFunctionToLocale
+		});
+	};
+	// A formula with English names of functions, in the region's names: both can be typed
+	engine["localFormula"] = function (text) {
+		var toLocal = AscCommonExcel.cFormulaFunctionToLocale, local = AscCommonExcel.cFormulaFunctionLocalized;
+		if (!toLocal || text.charAt(0) !== "=")
+			return text;
+		var words = AscCommon.cBoolLocal || {};
+		return text.replace(/"(?:[^"]|"")*(?:"|$)|'(?:[^']|'')*'|\[[^\]]*\]|[A-Za-z\u00C0-\u024F_][A-Za-z0-9\u00C0-\u024F_.]*\(?/g, function (word) {
+			var name = word.toUpperCase();
+			if (name.charAt(name.length - 1) === "(") {
+				name = name.slice(0, -1);
+				return !local[name] && toLocal[name] ? toLocal[name] + "(" : word;
+			}
+			return name === "TRUE" && words["t"] || name === "FALSE" && words["f"] || word;
+		});
+	};
+	// The functions by their groups: [{group: sdkjs' name, functions: [{name, english}]}]
+	engine["getFunctionGroups"] = function () {
+		return JSON.stringify(api.asc_getFormulasInfo().map(function (group) {
+			return { "group": group.asc_getGroupName(), "functions": group.asc_getFormulasArray().map(function (formula) {
+				var english = formula.asc_getName();
+				return { "name": api.asc_getFormulaLocaleName(english) || english, "english": english };
+			}) };
+		}));
+	};
+
 	// What the sheet's state says of all this
 	return function (state) {
 		state["choices"] = engine["hasChoices"]();

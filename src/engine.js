@@ -5897,7 +5897,7 @@ function spreadsheetEngine(window, api) {
 		var active = ws.model.selectionRange.activeCell;
 		var range = ws.model.getRange3(active.row, active.col, active.row, active.col);
 		var fragment = new AscCommonExcel.Fragment();
-		fragment.setFragmentText(text);
+		fragment.setFragmentText(engine["localFormula"](text));
 		fragment.format = range.getFont().clone();
 		ws._saveCellValueAfterEdit(range, [fragment], undefined, false, false);
 	});
@@ -6293,7 +6293,9 @@ function spreadsheetEngine(window, api) {
 	engine["getFunctions"] = function () {
 		var names = [];
 		api.asc_getFormulasInfo().forEach(function (group) {
-			group.asc_getFormulasArray().forEach(function (formula) { names.push(formula.asc_getName()); });
+			group.asc_getFormulasArray().forEach(function (formula) {
+				names.push(api.asc_getFormulaLocaleName(formula.asc_getName()) || formula.asc_getName());
+			});
 		});
 		names.sort();
 		return JSON.stringify(names);
