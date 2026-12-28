@@ -565,6 +565,7 @@
     <string name="editors_pdf_edit_text_preparing">Preparing the text of the page…</string>
     <string name="editors_pdf_edit_text_slow">This page has too much in it to change its text here. The PDF stays as it was</string>
     <string name="editors_pdf_edit_text_failed">The text of this page couldn\'t be prepared. The PDF stays as it was</string>
+    <string name="editors_pdf_edit_text_changed">Changing the text of this page would change how it looks. The PDF stays as it was</string>
     <string name="editors_wait_title">This is taking long</string>
     <string name="editors_wait_message">You can go on waiting, or open the document again as it was before. What wasn\'t saved may be lost.</string>
     <string name="editors_wait_go_on">Keep waiting</string>

@@ -193,6 +193,7 @@ class EditorStateTest {
         assertEquals(PageEditProblem.UNREADABLE, PageEditProblem.of("unreadable"))
         assertEquals(PageEditProblem.SLOW, PageEditProblem.of("slow"))
         assertEquals(PageEditProblem.FAILED, PageEditProblem.of("failed"))
+        assertEquals(PageEditProblem.CHANGED, PageEditProblem.of("changed"))
         assertEquals("another one", PageEditProblem.FAILED, PageEditProblem.of("locked"))
         assertNull(PageEditProblem.of(""))
         assertNull(PageEditProblem.of(null))
