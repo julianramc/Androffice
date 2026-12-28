@@ -899,6 +899,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         adaptToolbar()
         if (editorsType == EditorsType.DOCS || editorsType == EditorsType.PRESENTATION) startSpelling()
+        // A dictated note, from the app's shortcuts: only the first time
+        if (canDictate && intent.getBooleanExtra(EditorsContract.KEY_DICTATE, false)) {
+            intent.removeExtra(EditorsContract.KEY_DICTATE)
+            documentView.post { dictate() }
+        }
     }
 
     // ---------------------------------------------------------------------------------
