@@ -117,7 +117,7 @@ window["eoSlides"] = function (engine, api, presentation, shared) {
 	function look(entry, drawer) {
 		var id = entry.item.GetId(), sandwich = drawer.getSandwich(entry.owner.Get_Id());
 		if (!sandwich || !sandwich.animations[id])
-			return [drawer.isDrawingVisible(id, sandwich || undefined), null, 1, null];
+			return [!!drawer.isDrawingVisible(id, sandwich || undefined), null, 1, null];
 		if (!drawer.isDrawingVisible(id, sandwich) || !sandwich.isDrawingVisible(id))
 			return [false, null, 1, null];
 		var place = sandwich.getTransform(entry.item), opacity = sandwich.getOpacity(id), effect = sandwich.getAttributesMap(id)["effect"];

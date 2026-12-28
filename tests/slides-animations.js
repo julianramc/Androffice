@@ -92,7 +92,7 @@ t.run("playing", function () {
 	t.ok("fades: " + faded.length + " " + JSON.stringify(first[1]), faded.length > 5);
 	var flight = [];
 	first.forEach(function (frame) { frame[1].forEach(function (change) { if (change[0] === 2 && change[2]) flight.push([frame[0], change[2][4], change[2][5]]); }); });
-	t.ok("flies after it: " + JSON.stringify(flight.slice(0, 2)), flight.length > 10 && flight[0][0] > 600 && flight[0][2] !== flight[flight.length - 1][2]);
+	t.ok("flies after it: " + JSON.stringify(flight.slice(0, 2)), flight.length > 10 && flight[0][0] > 600 && flight[0][1] < flight[flight.length - 1][1]);
 	var last = shown.steps[3], end = last[last.length - 1][1];
 	t.eq("gone at the end", JSON.stringify(end), JSON.stringify([[3, false, null, 1, null]]));
 	t.eq("the slide is as it was", animations().length + " " + t.state().modified, "4 true");
