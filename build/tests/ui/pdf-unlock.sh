@@ -47,7 +47,7 @@ share_to() {
     done
     tap_node "text=\"$tool"
 }
-share_to "Remove password" locked.pdf
+share_to "Remove a PDF" locked.pdf
 wait_for 'text="Write the PDF' 40
 expect 'text="locked.pdf"'
 adb shell input text "zzz"
@@ -85,7 +85,7 @@ is_open together
 adb shell am force-stop $PACKAGE
 
 # Both files from the other app at once
-share_to "Join PDFs" locked.pdf invoice.pdf
+share_to "Put PDFs together" locked.pdf invoice.pdf
 wait_for 'text="Enter the password"' 40
 tap_text "Password"
 adb shell input text "abc"
