@@ -120,16 +120,8 @@ command_named() {
     tap_desc "File"
     sleep 1
     tap_text "Search for a function"
-    sleep 4
-    adb shell input text "$1"
-    sleep 1
-    # Letters typed while the keyboard comes up can change places
-    [ -n "$(center "text=\"$2\"")" ] || {
-        adb shell input keyevent KEYCODE_MOVE_END
-        for _ in $(seq 1 ${#1}); do adb shell input keyevent KEYCODE_DEL; done
-        adb shell input text "$1"
-        sleep 1
-    }
+    sleep 3
+    type_text "$1"
     tap_text "$2"
     sleep 2
 }
@@ -146,6 +138,18 @@ wait_drawn() {
         sleep 1
     done
     fail "it wasn't drawn"
+}
+
+# Writes in the field that has the focus: letters sent while the keyboard comes up can change places
+type_text() {
+    for _ in 1 2 3; do
+        adb shell input text "$1"
+        sleep 1
+        [ -n "$(center "text=\"$(echo "$1" | sed 's/%s/ /g')\"")" ] && return 0
+        key KEYCODE_CTRL_LEFT KEYCODE_A
+        adb shell input keyevent KEYCODE_DEL
+        sleep 1
+    done
 }
 
 # The button of a dialog that has the same words as its title

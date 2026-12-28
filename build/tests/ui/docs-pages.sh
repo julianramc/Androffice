@@ -12,8 +12,11 @@ tap_text "Thick"
 sleep 1
 tap_text "CONFIDENTIAL"
 sleep 2
-adb shell input swipe 540 2000 540 1300
-sleep 1
+for _ in 1 2 3; do
+    adb shell input swipe 540 2000 540 1300 500
+    sleep 1
+    [ -n "$(center 'text="Remove the watermark"')" ] && break
+done
 expect 'text="Remove the watermark"'
 shot docs-pages-look
 adb shell input keyevent BACK
@@ -23,7 +26,7 @@ shot docs-pages-looked
 command_named "bookmark" "Bookmark"
 shot docs-pages-bookmark
 tap_node 'content-desc="Name, without spaces"' || tap_node 'class="android.widget.EditText"'
-adb shell input text "ThePlace"
+type_text "ThePlace"
 sleep 1
 # The keyboard may be over the button
 [ -n "$(center 'text="Name this place"')" ] || adb shell input keyevent BACK

@@ -16,7 +16,7 @@ tap_desc "File"
 sleep 1
 tap_text "Search for a function"
 sleep 4
-adb shell input text "tabel"
+type_text "tabel"
 sleep 1
 expect 'text="Table"'
 shot docs-commands
@@ -27,7 +27,7 @@ for _ in 1 2 3; do
 done
 key KEYCODE_ALT_LEFT KEYCODE_Q
 sleep 4
-adb shell input text "grid"
+type_text "grid"
 sleep 1
 expect 'text="Table"'
 adb shell input keyevent ENTER
@@ -47,7 +47,7 @@ adb shell rm -f "$FILES_DIR/Report.docx"
 tap_text "new.docx"
 sleep 1
 shot docs-rename
-adb shell input text "Report"
+type_text "Report"
 adb shell input keyevent ENTER
 sleep 2
 expect 'text="Report.docx"'

@@ -12,7 +12,7 @@ wait_for 'text="1 mark. It can still be read' 20
 shot pdf-redact-area
 tap_desc "Find a text and mark it"
 sleep 1
-adb shell input text "Nombre"
+type_text "Nombre"
 tap_text "Mark"
 wait_for 'text="[0-9]+ marks. They can still be read' 20
 shot pdf-redact-marked
