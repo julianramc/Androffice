@@ -63,9 +63,10 @@ crash_trace() { adb logcat -d -b crash | grep -E -A14 "FATAL EXCEPTION|Cmdline: 
 # The screen as uiautomator sees it (also the text blocks screen readers get), one node per line
 screen() {
     # Not the one of a screen before, when this one can't be read
-    dumped=$(adb shell "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml 2>&1")
+    # Not among the phone's files either: Android's file picker shows them, and reads them again each time
+    dumped=$(adb shell "rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml 2>&1")
     case "$dumped" in *"dumped to"*) ;; *) echo "  the screen can't be read: $dumped" | cut -c1-160 >&2 ;; esac
-    adb shell "cat /sdcard/ui.xml 2> /dev/null" | tr '>' '\n'
+    adb shell "cat /data/local/tmp/ui.xml 2> /dev/null" | tr '>' '\n'
 }
 
 # The center of the first node with the attribute (content-desc="Bold", text="OK", ...)
