@@ -12,30 +12,42 @@ get_shared() { adb pull "$SHARED/$1" "$OUT/pdf-unlock-$2.pdf" > /dev/null 2>&1 |
 pages() { grep -a -o -E '/Type ?/Page\b' "$OUT/pdf-unlock-$1.pdf" | wc -l; }
 is_open() { [ "$(grep -a -c '/Encrypt' "$OUT/pdf-unlock-$1.pdf")" -eq 0 ] || fail "$1 still has a password"; }
 # Android's list of apps to give it to is in front
-expect_apps() {
-    for _ in 1 2 3 4 5; do
-        adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | grep -q -i "chooser\|resolver" && return
+apps_shown() {
+    for _ in $(seq 1 10); do
+        adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | grep -q -i "chooser\|resolver" && sleep 2 && return
         sleep 1
     done
-    fail "no apps to share it with"
+    return 1
 }
+expect_apps() { apps_shown || fail "no apps to share it with"; }
 
-# From the Files app, as from a mail or a chat: Share > the tool
-adb shell am start -a android.intent.action.VIEW_DOWNLOADS > /dev/null
-wait_for 'text="locked.pdf"' 30
-adb shell input swipe $(center 'text="locked.pdf"') $(center 'text="locked.pdf"') 1200
-sleep 2
-tap_desc "Share"
-sleep 4
-shot pdf-unlock-apps
-# The app's tools may be behind its name
-if [ -z "$(center 'text="Remove a PDF')" ]; then
-    adb shell input swipe 540 1900 540 700 400
-    sleep 2
-    [ -z "$(center 'text="Remove a PDF')" ] && tap_text "Androffice" && sleep 2
-fi
-shot pdf-unlock-tools
-tap_node 'text="Remove a PDF'
+# From the Files app, as from a mail or a chat: holds down the first file, taps the others, Share > the tool
+share_to() {
+    tool=$1
+    adb shell input keyevent HOME
+    adb shell am start -a android.intent.action.VIEW_DOWNLOADS > /dev/null
+    wait_for "text=\"$2\"" 30
+    adb shell input swipe $(center "text=\"$2\"") $(center "text=\"$2\"") 1200
+    sleep 3
+    shift 2
+    for file in "$@"; do tap_text "$file"; sleep 1; done
+    shot pdf-unlock-chosen
+    for _ in 1 2 3; do tap_desc "Share"; apps_shown && break; done
+    shot pdf-unlock-apps
+    # The first ones may not have it: then the whole list, where an app's own are behind its name
+    for more in list app; do
+        [ -n "$(center "text=\"$tool")" ] && break
+        case $more in
+            list) adb shell input swipe 540 1900 540 500 400 ;;
+            app) adb shell input tap $(screen | grep -F 'text="Androffice"' | tail -1 | center_of) ;;
+        esac
+        sleep 3
+        shot "pdf-unlock-$more"
+        screen | grep -o 'text="[^"]*"' | sort -u | tr '\n' ' '
+    done
+    tap_node "text=\"$tool"
+}
+share_to "Remove password" locked.pdf
 wait_for 'text="Write the PDF' 40
 expect 'text="locked.pdf"'
 adb shell input text "zzz"
@@ -49,6 +61,7 @@ wait_for 'text="Done: the copy has no password."' 20
 shot pdf-unlock-done
 tap_text "Share"
 expect_apps
+shot pdf-unlock-chooser
 get_shared locked.pdf alone
 is_open alone
 [ "$(pages alone)" -eq 2 ] || fail "it has $(pages alone) pages"
@@ -69,6 +82,18 @@ expect_apps
 get_shared locked.pdf together
 is_open together
 [ "$(pages together)" -eq 3 ] || fail "it has $(pages together) pages"
+adb shell am force-stop $PACKAGE
+
+# Both files from the other app at once
+share_to "Join PDFs" locked.pdf invoice.pdf
+wait_for 'text="Enter the password"' 40
+tap_text "Password"
+adb shell input text "abc"
+tap_text "Open"
+wait_for 'text="2 pages"' 20
+expect 'text="invoice.pdf"'
+expect 'text="1 page"'
+shot pdf-unlock-both
 adb shell am force-stop $PACKAGE
 
 # One whose author doesn't let it be with others goes beside them, open too
