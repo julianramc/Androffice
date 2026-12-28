@@ -29,10 +29,11 @@ password "The same again" "Clave2027"
 adb shell input keyevent BACK
 sleep 1
 tap_text "Create the vault"
-wait_for 'text="Contract.docx"' 30
-expect 'text="The document is still where it was too. Delete it there?"'
+# Over the list of the vault
+wait_for 'text="The document is still where it was too. Delete it there.*"' 30
 tap_text "Delete"
 sleep 3
+expect 'text="Contract.docx"'
 adb shell ls "$OUTSIDE" 2> /dev/null | grep -q Contract && fail "the document is still outside"
 adb shell "ls $VAULT" | grep -q -i contract && fail "its name can be read"
 
