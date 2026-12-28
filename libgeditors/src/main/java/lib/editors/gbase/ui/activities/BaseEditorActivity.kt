@@ -1475,7 +1475,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // What is selected taken to another window, and what comes from there
     private val drag by lazy {
         DragUi(this, lifecycleScope, { document }, isPrivate, object : DragUi.Host {
-            override val canEdit get() = editing
+            // Also one that is being read, if it has the button to edit it
+            override val canEdit get() = editing || findViewById<View>(R.id.toolEdit).isVisible
+            override fun startEditing() = enableEditing()
             override fun edit(command: EditorDocument.() -> EditorState) = this@BaseEditorActivity.edit(command = command)
             override fun paste(content: EditorClipboard.Content) = this@BaseEditorActivity.paste(content, textOnly = false)
         })

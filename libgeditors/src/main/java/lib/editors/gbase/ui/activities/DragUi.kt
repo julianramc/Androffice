@@ -41,6 +41,8 @@ internal class DragUi(
 
     interface Host {
         val canEdit: Boolean
+        /** From reading, once something is let go on the document. */
+        fun startEditing()
         fun edit(command: EditorDocument.() -> EditorState)
         /** Pastes where the cursor is. */
         fun paste(content: EditorClipboard.Content)
@@ -173,6 +175,7 @@ internal class DragUi(
             // Another app's picture is read only with its leave
             val leave: DragAndDropPermissions? = if (own) null else runCatching { activity.requestDragAndDropPermissions(event) }.getOrNull()
             val content = EditorClipboard.read(activity, clip) ?: return false
+            host.startEditing()
             when (Drops.of(own, cells, picture = if (own) content.text.isBlank() else content.picture != null)) {
                 Drop.MOVE -> target.moveTo(event.x, event.y)
                 Drop.PICTURE, Drop.PASTE -> {
