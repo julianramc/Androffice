@@ -62,7 +62,7 @@
         <item>FLOOR|number; multiple|Rounds a number down to a multiple.</item>
         <item>INT|number|The whole number below.</item>
         <item>TRUNC|number; [decimals]|A number without its decimals.</item>
-        <item>MOD|number; divisor|What is left of a division.</item>
+        <item>MOD|number; divisor|The remainder: what is left of a division.</item>
         <item>QUOTIENT|number; divisor|The whole part of a division.</item>
         <item>ABS|number|A number without its sign.</item>
         <item>SQRT|number|The square root.</item>
