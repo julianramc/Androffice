@@ -47,7 +47,7 @@ adb shell rm -f "$FILES_DIR/Report.docx"
 tap_text "new.docx"
 sleep 1
 shot docs-rename
-type_text "Report"
+type_text "Report" "Report.docx"
 adb shell input keyevent ENTER
 sleep 2
 expect 'text="Report.docx"'
