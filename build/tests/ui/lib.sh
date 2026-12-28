@@ -44,6 +44,9 @@ crashed() {
     adb logcat -d | grep -q -E "FATAL EXCEPTION|Fatal signal"
 }
 
+# Where it crashed, for the log
+crash_trace() { adb logcat -d -b crash | cut -c1-220 | tail -40; }
+
 # The screen as uiautomator sees it (also the text blocks screen readers get), one node per line
 screen() {
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
@@ -193,6 +196,14 @@ wait_for() {
     for _ in $(seq 1 "$(($2 / 2))"); do screen | grep -q -E "$1" && return 0; sleep 2; done
     fail "not on screen after $2 s: $1"
     return 1
+}
+
+# Leaves only the files given in the Downloads folder. The lists of files come from an index of the
+# system, which has to know of it
+fill_downloads() {
+    adb shell "rm -rf /sdcard/Download/*"
+    [ $# -eq 0 ] || adb push "$@" /sdcard/Download/ > /dev/null
+    adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 }
 
 # Picks a file of the Downloads folder in Android's own file picker, which opens where it was left

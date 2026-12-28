@@ -55,4 +55,4 @@ expect 'text="The GPU of this device cannot run this model'
 adb shell "grep -l ':gpu' $FILES_DIR/crash-reports/*" 2> /dev/null | grep -q crash && fail "it's reported as a crash of the app"
 adb shell am force-stop $PACKAGE
 clear_models
-adb shell "rm -f '/sdcard/Download/My model.task' /sdcard/Download/notes.task"
+fill_downloads

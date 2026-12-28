@@ -1,9 +1,8 @@
 # A certificate with a password comes from another app, and goes on without it: alone, or with an invoice
 SHARED=/data/data/$PACKAGE/cache/pdf-share
 adb shell am force-stop $PACKAGE
-adb shell "rm -rf $SHARED /sdcard/Download/*.pdf"
-for file in locked limited invoice; do adb push "/src/build/tests/ui/files/$file.pdf" /sdcard/Download/ > /dev/null; done
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/locked.pdf > /dev/null
+adb shell "rm -rf $SHARED"
+fill_downloads /src/build/tests/ui/files/locked.pdf /src/build/tests/ui/files/limited.pdf /src/build/tests/ui/files/invoice.pdf
 adb logcat -c
 
 # How many files were given to another app, and one of them
@@ -47,7 +46,7 @@ share_to() {
     done
     tap_node "text=\"$tool"
 }
-share_to "Remove a PDF" locked.pdf
+share_to "Remove password" locked.pdf
 wait_for 'text="Write the PDF' 40
 expect 'text="locked.pdf"'
 adb shell input text "zzz"
@@ -85,7 +84,7 @@ is_open together
 adb shell am force-stop $PACKAGE
 
 # Both files from the other app at once
-share_to "Put PDFs together" locked.pdf invoice.pdf
+share_to "Join PDFs" locked.pdf invoice.pdf
 wait_for 'text="Enter the password"' 40
 tap_text "Password"
 adb shell input text "abc"
@@ -137,4 +136,5 @@ expect 'text="locked.pdf"'
 shot pdf-unlock-from-viewer
 crashed && fail "it crashed"
 adb shell am force-stop $PACKAGE
-adb shell "rm -f /sdcard/Download/*.pdf $FILES_DIR/locked.pdf"
+adb shell rm -f "$FILES_DIR/locked.pdf"
+fill_downloads
