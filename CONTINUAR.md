@@ -37,8 +37,11 @@ Actualiza la sección "Estado" al terminar cada paso.
     cómo quedó"). Falta que lo pruebe en el celular y su confirmación.
   - [ ] Subfases 6 y 9, IA: el Bloque 2 completo de su plan, que eligió el 27 dic 2026 (ver "Fase 7, IA: cómo quedó"): GPU con
     respaldo al procesador, mejor búsqueda en el documento, elegir y cargar modelos, errores claros, el texto temporal que se
-    borra y los cambios a la vista antes de aplicarlos. Falta que la pruebe en el celular, sobre todo la GPU, y su
-    confirmación. Las que siguen (PDF y Releases) no se empiezan sin preguntarle.
+    borra y los cambios a la vista antes de aplicarlos. Falta que la pruebe en el celular, sobre todo la GPU.
+  - [ ] Subfase 7, PDF: el Bloque 3 de su plan (ver "Fase 7, PDF: cómo quedó"). El 27 dic 2026 pidió seguir "con lo que falta", o
+    sea este bloque y después el 4 (Releases). Falta que lo pruebe en el celular.
+  - [ ] Subfase 11, Releases: el Bloque 4 de su plan (ver "Fase 7, Releases: cómo quedó"). Falta su sí para publicar el primero, y que
+    decida si `main` se pone al día.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -53,6 +56,10 @@ La voz y el portapapeles (encima de la edición) están en las ramas `fase-7-voz
 y `fase-7-voz-motor` (`editors-engine`); la app sigue en `fase-7-edicion-app`.
 La IA (encima de la voz) está en las ramas `fase-7-ia` (raíz), `fase-7-ia-app` (`documents-app-android`) y `fase-7-ia-editores`
 (`editors-android`); el motor sigue en `fase-7-voz-motor`.
+El PDF (encima de la IA) está en las ramas `fase-7-pdf` (raíz), `fase-7-pdf-app` (`documents-app-android`) y `fase-7-pdf-editores`
+(`editors-android`); el motor sigue en `fase-7-voz-motor`.
+Los Releases (encima del PDF) están en las ramas `fase-7-releases` (raíz) y `fase-7-releases-app` (`documents-app-android`); el editor
+sigue en `fase-7-pdf-editores` y el motor en `fase-7-voz-motor`.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -506,11 +513,13 @@ Sigue con `tasks-genai:0.10.35`: Google ya no le agrega funciones, pero su reemp
 **En el PC**, igual que en la voz: bajar la rama `fase-7-ia` de la raíz y, en `documents-app-android` y `editors-android`, `git fetch`
 de su rama nueva y `git checkout` del commit que fija la raíz. No usar `git submodule update` (regla 9).
 
-**Pruebas:** de lógica, 100 en `feature_local_ai` y 2 en `libtoolkit` (`ModelProcesses`: la muerte de esos procesos no sale como un cierre de la app). En pantalla, con modelos de verdad que la prueba baja de Hugging Face y sin GPU:
-`ai-models.sh` (cargar un `.task` desde Descargas, rechazar otro archivo, y la GPU que falla sin cerrar la app) y `ai-assistant.sh`
-(corregir una selección, descartar un cambio, reemplazar, traducir, preguntar, el texto que se borra, el proceso del modelo que
-muere a la mitad y un modelo dañado). El camino de una GPU que sí sirve se probó aparte, con una compilación de ensayo en la que el procesador hace de
-GPU (rama `pruebas/ia-gpu-simulada`, que no se integra).
+**Pruebas:** de lógica, 100 en `feature_local_ai` y 2 en `libtoolkit` (`ModelProcesses`: la muerte de esos procesos no sale como un
+cierre de la app). En pantalla, con modelos de verdad que la prueba baja de Hugging Face y sin GPU: `ai-models.sh` (cargar un `.task`
+desde Descargas, rechazar otro archivo, y la GPU que falla sin cerrar la app) y `ai-assistant.sh` (corregir una selección, descartar
+un cambio, reemplazar, traducir, preguntar, el texto que se borra, el proceso del modelo que muere a la mitad y un modelo dañado). El
+camino de una GPU que sí sirve se probó aparte, con una compilación de ensayo en la que el procesador hace de GPU (rama
+`pruebas/ia-gpu-simulada`, que no se integra). Todas pasaron, con las de antes, en la corrida 52193715142 de CI, commit `b7db7e736`,
+que es la del APK entregado.
 
 **Límites:**
 
@@ -519,3 +528,68 @@ GPU (rama `pruebas/ia-gpu-simulada`, que no se integra).
 - Solo se cargan archivos `.task`, no `.litertlm` ni `.gguf`. De un modelo propio se comprueba que esté entero, no que escriba bien.
 - El modelo Ligero se equivoca bastante, sobre todo al traducir: por eso siempre se ven los cambios antes de aplicarlos.
 - El reemplazo entra como texto: si la selección mezclaba negritas o colores, queda con un solo formato.
+
+## Fase 7, PDF: cómo quedó
+
+El Bloque 3 del plan del usuario, en `feature_pdf_tools` ("Herramientas PDF"). Sin internet y sin librerías nuevas (PDFBox-Android).
+
+1. **Orden y vista previa:** cada archivo muestra su primera página o foto en pequeño (`Thumbnails.kt`, con `PdfRenderer`) y sube o
+   baja en la lista. "Ver páginas" muestra las de un PDF: un toque descarta o recupera una, y lo escrito ("1-3, 5") cambia con ella
+   (`PdfItem.kt`, `PageRanges.format`).
+2. **Girar:** de a 90°, un archivo entero o una sola página. En las fotos se suma al giro que anotó la cámara. `PicturePlacement.kt`
+   calcula dónde queda la foto en la hoja, sin gastar memoria en girarla.
+3. **Calidad** (`Quality.kt`, `PdfPictures.kt`):
+   - Original: las fotos JPEG entran tal cual, sin volver a comprimirlas, pero sin sus datos (quién, cuándo y dónde) ni el video
+     que agregan algunas cámaras (`JpegFile.kt`). De los PDF no se toca nada.
+   - Equilibrado (la de siempre): fotos a 200 puntos por pulgada. En los PDF solo se achican las imágenes de más de 320.
+   - Ligero: 140 puntos por pulgada y más compresión, también en las imágenes de los PDF, si ahorra al menos la quinta parte.
+   - En los PDF se dejan como están las imágenes en blanco y negro, JPEG 2000, para imprenta y las que tienen un color
+     transparente.
+4. **Contraseña conocida:** un PDF con contraseña ya no se rechaza: se pide ahí mismo. La app usa una copia sin contraseña en su
+   caché, que se borra al cerrar la pantalla; la contraseña no se guarda. Los límites del autor se respetan: si no deja usar sus
+   páginas, hace falta la contraseña del autor (`PdfUnlocker`, de la fase 5).
+5. **Enviar un PDF sin su contraseña** (lo pidió el 27 dic 2026: un certificado del banco que va con una cuenta de cobro). La
+   herramienta existía desde la fase 5, pero escondida y sin poder compartir. Ahora se llega por tres caminos:
+   - Desde otra app, Compartir > "Quitar contraseña" o "Unir PDF" (nombres cortos: ahí se cortan). Son alias de `IncomingFileActivity`,
+     que revisa el archivo y pide el código de la app antes de abrir la herramienta.
+   - Desde el PDF abierto con su contraseña: Compartir pregunta si va con ella o sin ella, y el menú trae "Retirar contraseña". No la
+     vuelve a pedir (`EditorsContract.UNLOCK_CLASSNAME`, `KEY_UNLOCK_PASSWORD`).
+   - Desde Herramientas PDF, como antes.
+   La copia se comparte con su mismo nombre, se une con otros PDF o se guarda. "Crear y compartir" hace el PDF unido sin guardarlo.
+   Si el autor no deja unirlo, va aparte en el mismo envío, sin contraseña de abrir y con sus límites (`Delivery` en `PdfItem.kt`).
+   Lo compartido queda en la caché (`SharedFiles`) hasta el siguiente envío, o una hora si se vuelve a abrir una herramienta.
+
+De paso, dos fallas de las hojas que ya venían de antes:
+- Lo que se escribía en una celda y no se había confirmado se perdía al guardar, imprimir, compartir o salir. Ahora entra primero en
+  su celda (`withTypedText` en `BaseEditorActivity`). Al irse a otra app también, menos una fórmula, que puede estar a medias.
+- Con teclado físico y muy rápido se perdían letras al empezar una celda, mientras el teclado de la pantalla cambiaba de campo
+  (`CellText.startTyping`). La prueba `cells-keyboard.sh` fallaba a veces por eso.
+
+**Pruebas:** 64 de lógica en `feature_pdf_tools`, y en pantalla `pdf-tools.sh` y `pdf-unlock.sh`, con los archivos de
+`build/tests/ui/files`, todos hechos para la prueba: una foto acostada con una ubicación inventada, una cuenta y dos PDF cuya contraseña
+es "abc", uno de ellos con límites del autor. Desde aquí GitHub corre las pruebas de lógica de todos los módulos: antes solo corría las
+de los editores, y las demás se corrían en el PC.
+
+## Fase 7, Releases: cómo quedó
+
+El Bloque 4 del plan del usuario. Publicar lo ve cualquiera: ningún Release sale sin que él lo pida.
+
+1. **Versión final de la app** (`assembleRelease`): R8 quita el código que no se usa, pero no cambia los nombres (`proguard-rules.pro`):
+   el código es público y así los informes de fallas se entienden. Lleva la misma firma fija y el mismo identificador que los APK de
+   prueba, o sea que se instala encima sin perder nada. Sin la llave, el APK sale sin firmar y no se publica.
+2. **`.github/workflows/release.yml`**: con una etiqueta `v<VERSION>` o a mano. Revisa que esa versión no esté publicada, corre las
+   pruebas unitarias, arma la versión final, corre con ella todas las pruebas de pantalla y solo entonces publica. El APK que se
+   publica es el `arm64-v8a`, con su suma SHA-256; el `x86_64` se arma nada más para probar en el celular simulado.
+3. **`build/scripts/publish-release.sh`**: arma el Release (notas en español e inglés; alfa, beta y rc quedan como versión previa). Sus
+   pruebas (`build/tests/scripts/test_publish_release.py`) usan un `gh` de mentira y no publican nada.
+4. La invitación a calificar la app solo sale si se instaló desde Google Play; Androffice no está allá.
+
+**Cómo publicar:**
+1. Cambia el número en `VERSION` (la primera puede ser la `0.1.0-alpha.1` que ya dice). Una versión se publica una sola vez.
+2. En GitHub: Actions > Release > Run workflow, en la rama que se va a publicar. Con "Dejarlo en borrador" solo lo ve el dueño, hasta
+   que lo publique. GitHub muestra ese botón cuando `release.yml` ya está en `main`; mientras tanto solo sirve la etiqueta:
+   `git tag v0.1.0-alpha.1 && git push androffice v0.1.0-alpha.1`.
+3. Necesita el secreto `ANDROFFICE_SIGNING_PASSWORD`, el mismo de los APK de prueba. No va en el repositorio ni en los registros.
+
+**Pruebas:** los guiones, en `build/tests/scripts` (18 pruebas). La versión final se probó con la rama `pruebas/release`, que corre lo
+mismo que un Release sin publicarlo.

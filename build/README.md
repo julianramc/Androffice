@@ -10,7 +10,7 @@ As in DocumentServer and DesktopEditors, each repository says how it is built in
 | core | `core/.docker/core.bake.Dockerfile` | core for the host (desktop build), for the engine tests |
 | sdkjs | `sdkjs/.docker/sdkjs.bake.Dockerfile` (`sdkjs-native`) | the sdkjs files the editor engine loads (with sdkjs-forms) |
 | editors-engine | `editors-engine/.docker/editors-engine.bake.Dockerfile` | the engine on the host with `eo-render`, the engine tests |
-| documents-app-android | `documents-app-android/.docker/app.bake.Dockerfile` | the app's toolchain, the APKs with the editors, the editors' unit tests and Lint |
+| documents-app-android | `documents-app-android/.docker/app.bake.Dockerfile` | the app's toolchain, the APKs with the editors, the unit tests of the app and the editors, the editors' Lint |
 | MobileEditors | `build/android.Dockerfile` | the NDK image all native code builds with, the dictionaries, the emulator |
 
 ## Targets
@@ -39,7 +39,7 @@ docker buildx bake --allow=fs.read=.. core-android-x64
 docker buildx bake --allow=fs.read=.. apk                      # debug APKs in build/out/
 docker buildx bake --allow=fs.read=.. unit-tests
 docker buildx bake --allow=fs.read=.. engine-tests
-GRADLE_TASK=:appmanager:assembleRelease docker buildx bake --allow=fs.read=.. apk   # needs the release secrets
+GRADLE_TASK=:appmanager:assembleRelease docker buildx bake --allow=fs.read=.. apk   # unsigned without a keystore
 ```
 
 `DICTIONARIES_COMMIT` is needed by the targets that build the app (`apk`, `unit-tests`).
@@ -98,13 +98,15 @@ With `-e KEEP=1` the emulator keeps running, for further `docker exec <container
 
 The app's version is `VERSION` in the repository root: `0.1.0-alpha.1`, `0.1.0-beta.1`, `0.1.0-rc.1` or `0.1.0`. `scripts/version.sh` derives the version code from it (`MMmmppSS`, the stage `SS` is the alpha number, 30 + the beta number, 60 + the rc number or 99 for the final release), and CI passes both to the `apk` target (`VERSION_NAME`, `VERSION_CODE`), which hands them to the app's Gradle build (`-PappVersionName`, `-PappVersionCode`; without them the app keeps its own version).
 
-Only MobileEditors is tagged: its tag pins every submodule. To release:
+Only MobileEditors is tagged: its tag pins every submodule. `.github/workflows/release.yml` builds and publishes a release. To release:
 
-1. Set `VERSION` in a pull request and merge it.
-2. Tag the merge commit: `git tag -a v0.1.0-alpha.1 -m "Release v0.1.0-alpha.1" && git push origin v0.1.0-alpha.1`.
-3. CI builds and tests the tag. Once every job passed, the `release` job publishes a GitHub release with the `arm64-v8a` and `x86_64` APKs and their checksums, a prerelease for alpha, beta and rc versions.
+1. Set `VERSION` in a pull request and merge it. A version is published once: phones wouldn't know that another build of it is newer.
+2. Tag the merge commit (`git tag -a v0.1.0-alpha.1 -m "Release v0.1.0-alpha.1" && git push origin v0.1.0-alpha.1`), or run the workflow by hand (Actions > Release > Run workflow), which makes the tag. By hand it can leave a draft, which only the repository's owners see. GitHub only offers that button for workflows of the default branch.
+3. The release build (`:appmanager:assembleRelease`, shrunk by R8, for `arm64-v8a` and the emulator's `x86_64`) goes through the unit tests and the UI tests. Then `scripts/publish-release.sh` publishes the `arm64-v8a` APK and its checksum, a prerelease for alpha, beta and rc versions.
 
-There is no release key yet: the release has the debug APKs, each CI run signs them with a new debug key, so a release only installs over the previous one after uninstalling it.
+The repository needs the secret `ANDROFFICE_SIGNING_PASSWORD`: `scripts/sign-apk.sh` makes the app's own key from it. A release installs over any other build signed with it.
+
+R8 only removes and optimizes code; it doesn't rename it (`documents-app-android/app_manager/appmanager/proguard-rules.pro`), as the engine, sdkjs and crash reports go by the names.
 
 ## Notes
 

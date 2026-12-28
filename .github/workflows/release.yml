@@ -43,6 +43,11 @@ jobs:
   build:
     name: Build
     needs: version
+    # As much as any of its jobs asks for: with less it doesn't start
+    permissions:
+      contents: read
+      actions: write
+      packages: read
     uses: ./.github/workflows/ci.yml
     with:
       release: true

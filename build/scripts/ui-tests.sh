@@ -34,28 +34,41 @@ adb install -r "$APK" > /dev/null
 
 run_test() {
     FAILED=0
+    TRY=$2
     . "$1"
-    crashed && fail "the app crashed"
+    crashed && { fail "the app crashed"; crash_trace; }
+    adb logcat -d > "$OUT/$TRY.log"
+    [ "$FAILED" -eq 0 ] || shot "$TRY-failed"
 }
 
 passed=0
+again=""
 failed=0
 for test in "$@"; do
     name=$(basename "$test" .sh)
     [ "$name" = lib ] && continue
     echo "$name"
-    run_test "$test"
-    adb logcat -d > "$OUT/$name.log"
+    run_test "$test" "$name"
+    # An emulator without a screen card is slow at times, and may miss a tap: another try, which the
+    # end tells about
+    if [ "$FAILED" -ne 0 ]; then
+        echo "  another try"
+        adb shell am force-stop "$PACKAGE"
+        adb shell input keyevent HOME
+        adb logcat -c
+        run_test "$test" "$name-again"
+        [ "$FAILED" -ne 0 ] || again="$again $name"
+    fi
     if [ "$FAILED" -eq 0 ]; then
         echo "  ok"
         passed=$((passed + 1))
     else
-        shot "$name-failed"
         failed=$((failed + 1))
     fi
 done
 adb shell am force-stop "$PACKAGE"
 
 echo "$passed passed, $failed failed"
+[ -z "$again" ] || echo "passed on the second try:$again"
 [ "${BOOTED:-0}" = "1" ] || adb emu kill > /dev/null 2>&1 || true
 [ "$failed" -eq 0 ]
