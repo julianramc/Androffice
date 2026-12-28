@@ -617,6 +617,38 @@ function pdfEngine(api) {
 		return !info || info.originIndex === undefined || info.isRecognized ? -1 : info.originIndex;
 	};
 
+	// What sdkjs draws by its picture in the file while it isn't changed (signatures, stamps, fields
+	// that aren't of a form), by its number there: the engine draws those
+	// (DrawingDocument::DrawFields), as this build has no pixels
+	function isPicture(object) {
+		return (!object.IsStamp || object.IsStamp()) && object.IsNeedDrawFromStream() && object.GetApIdx() >= 0;
+	}
+	function pictures(objects) {
+		return (objects || []).filter(function (object) {
+			return isPicture(object) && !object.IsHidden();
+		}).map(function (object) { return object.GetApIdx(); }).join(" ");
+	}
+	engine["pictureFields"] = function (page) { return pictures((viewer.pagesInfo.pages[page] || {}).fields); };
+	// Stamps: where they are (left, top, right, bottom in ten thousandths of the page, turned as in
+	// the file), which core's reader draws with the page (its picture of one alone is for the web's)
+	engine["stampAreas"] = function (page) {
+		var turned = (viewer.file.pages[page] || {}).eoRotate || 0, areas = [];
+		((viewer.pagesInfo.pages[page] || {}).annots || []).forEach(function (annot) {
+			if (!annot.IsStamp() || !isPicture(annot) || annot.IsHidden())
+				return;
+			var rect = annot.GetRect(), width = viewer.file.getPageWidth(page), height = viewer.file.getPageHeight(page);
+			var corners = [[rect[0] / width, rect[1] / height], [rect[2] / width, rect[3] / height]].map(function (at) {
+				return turned === 90 ? [1 - at[1], at[0]] : turned === 180 ? [1 - at[0], 1 - at[1]] : turned === 270 ? [at[1], 1 - at[0]] : at;
+			});
+			areas.push(Math.min(corners[0][0], corners[1][0]), Math.min(corners[0][1], corners[1][1]),
+				Math.max(corners[0][0], corners[1][0]), Math.max(corners[0][1], corners[1][1]));
+		});
+		return areas.map(function (part) { return Math.round(part * 10000); }).join(" ");
+	};
+	[AscPDF.CBaseField, AscPDF.CAnnotationBase].forEach(function (type) {
+		type.prototype.GetOriginView = function () { return null; };
+	});
+
 	engine["tile"] = null;
 	engine["beginTile"] = function () {
 		engine["tile"] = new AscCommon.CNativeGraphics();
@@ -666,13 +698,13 @@ function pdfEngine(api) {
 		}
 		each(info.drawings, function (drawing) { drawing.Draw(g); });
 		// Annotations from their properties (in a browser the unchanged ones are pictures of
-		// their appearance streams)
+		// their appearance streams; here only stamps are, see stampAreas)
 		each(info.annots, function (annot) {
 			if (annot.IsTextMarkup())
 				annot.Draw(pdfGraphics);
 		});
 		each(info.annots, function (annot) {
-			if (!annot.IsTextMarkup() && !annot.IsHidden())
+			if (!annot.IsTextMarkup() && !annot.IsHidden() && !(annot.IsStamp() && isPicture(annot)))
 				annot.Draw(pdfGraphics, g);
 		});
 		each(info.fields, function (field) { field.DrawOnPage(pdfGraphics, g, page); });

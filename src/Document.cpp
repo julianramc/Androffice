@@ -33,6 +33,7 @@
 #include <functional>
 #include <locale>
 #include <map>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -207,6 +208,19 @@ namespace eo
 			if (!Run(script, &result))
 				return 0;
 			return result.ToDouble();
+		}
+
+		// A list of whole numbers, given as text ("12 30")
+		std::vector<int> RunNumbers(const std::wstring& script)
+		{
+			CDocBuilderValue result;
+			std::vector<int> numbers;
+			if (!Run(script, &result) || !result.IsString())
+				return numbers;
+			std::wistringstream text(std::wstring(result.ToString().c_str()));
+			for (int number; text >> number;)
+				numbers.push_back(number);
+			return numbers;
 		}
 	};
 
@@ -870,13 +884,20 @@ namespace eo
 			{
 				if (origin < 0 || !m_private->pdfPages->RenderTile(origin, w, h, tx, ty, tw, th, target, rgba, false))
 					memset(target, 0xFF, (size_t)tw * th * 4);
+				else
+					DrawStamps(m_private->RunNumbers(L"eoEngine.stampAreas(" + index + L")"), origin, w, h, tx, ty, tw, th, target, rgba);
 				return true;
 			});
 		std::vector<unsigned char> objects((size_t)width * height * 4);
 		bool drawn = DrawTurned(objectRotation, pageWidth, pageHeight, x, y, width, height, objects.data(),
 			[&](int w, int h, int tx, int ty, int tw, int th, unsigned char* target)
 			{
-				return DrawTile(page, w, h, tx, ty, tw, th, target, rgba);
+				bool drawn = DrawTile(page, w, h, tx, ty, tw, th, target, rgba);
+				// Signatures that weren't changed are pictures in the file
+				if (drawn && origin >= 0)
+					m_private->pdfPages->DrawFields(origin, m_private->RunNumbers(L"eoEngine.pictureFields(" + index + L")"),
+						w, h, tx, ty, tw, th, target, rgba);
+				return drawn;
 			});
 		// The objects over the page, by their opacity (the byte order is the same in both)
 		for (size_t i = 0; i < objects.size(); i += 4)
@@ -888,6 +909,34 @@ namespace eo
 				pixels[i + c] = (unsigned char)((objects[i + c] * alpha + pixels[i + c] * (255 - alpha) + 127) / 255);
 		}
 		return drawn;
+	}
+
+	// The stamps that weren't changed: what core's reader draws with its annotations where they are
+	void Document::DrawStamps(const std::vector<int>& areas, int origin, int pageWidth, int pageHeight,
+	                          int x, int y, int width, int height, unsigned char* pixels, bool rgba)
+	{
+		std::vector<unsigned char> annotated;
+		for (size_t i = 0; i + 3 < areas.size(); i += 4)
+		{
+			// Of the page (0 to 10000) in the tile's pixels, and those it touches
+			int left = std::max(0, (int)((long long)areas[i] * pageWidth / 10000) - x - 1);
+			int top = std::max(0, (int)((long long)areas[i + 1] * pageHeight / 10000) - y - 1);
+			int right = std::min(width, (int)((long long)areas[i + 2] * pageWidth / 10000) - x + 2);
+			int bottom = std::min(height, (int)((long long)areas[i + 3] * pageHeight / 10000) - y + 2);
+			if (left >= right || top >= bottom)
+				continue;
+			if (annotated.empty())
+			{
+				annotated.resize((size_t)width * height * 4);
+				if (!m_private->pdfPages->RenderTile(origin, pageWidth, pageHeight, x, y, width, height, annotated.data(), rgba, true))
+					return;
+			}
+			for (int row = top; row < bottom; ++row)
+			{
+				size_t start = ((size_t)row * width + left) * 4;
+				memcpy(pixels + start, annotated.data() + start, (size_t)(right - left) * 4);
+			}
+		}
 	}
 
 	// sdkjs' drawing of the area: the document's pages, PDFs' objects

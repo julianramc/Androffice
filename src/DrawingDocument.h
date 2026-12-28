@@ -87,6 +87,12 @@ namespace eo
 		                int x, int y, int width, int height,
 		                unsigned char* pixels, bool rgba, bool annotations = true);
 
+		// PDF files: draws the pictures form fields have in the file (their normal appearance:
+		// signatures), which sdkjs' native build can't, over the area, as RenderTile; with
+		// opacity, over what pixels has. By their numbers in sdkjs (GetApIdx)
+		void DrawFields(int page, const std::vector<int>& fields, int pageWidth, int pageHeight,
+		                int x, int y, int width, int height, unsigned char* pixels, bool rgba);
+
 		PageText GetPageText(int page);
 		std::vector<PageLink> GetLinks(int page);
 		std::vector<OutlineItem> GetOutline();

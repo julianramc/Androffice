@@ -26,3 +26,4 @@ t.run("only right after it", function () {
 	eoEngine.leavePage();
 	t.ok("not once something else was done", !eoEngine.canEditPage(0) && drawings() >= count);
 });
+t.done();

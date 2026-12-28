@@ -32,3 +32,4 @@ function placed(page) {
 		t.eq("without error", t.state().error, null);
 	});
 });
+t.done();

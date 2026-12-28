@@ -9,3 +9,4 @@ t.run("reopened", function () {
 		t.ok("its text: " + text, text.indexOf("Turned page " + turn) >= 0);
 	});
 });
+t.done();

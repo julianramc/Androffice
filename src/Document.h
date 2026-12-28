@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace NSFonts
 {
@@ -87,6 +88,8 @@ namespace eo
 		void ReopenPdf();
 		void WriteImages();
 		bool AttachTile(unsigned char* pixels, int width, int height, bool rgba);
+		void DrawStamps(const std::vector<int>& areas, int origin, int pageWidth, int pageHeight,
+		                int x, int y, int width, int height, unsigned char* pixels, bool rgba);
 		bool DrawTile(int page, int pageWidth, int pageHeight, int x, int y, int width, int height,
 		              unsigned char* pixels, bool rgba);
 		bool ReplacePdfReader(const std::wstring& path);
