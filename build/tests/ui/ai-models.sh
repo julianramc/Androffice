@@ -40,7 +40,7 @@ wait_for 'text="The GPU of this device cannot run this model' 200
 shot ai-models-gpu
 adb shell ps -A -o NAME | grep -q "$PACKAGE:gpu" && fail "the process that tried the GPU stays"
 # Without OpenCL, MediaPipe ends the process it's used in: that must not be the app's
-adb logcat -d | grep -E "FATAL EXCEPTION|Cmdline: $PACKAGE" | grep -v "$PACKAGE:gpu" && fail "the app crashed"
+app_crashed && { fail "the app crashed"; crash_trace; }
 adb logcat -c
 # It's kept after the app was closed
 adb shell am force-stop $PACKAGE
@@ -55,4 +55,4 @@ expect 'text="The GPU of this device cannot run this model'
 adb shell "grep -l ':gpu' $FILES_DIR/crash-reports/*" 2> /dev/null | grep -q crash && fail "it's reported as a crash of the app"
 adb shell am force-stop $PACKAGE
 clear_models
-adb shell "rm -f '/sdcard/Download/My model.task' /sdcard/Download/notes.task"
+fill_downloads

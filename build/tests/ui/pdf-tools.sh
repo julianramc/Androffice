@@ -1,7 +1,6 @@
 # Making a PDF of a photo, a PDF and one with a password: their order, turns, pages and quality
 adb shell am force-stop $PACKAGE
-adb shell "rm -f /sdcard/Download/*.pdf /sdcard/Download/photo.jpg"
-adb push /src/build/tests/ui/files/photo.jpg /src/build/tests/ui/files/locked.pdf /src/document-templates/sample/sample.pdf /sdcard/Download/ > /dev/null
+fill_downloads /src/build/tests/ui/files/photo.jpg /src/build/tests/ui/files/locked.pdf /src/document-templates/sample/sample.pdf
 adb logcat -c
 adb shell am start -n $PACKAGE/lib.pdftools.ui.PdfToolsActivity > /dev/null
 wait_for 'text="Add PDFs or photos"' 30
@@ -113,4 +112,4 @@ tap_text "Open"
 sleep 8
 shot pdf-tools-sample-light
 adb shell am force-stop $PACKAGE
-adb shell "rm -f /sdcard/Download/*.pdf /sdcard/Download/photo.jpg"
+fill_downloads

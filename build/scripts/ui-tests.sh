@@ -35,7 +35,7 @@ adb install -r "$APK" > /dev/null
 run_test() {
     FAILED=0
     . "$1"
-    crashed && fail "the app crashed"
+    crashed && { fail "the app crashed"; crash_trace; }
 }
 
 passed=0
