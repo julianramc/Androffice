@@ -19,4 +19,15 @@ internal object PageRanges {
         }
         return pages
     }
+
+    /** What [parse] reads as [pages]: nothing if they are all of them. */
+    fun format(pages: Set<Int>, pageCount: Int): String {
+        if (pages.size >= pageCount) return ""
+        val ranges = mutableListOf<IntRange>()
+        for (page in pages.sorted()) {
+            val last = ranges.lastOrNull()
+            if (last != null && last.last == page - 1) ranges[ranges.lastIndex] = last.first..page else ranges += page..page
+        }
+        return ranges.joinToString(", ") { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
+    }
 }

@@ -47,7 +47,7 @@ internal object PdfUnlocker {
         }
     }
 
-    private fun opensWithoutPassword(source: File, temporary: File): Boolean = try {
+    fun opensWithoutPassword(source: File, temporary: File): Boolean = try {
         PDDocument.load(source, "", memory(temporary)).close()
         true
     } catch (_: InvalidPasswordException) {

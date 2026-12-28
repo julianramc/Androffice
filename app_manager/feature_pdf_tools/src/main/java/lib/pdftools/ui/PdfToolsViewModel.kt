@@ -15,27 +15,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import lib.pdftools.PageRanges
 import lib.pdftools.PdfBuilder
-import lib.pdftools.PdfSource
-import lib.pdftools.ProtectedPdfException
+import lib.pdftools.PdfItem
+import lib.pdftools.Quality
 import lib.pdftools.R
+import lib.pdftools.moved
 import java.io.File
 import java.io.IOException
 
-/** [pageCount] is null for a picture. [pages]: what the user wrote. */
-internal data class PdfItem(val id: Int, val name: String, val file: File, val pageCount: Int?, val pages: String = "") {
-    val chosen: Set<Int>? get() = pageCount?.let { PageRanges.parse(pages, it) }
-    val isValid get() = pageCount == null || chosen != null
-}
-
+/**
+ * [error]: a message and the name of the file it's about. [saved]: where the new PDF is, and
+ * [savedSize] its bytes. [asking]: the id of the PDF whose password is asked for.
+ */
 internal data class PdfToolsState(
     val items: List<PdfItem> = emptyList(),
+    val quality: Quality = Quality.BALANCED,
     val working: Boolean = false,
-    /** A message and the name of the file it's about. */
     val error: Pair<Int, String>? = null,
-    /** Where the new PDF was saved. */
-    val saved: Uri? = null
+    val saved: Uri? = null,
+    val savedSize: Long = 0,
+    val asking: Int? = null
 )
 
 internal class PdfToolsViewModel(application: Application) : AndroidViewModel(application) {
@@ -47,6 +46,8 @@ internal class PdfToolsViewModel(application: Application) : AndroidViewModel(ap
     private val resolver = application.contentResolver
     private var lastId = 0
     private val mutex = Mutex()
+
+    val thumbnails = Thumbnails()
 
     init {
         PDFBoxResourceLoader.init(application)
@@ -67,8 +68,6 @@ internal class PdfToolsViewModel(application: Application) : AndroidViewModel(ap
             block()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: ProtectedPdfException) {
-            _state.update { it.copy(error = R.string.pdf_error_protected to name) }
         } catch (_: Exception) {
             _state.update { it.copy(error = message to name) }
         } catch (_: OutOfMemoryError) {
@@ -85,35 +84,57 @@ internal class PdfToolsViewModel(application: Application) : AndroidViewModel(ap
                 val file = File(folder, id.toString())
                 resolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } } ?: throw IOException()
                 val isPicture = resolver.getType(uri)?.startsWith("image/") == true
-                val item = PdfItem(id, name, file, if (isPicture) null else PdfBuilder.pageCount(file, folder))
-                _state.update { it.copy(items = it.items + item) }
+                val lock = if (isPicture) null else PdfBuilder.lock(file, folder)
+                val pageCount = if (isPicture) 1 else if (lock != null) 0 else PdfBuilder.pageCount(file, folder)
+                val item = PdfItem(id, name, file, pageCount, isPicture, lock = lock)
+                _state.update { it.copy(items = it.items + item, asking = it.asking ?: item.id.takeIf { lock != null }) }
             }
         }
     }
 
-    fun setPages(item: PdfItem, pages: String) =
-        _state.update { state -> state.copy(items = state.items.map { if (it.id == item.id) it.copy(pages = pages) else it }) }
+    fun askPassword(item: PdfItem) = _state.update { it.copy(asking = item.id) }
+
+    fun dismissPassword() = _state.update { it.copy(asking = null) }
+
+    /** The [password] isn't kept: from here on a copy that opens without it is used. */
+    fun unlock(item: PdfItem, password: String) = work {
+        attempt(item.name, R.string.pdf_error_open) {
+            val lock = PdfBuilder.unlock(item.file, password, folder)
+            val pageCount = if (lock == null) PdfBuilder.pageCount(item.file, folder) else 0
+            edit(item) { it.copy(lock = lock, pageCount = pageCount) }
+            if (lock == null) _state.update { state -> state.copy(asking = state.items.firstOrNull { it.lock != null }?.id) }
+        }
+    }
+
+    private fun edit(item: PdfItem, change: (PdfItem) -> PdfItem) =
+        _state.update { state -> state.copy(items = state.items.map { if (it.id == item.id) change(it) else it }) }
+
+    fun setPages(item: PdfItem, pages: String) = edit(item) { it.copy(pages = pages) }
+
+    fun toggle(item: PdfItem, page: Int) = edit(item) { it.toggled(page) }
+
+    /** The [page], or all of them. */
+    fun turn(item: PdfItem, page: Int? = null) = edit(item) { it.turned(page) }
+
+    fun move(item: PdfItem, by: Int) = _state.update { it.copy(items = it.items.moved(item.id, by)) }
+
+    fun setQuality(quality: Quality) = _state.update { it.copy(quality = quality) }
 
     fun remove(item: PdfItem) {
         item.file.delete()
         _state.update { state -> state.copy(items = state.items.filter { it.id != item.id }) }
     }
 
-    fun moveUp(item: PdfItem) = _state.update { state ->
-        val index = state.items.indexOfFirst { it.id == item.id }
-        if (index <= 0) state else state.copy(items = state.items.toMutableList().apply { add(index - 1, removeAt(index)) })
-    }
-
     fun save(target: Uri) {
-        val items = _state.value.items
+        val (items, quality) = _state.value
         work {
             attempt("", R.string.pdf_error_save) {
                 val file = File(folder, "result.pdf")
-                val sources = items.map { item -> item.chosen?.let { PdfSource.Pages(item.file, it) } ?: PdfSource.Picture(item.file) }
-                PdfBuilder.build(sources, file, folder)
+                PdfBuilder.build(items.mapNotNull { it.source() }, file, folder, quality)
+                val size = file.length()
                 resolver.openOutputStream(target, "wt")?.use { output -> file.inputStream().use { it.copyTo(output) } } ?: throw IOException()
                 file.delete()
-                _state.update { it.copy(saved = target) }
+                _state.update { it.copy(saved = target, savedSize = size) }
             }
         }
     }
