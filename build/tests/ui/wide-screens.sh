@@ -18,7 +18,9 @@ phone_again() {
 adb shell am force-stop $PACKAGE
 tablet 1600x2560 320
 adb shell am start -n $PACKAGE/app.editors.manager.ui.activities.main.MainActivity > /dev/null
-wait_for 'text="Settings"' 40
+wait_for 'text="(Settings|Skip)"' 40
+[ -n "$(center 'text="Skip"')" ] && tap_text "Skip" && sleep 2
+wait_for 'text="Settings"' 20
 sleep 3
 shot wide-screens-home
 [ "$(top 'text="Home"')" -lt "$(top 'text="Settings"')" ] || fail "the app's places aren't at the side"
@@ -40,11 +42,13 @@ sleep 3
 shot wide-screens-panel
 # Dragged by the divider, the document is narrower and the panel wider
 from=$(center 'content-desc="Width of the panel"')
+[ -n "$from" ] || { phone_again; fail "no divider"; return; }
 before=${from%% *}
 adb shell input swipe $from $((before - 200)) ${from##* } 600
 sleep 4
 after=$(center 'content-desc="Width of the panel"')
 after=${after%% *}
+[ -n "$after" ] || { phone_again; fail "the divider is gone"; return; }
 shot wide-screens-wider
 [ "$after" -lt $((before - 60)) ] || fail "the panel isn't wider: $before, $after"
 editor_shown || fail "the editor closed"
@@ -55,6 +59,7 @@ screen | grep -q 'content-desc="Width of the panel"' && fail "the divider stays 
 tap_desc "Format"
 wait_for 'content-desc="Width of the panel"' 20
 again=$(center 'content-desc="Width of the panel"')
+[ -n "$again" ] || { phone_again; fail "the divider didn't come back"; return; }
 [ $((${again%% *} - after)) -lt 5 ] && [ $((after - ${again%% *})) -lt 5 ] || fail "the width wasn't kept: $after, $again"
 tap_desc "Close"
 
