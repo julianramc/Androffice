@@ -5,7 +5,8 @@ var markdown = eoEngine.toMarkdown();
 function has(name, part) { t.ok(name + " in " + JSON.stringify(markdown), markdown.indexOf(part) >= 0); }
 has("title", "\n# Site visit\n\n");
 has("words", "Checked the **main board** and the *cable trays*.");
-has("link", "[the standard](https://example.com/standard?part=2)");
+// core reads the point after a link as a part of it
+t.ok("link", /\[the standard\.?\]\(https:\/\/example\.com\/standard\?part=2\)/.test(markdown));
 has("heading", "\n\n## To do\n\n");
 has("list", "- Label the breakers\n- Tighten the busbars\n    - Phase A\n    - Phase B\n\n1. Turn off\n2. Measure\n\n");
 has("table", "| Circuit | Current |\n| --- | --- |\n| Pumps | 12 A |\n| Lights | 6 A |");

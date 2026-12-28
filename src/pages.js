@@ -105,7 +105,7 @@ window["eoPages"] = function (engine, api, logicDocument, shared) {
 	// "" for none
 	function ascHex(color) { return color && color.asc_getR ? hex(color.asc_getR(), color.asc_getG(), color.asc_getB()) : ""; }
 
-	// {color ("" for none), border: {color, size (pt), double} or null, watermark: {text, color,
+	// {color ("" for none), border: {color, size (pt)} or null, watermark: {text, color,
 	// opacity (0 to 1), diagonal, image: whether it is one} or null}
 	engine["getPageLook"] = function () {
 		var line = sections()[0].Get_Borders_Top(), mark = api.asc_GetWatermarkProps(), watermark = null;
@@ -119,7 +119,7 @@ window["eoPages"] = function (engine, api, logicDocument, shared) {
 		return JSON.stringify({
 			"color": ascHex(api.asc_getPageColor()),
 			"border": line && line.Value !== AscWord.BorderType.none
-				? { "color": hex(line.Color.r, line.Color.g, line.Color.b), "size": Math.round(line.Size / POINT * 4) / 4, "double": line.Value === AscWord.BorderType["double"] } : null,
+				? { "color": hex(line.Color.r, line.Color.g, line.Color.b), "size": Math.round(line.Size / POINT * 4) / 4 } : null,
 			"watermark": watermark
 		});
 	};
@@ -128,7 +128,7 @@ window["eoPages"] = function (engine, api, logicDocument, shared) {
 		api.asc_putPageColor(value ? shared.ascColor(value) : null);
 		shared.changed();
 	};
-	// {color: "RRGGBB", size (pt), double} around the pages of the whole document, or null for none
+	// {color: "RRGGBB", size (pt)} around the pages of the whole document, or null for none
 	engine["setPageBorder"] = function (border) {
 		if (logicDocument.Document_Is_SelectionLocked(AscCommon.changestype_Document_SectPr))
 			return;
@@ -139,7 +139,7 @@ window["eoPages"] = function (engine, api, logicDocument, shared) {
 				if (border) {
 					var rgb = parseInt(border["color"], 16);
 					line.Color = new AscCommonWord.CDocumentColor(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255);
-					line.Value = border["double"] ? AscWord.BorderType["double"] : AscWord.BorderType.single;
+					line.Value = AscWord.BorderType.single;
 					line.Size = border["size"] * POINT;
 					line.Space = 24 * POINT;
 				}

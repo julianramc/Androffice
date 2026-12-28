@@ -8,9 +8,9 @@ t.run("the pages", function () {
 	eoEngine.setPageColor("FFF2CC");
 	t.noError("a color");
 	t.eq("the color", look().color, "FFF2CC");
-	eoEngine.setPageBorder({ color: "4472C4", size: 1.5, double: false });
+	eoEngine.setPageBorder({ color: "4472C4", size: 1.5 });
 	t.noError("borders");
-	t.eq("the borders", JSON.stringify(look().border), JSON.stringify({ color: "4472C4", size: 1.5, double: false }));
+	t.eq("the borders", JSON.stringify(look().border), JSON.stringify({ color: "4472C4", size: 1.5 }));
 	eoEngine.setWatermark({ text: "DRAFT", color: "808080", opacity: 0.5, diagonal: true });
 	t.noError("a watermark");
 	var mark = look().watermark;
@@ -67,9 +67,9 @@ t.run("in the mobile view", function () {
 	eoEngine.setMobileView(true, 70, 130, 1);
 	eoEngine.setWatermark({ text: "FINAL", color: "808080", opacity: 0.5, diagonal: true });
 	t.noError("a watermark");
-	eoEngine.setPageBorder({ color: "000000", size: 3, double: true });
+	eoEngine.setPageBorder({ color: "000000", size: 3 });
 	t.noError("borders");
 	eoEngine.setMobileView(false);
-	t.eq("both", look().watermark.text + look().border.size + look().border["double"], "FINAL3true");
+	t.eq("both", look().watermark.text + look().border.size, "FINAL3");
 });
 t.done();
