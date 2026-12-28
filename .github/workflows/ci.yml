@@ -331,16 +331,16 @@ jobs:
           path: build/out/engine-tests
           if-no-files-found: ignore
 
-  # In three parts at a time, each with its emulator
+  # In five parts at a time, each with its emulator
   ui-tests:
-    name: UI tests (${{ matrix.part }}/3)
+    name: UI tests (${{ matrix.part }}/5)
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -368,7 +368,7 @@ jobs:
             ${{ format(env.CACHE_TO, 'emulator', 'max') }}
       - name: UI tests
         run: |
-          tests=$(ls build/tests/ui/*.sh | grep -v "/lib.sh$" | awk "NR % 3 == ${{ matrix.part }} - 1")
+          tests=$(ls build/tests/ui/*.sh | grep -v "/lib.sh$" | awk "NR % 5 == ${{ matrix.part }} - 1")
           docker run --rm --device /dev/kvm -v "$PWD":/src -w /src ghcr.io/euro-office/android-emulator \
               build/scripts/ui-tests.sh "$(find build/out -name "*x86_64*.apk" | head -1)" $tests
       - if: always()
