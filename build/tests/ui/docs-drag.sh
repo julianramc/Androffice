@@ -20,10 +20,12 @@ key KEYCODE_CTRL_LEFT KEYCODE_SHIFT_LEFT KEYCODE_DPAD_RIGHT
 adb shell input keyevent BACK
 sleep 2
 shot docs-drag-selected
+# (the first time that the screen is asked for, the text of the pages is only being looked up)
+wait_for 'text="Moved word"' 20
 from=$(word 'text="Moved word"')
 to=$(word 'text="Last"')
 echo "  from $from to $to"
-[ -n "$from" ] && [ -n "$to" ] || { fail "the paragraphs aren't on the screen"; return; }
+[ -n "$from" ] && [ -n "$to" ] || { fail "the paragraphs aren't on the screen"; screen | grep -E 'text="[^"]' | cut -c1-300 | sed 's/^/  /'; return; }
 # Held over the other paragraph, the cursor there shows where it would go
 adb shell "input motionevent DOWN $from; sleep 1; for i in 1 2 3 4 5; do input motionevent MOVE \$((${from% *} + (900 - ${from% *}) * i / 5)) \$((${from#* } + (${to#* } - ${from#* }) * i / 5)); done; sleep 2"
 shot docs-drag-held
@@ -68,6 +70,7 @@ key KEYCODE_CTRL_LEFT KEYCODE_A
 adb shell input keyevent BACK
 sleep 2
 shot docs-drag-first
+wait_for 'text="Taken"' 20
 from=$(word 'text="Taken"')
 echo "  from $from"
 [ -n "$from" ] || { fail "the first document isn't on the screen"; return; }
