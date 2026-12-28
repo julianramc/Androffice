@@ -76,4 +76,20 @@
     <string name="home_delete_ask">Delete “%1$s”? It\'s deleted from where it is, not only from this list.</string>
     <string name="home_delete_folder_ask">Delete the folder “%1$s” and everything in it? It\'s deleted from where it is, not only from this list.</string>
     <string name="home_change_failed">It can\'t be changed: its app doesn\'t allow it now</string>
+    <string name="look_title">Appearance</string>
+    <string name="look_system">As the phone</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
+    <string name="look_colour">Colour</string>
+    <string name="look_blue">Androffice blue</string>
+    <string name="look_phone">Your phone\'s</string>
+    <string name="look_green">Green</string>
+    <string name="look_violet">Violet</string>
+    <string name="look_orange">Orange</string>
+    <string name="look_rose">Rose</string>
+    <string name="look_gray">Gray</string>
+    <string name="look_behind">On a dark screen</string>
+    <string name="look_black">Black</string>
+    <string name="look_graphite">Graphite</string>
+    <string name="look_behind_hint">Black saves battery on phones with an OLED screen. Graphite is softer on the eyes in a lit room.</string>
 </resources>

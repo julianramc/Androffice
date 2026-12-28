@@ -188,7 +188,6 @@ class AppSettingsFragment : BaseFragment() {
     private fun initToolbar(screen: String?) {
         (activity as? IMainActivity)?.apply {
             val title = when (screen) {
-                AppSettingsScreen.Theme.route -> R.string.app_settings_color_theme
                 AppSettingsScreen.Passcode.route -> R.string.app_settings_passcode
                 AppSettingsScreen.LocalePicker.route -> R.string.settings_language
                 AppSettingsScreen.About.route -> R.string.about_title

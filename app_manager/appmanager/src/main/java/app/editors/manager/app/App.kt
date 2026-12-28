@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.webkit.WebView
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import app.documents.core.login.LoginComponent
 import app.documents.core.model.cloud.CloudAccount
@@ -42,6 +41,7 @@ import app.editors.manager.ui.fragments.main.CloudRecents
 import java.util.Locale
 import lib.home.engine.DocumentChanges
 import lib.home.engine.PinnedDocuments
+import lib.toolkit.base.managers.colors.AppColors
 import lib.toolkit.base.managers.covers.DocumentCovers
 import lib.toolkit.base.managers.utils.CrashLog
 
@@ -187,7 +187,7 @@ class App : Application(), MessengerServiceApp {
 
     override fun onCreate() {
         super.onCreate()
-        AppCompatDelegate.setDefaultNightMode(appComponent.themePreferencesTools.mode)
+        AppColors.install(this)
         LocalBroadcastManager.getInstance(applicationContext)
             .registerReceiver(appComponent.downloadReceiver, appComponent.downloadReceiver.filter)
         init()

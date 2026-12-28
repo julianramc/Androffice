@@ -2,7 +2,6 @@ package app.editors.manager.viewModels.main
 
 import android.annotation.SuppressLint
 import android.net.Uri
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -24,7 +23,6 @@ import lib.toolkit.base.managers.tools.BaseEvent
 import lib.toolkit.base.managers.tools.BaseEventSender
 import lib.toolkit.base.managers.tools.EventSender
 import lib.toolkit.base.managers.tools.ResourcesProvider
-import lib.toolkit.base.managers.tools.ThemePreferencesTools
 import lib.toolkit.base.managers.utils.EditorDictionaries
 import lib.toolkit.base.managers.utils.FileUtils
 import lib.toolkit.base.managers.utils.mutableStateIn
@@ -33,7 +31,6 @@ import javax.inject.Inject
 
 data class AppSettingsState(
     val cache: Long = 0,
-    val themeMode: Int = 0,
     val wifi: Boolean = false,
     val keepScreenOn: Boolean = false,
     val passcodeEnabled: Boolean = false,
@@ -52,7 +49,6 @@ sealed interface AppSettingsEffect : BaseEvent {
 }
 
 class AppSettingsViewModelFactory @Inject constructor(
-    private val themePrefs: ThemePreferencesTools,
     private val resourcesProvider: ResourcesProvider,
     private val preferenceTool: PreferenceTool,
     private val fontManager: FontManager
@@ -60,7 +56,7 @@ class AppSettingsViewModelFactory @Inject constructor(
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return if (modelClass.isAssignableFrom(AppSettingsViewModel::class.java)) {
-            AppSettingsViewModel(themePrefs, resourcesProvider, preferenceTool, fontManager) as T
+            AppSettingsViewModel(resourcesProvider, preferenceTool, fontManager) as T
         } else {
             throw IllegalArgumentException("ViewModel Not Found")
         }
@@ -68,7 +64,6 @@ class AppSettingsViewModelFactory @Inject constructor(
 }
 
 class AppSettingsViewModel(
-    private val themePrefs: ThemePreferencesTools,
     private val resourcesProvider: ResourcesProvider,
     private val preferenceTool: PreferenceTool,
     private val fontManager: FontManager,
@@ -82,7 +77,6 @@ class AppSettingsViewModel(
                 wifi = preferenceTool.uploadWifiState,
                 keepScreenOn = preferenceTool.keepScreenOn,
                 passcodeEnabled = preferenceTool.passcodeLock.enabled,
-                themeMode = themePrefs.mode,
                 fonts = File(FileUtils.getFontsDir(resourcesProvider.context)).listFiles()?.toList().orEmpty(),
                 dictionaries = fetchDictionaries(),
                 developerMode = preferenceTool.developMode
@@ -117,12 +111,6 @@ class AppSettingsViewModel(
     fun setScreenOnState(isEnable: Boolean) {
         preferenceTool.setScreenOnState(isEnable)
         _settingsState.value = _settingsState.value.copy(keepScreenOn = isEnable)
-    }
-
-    fun setThemeMode(mode: Int) {
-        themePrefs.mode = mode
-        _settingsState.value = _settingsState.value.copy(themeMode = mode)
-        AppCompatDelegate.setDefaultNightMode(mode)
     }
 
     @SuppressLint("MissingPermission")

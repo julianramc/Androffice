@@ -12,5 +12,10 @@
             android:exported="false"
             android:label="@string/home_templates"
             android:theme="@style/NoActionBarTheme" />
+        <activity
+            android:name="lib.home.ui.AppearanceActivity"
+            android:exported="false"
+            android:label="@string/look_title"
+            android:theme="@style/NoActionBarTheme" />
     </application>
 </manifest>

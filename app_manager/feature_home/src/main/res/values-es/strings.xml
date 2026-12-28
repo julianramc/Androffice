@@ -76,4 +76,20 @@
     <string name="home_delete_ask">¿Borrar “%1$s”? Se borra del lugar donde está, no solo de esta lista.</string>
     <string name="home_delete_folder_ask">¿Borrar la carpeta “%1$s” y todo lo que tiene? Se borra del lugar donde está, no solo de esta lista.</string>
     <string name="home_change_failed">No se pudo cambiar: su aplicación no lo permite ahora</string>
+    <string name="look_title">Apariencia</string>
+    <string name="look_system">Como el celular</string>
+    <string name="look_light">Claro</string>
+    <string name="look_dark">Oscuro</string>
+    <string name="look_colour">Color</string>
+    <string name="look_blue">Azul Androffice</string>
+    <string name="look_phone">El de tu celular</string>
+    <string name="look_green">Verde</string>
+    <string name="look_violet">Violeta</string>
+    <string name="look_orange">Naranja</string>
+    <string name="look_rose">Rosa</string>
+    <string name="look_gray">Gris</string>
+    <string name="look_behind">En pantalla oscura</string>
+    <string name="look_black">Negro</string>
+    <string name="look_graphite">Grafito</string>
+    <string name="look_behind_hint">El negro ahorra batería en celulares con pantalla OLED. El grafito cansa menos la vista en un cuarto con luz.</string>
 </resources>

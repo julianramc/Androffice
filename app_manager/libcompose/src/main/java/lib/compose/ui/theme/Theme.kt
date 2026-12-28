@@ -7,6 +7,8 @@ import androidx.compose.material.lightColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
+import lib.toolkit.base.R
 
 val ManagerNightColors by lazy {
     darkColors(
@@ -44,11 +46,13 @@ fun BaseAppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colors = if (!darkTheme) {
-        ManagerLightColors
-    } else {
-        ManagerNightColors
-    }
+    // Those that can be chosen in the settings (AppColors) come from the app's resources
+    val colors = (if (darkTheme) ManagerNightColors else ManagerLightColors).copy(
+        primary = colorResource(R.color.colorPrimary),
+        onPrimary = colorResource(R.color.colorOnPrimary),
+        background = colorResource(R.color.colorBackground),
+        surface = colorResource(R.color.colorSurface)
+    )
 
     MaterialTheme(
         colors = primaryColor?.let { colors.copy(primary = it) } ?: colors,

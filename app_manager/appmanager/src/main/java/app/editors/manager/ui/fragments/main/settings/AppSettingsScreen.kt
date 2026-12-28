@@ -3,7 +3,6 @@ package app.editors.manager.ui.fragments.main.settings
 import android.app.LocaleManager
 import android.content.Context
 import android.os.Build
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +35,7 @@ import lib.compose.ui.views.AppDivider
 import lib.compose.ui.views.AppHeaderItem
 import lib.compose.ui.views.AppScaffold
 import lib.compose.ui.views.AppSwitchItem
+import lib.home.ui.AppearanceActivity
 import lib.localai.ui.ModelsActivity
 import lib.toolkit.base.managers.utils.ActivitiesUtils
 import lib.toolkit.base.managers.utils.StringUtils
@@ -45,7 +45,6 @@ import lib.toolkit.base.managers.utils.capitalize
 
 sealed class AppSettingsScreen(val route: String) {
     data object Main : AppSettingsScreen("main")
-    data object Theme : AppSettingsScreen("theme")
     data object Passcode : AppSettingsScreen("passcode")
     data object LocalePicker : AppSettingsScreen("locale")
     data object Fonts : AppSettingsScreen("fonts")
@@ -73,13 +72,6 @@ private data class ClearCacheMessage(
     }
 }
 
-private fun getThemeString(mode: Int) = when (mode) {
-    AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM -> R.string.app_settings_follow_the_system
-    AppCompatDelegate.MODE_NIGHT_NO -> R.string.app_settings_light_theme
-    AppCompatDelegate.MODE_NIGHT_YES -> R.string.app_settings_dark_theme
-    else -> null
-}
-
 @Composable
 fun AppSettingsScreenHost(
     modifier: Modifier = Modifier,
@@ -100,19 +92,13 @@ fun AppSettingsScreenHost(
                     onWifiState = viewModel::setWifiState,
                     onScreenOnState = viewModel::setScreenOnState,
                     onCacheClear = viewModel::clearCache,
-                    onThemeClick = { navController.navigate(AppSettingsScreen.Theme.route) },
+                    onThemeClick = { AppearanceActivity.show(context) },
                     onPasscodeClick = { navController.navigate(AppSettingsScreen.Passcode.route) },
                     onLocaleClick = { navController.navigate(AppSettingsScreen.LocalePicker.route) },
                     onFontsClick = { navController.navigate(AppSettingsScreen.Fonts.route) },
                     onDictionariesClick = { navController.navigate(AppSettingsScreen.Dictionaries.route) },
                     onAboutClick = { navController.navigate(AppSettingsScreen.About.route) },
                     onHelpAndFeedbackClick = { navController.navigate(AppSettingsScreen.HelpAndFeedback.route) }
-                )
-            }
-            composable(AppSettingsScreen.Theme.route) {
-                AppSettingsThemeScreen(
-                    currentTheme = settingsState.value.themeMode,
-                    onSetTheme = viewModel::setThemeMode
                 )
             }
             composable(AppSettingsScreen.Passcode.route) {
@@ -285,8 +271,8 @@ private fun AppSettingsScreen(
                 }
             }
             AppArrowItem(
-                title = R.string.app_settings_color_theme,
-                option = getThemeString(settingsState.themeMode)?.let { stringResource(id = it) },
+                title = lib.home.R.string.look_title,
+                option = AppearanceActivity.describe(LocalContext.current),
                 dividerVisible = false,
                 onClick = onThemeClick
             )
@@ -313,7 +299,6 @@ private fun AppSettingsScreenPreview() {
         AppSettingsScreen(
             settingsState = AppSettingsState(
                 cache = 100000L,
-                themeMode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
                 wifi = true,
                 passcodeEnabled = true
             ),
