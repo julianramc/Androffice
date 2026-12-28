@@ -604,6 +604,6 @@ ahí sin que se note.
 
 **Pruebas:** los guiones, en `build/tests/scripts` (18 pruebas). La versión final se probó con la rama `pruebas/release`, que corre lo
 mismo que un Release sin publicarlo: pasaron las pruebas de lógica y las 27 de pantalla en la corrida 52222739245, con el código de app
-`930c2f117` (`app-screens` y `pdf-unlock`, al segundo intento; ya son más firmes, y `app-screens` pasó 3 de 3). También se instaló encima
+`930c2f117` (`app-screens` y `pdf-unlock`, al segundo intento, por la prueba: el teclado tardaba, y Android no siempre abría Archivos). También se instaló encima
 del APK de la IA con la misma firma y sin perder datos (corrida 52213658700). Lo único sin probar de verdad es el paso que publica: sus
 pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.

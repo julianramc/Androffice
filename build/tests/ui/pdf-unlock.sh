@@ -24,7 +24,12 @@ expect_apps() { apps_shown || fail "no apps to share it with"; }
 share_to() {
     tool=$1
     adb shell input keyevent HOME
-    adb shell am start -a android.intent.action.VIEW_DOWNLOADS > /dev/null
+    # Android doesn't always bring it to the front the second time
+    for _ in 1 2 3 4; do
+        adb shell am start -a android.intent.action.VIEW_DOWNLOADS > /dev/null
+        sleep 4
+        [ -n "$(center "text=\"$2\"")" ] && break
+    done
     wait_for "text=\"$2\"" 30
     adb shell input swipe $(center "text=\"$2\"") $(center "text=\"$2\"") 1200
     sleep 3
