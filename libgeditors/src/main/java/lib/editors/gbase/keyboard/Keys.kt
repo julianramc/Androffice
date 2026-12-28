@@ -71,7 +71,7 @@ private val SIGNS = mapOf(']' to 221, '>' to 221, '[' to 219, '<' to 219, '.' to
 /** What the app itself does on a key. */
 enum class Shortcut {
     SEARCH, REPLACE, SAVE, SAVE_COPY, PRINT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, CONTEXT_MENU,
-    PASTE_TEXT, COPY_FORMAT, PASTE_FORMAT, LINK, EQUATION, CASE, READ_ALOUD
+    PASTE_TEXT, COPY_FORMAT, PASTE_FORMAT, LINK, EQUATION, CASE, READ_ALOUD, COMMANDS
 }
 
 fun shortcutOf(press: KeyPress): Shortcut? = when {
@@ -83,6 +83,8 @@ fun shortcutOf(press: KeyPress): Shortcut? = when {
         KeyEvent.KEYCODE_SPACE -> Shortcut.READ_ALOUD
         else -> null
     }
+    // As in Word
+    press.alt && press.keyCode == KeyEvent.KEYCODE_Q && press.char?.isLetter() != false -> Shortcut.COMMANDS
     press.alt -> Shortcut.EQUATION.takeIf { press.char == '=' }
     !press.ctrl -> null
     press.keyCode == KeyEvent.KEYCODE_F && !press.shift -> Shortcut.SEARCH
@@ -91,7 +93,7 @@ fun shortcutOf(press: KeyPress): Shortcut? = when {
     press.keyCode == KeyEvent.KEYCODE_P && !press.shift -> Shortcut.PRINT
     press.keyCode == KeyEvent.KEYCODE_V && press.shift -> Shortcut.PASTE_TEXT
     press.keyCode == KeyEvent.KEYCODE_C && press.shift -> Shortcut.COPY_FORMAT
-    press.keyCode == KeyEvent.KEYCODE_K && !press.shift -> Shortcut.LINK
+    press.keyCode == KeyEvent.KEYCODE_K -> if (press.shift) Shortcut.COMMANDS else Shortcut.LINK
     press.keyCode == KeyEvent.KEYCODE_0 && !press.shift -> Shortcut.ZOOM_RESET
     press.char == '+' || press.char == '=' && !press.shift -> Shortcut.ZOOM_IN
     press.char == '-' && !press.shift -> Shortcut.ZOOM_OUT

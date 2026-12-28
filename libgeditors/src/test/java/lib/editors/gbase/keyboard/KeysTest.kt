@@ -62,6 +62,8 @@ class KeysTest {
         assertEquals(Shortcut.PRINT, shortcut(KEYCODE_P, 'p'))
         assertEquals(Shortcut.PASTE_TEXT, shortcut(KEYCODE_V, 'V', shift = true))
         assertEquals(Shortcut.LINK, shortcut(KEYCODE_K, 'k'))
+        assertEquals(Shortcut.COMMANDS, shortcut(KEYCODE_K, 'K', shift = true))
+        assertEquals(Shortcut.COMMANDS, shortcut(KEYCODE_Q, 'q', alt = true, ctrl = false))
         assertEquals(Shortcut.COPY_FORMAT, shortcut(KEYCODE_C, 'C', shift = true))
         assertEquals(Shortcut.COPY_FORMAT, shortcut(KEYCODE_C, 'c', alt = true))
         assertEquals(Shortcut.PASTE_FORMAT, shortcut(KEYCODE_V, 'v', alt = true))
@@ -80,6 +82,8 @@ class KeysTest {
     @Test
     fun `other keys are not the app's`() {
         assertNull(shortcut(KEYCODE_F, 'f', ctrl = false))
+        // The @ of keyboards that have it there
+        assertNull(shortcut(KEYCODE_Q, '@', alt = true, ctrl = false))
         // Page numbers in documents, headings
         assertNull(shortcut(KEYCODE_P, 'P', shift = true))
         assertNull(shortcut(KEYCODE_1, '1', alt = true))

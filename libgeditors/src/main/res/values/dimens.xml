@@ -3,4 +3,5 @@
     <dimen name="editor_side_pane_width">360dp</dimen>
     <!-- Panels open beside the document (instead of from the bottom) on screens at least this wide -->
     <bool name="editor_side_panels">false</bool>
+    <fraction name="editor_dialog_width">100%</fraction>
 </resources>

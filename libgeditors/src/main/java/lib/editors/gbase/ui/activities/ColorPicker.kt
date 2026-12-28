@@ -29,7 +29,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import lib.editors.base.engine.ThemeColors
@@ -248,7 +247,7 @@ internal class ColorPicker(
                 addView(preview, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(12) })
             })
         }
-        AlertDialog.Builder(context)
+        EditorDialog(context)
             .setTitle(Resources.string.editors_color_custom)
             .setView(layout)
             .setPositiveButton(android.R.string.ok) { _, _ -> onChosen(hexOf(spectrum.color)) }

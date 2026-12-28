@@ -1265,4 +1265,79 @@
     <string name="editors_read_aloud_anyway">Leer con otra voz</string>
     <string name="editors_read_aloud_failed">El dispositivo no puede leer en voz alta en este momento.</string>
     <string name="editors_read_aloud_channel">Lectura en voz alta</string>
+    <string name="editors_panel_height">Altura del panel</string>
+    <string name="editors_rename">Cambiar el nombre</string>
+    <string name="editors_rename_taken">Ya hay otro archivo con ese nombre en la carpeta</string>
+    <string name="editors_rename_failed">No se puede cambiar el nombre del documento</string>
+    <!-- Other words people look for these by -->
+    <string-array name="editors_command_words">
+        <item>márgenes tamaño carta oficio a4 orientación horizontal vertical columnas</item>
+        <item>modo noche nocturno oscuro sepia lectura</item>
+        <item>ajustar lectura celular</item>
+        <item>inmovilizar congelar fijar paneles filas encabezado</item>
+        <item>ajustar renglones</item>
+        <item>unir juntar celdas</item>
+        <item>moneda pesos porcentaje fecha dinero</item>
+        <item>líneas marco cuadrícula</item>
+        <item>total promedio contar autosuma función fórmula</item>
+        <item>ordenar alfabético menor mayor</item>
+        <item>ordenar mayor menor</item>
+        <item>filtrar</item>
+        <item>imagen foto galería</item>
+        <item>cámara tomar imagen</item>
+        <item>flecha círculo rectángulo línea dibujo figura</item>
+        <item>cuadro</item>
+        <item>gráfica barras torta diagrama</item>
+        <item>cuadro filas columnas</item>
+        <item>diagrama organigrama flujo</item>
+        <item>matemática fórmula</item>
+        <item>caracteres especiales omega ohmio signo</item>
+        <item>hipervínculo página web url</item>
+        <item>nueva hoja salto</item>
+        <item>numeración números membrete</item>
+        <item>referencia nota cita</item>
+        <item>índice contenido</item>
+        <item>control cambios revisiones sugerir</item>
+        <item>cantidad letras caracteres palabras</item>
+        <item>notas</item>
+        <item>nota</item>
+        <item>ortografía corrector errores</item>
+        <item>ortografía inglés español</item>
+        <item>buscar reemplazar</item>
+        <item>escuchar voz oír</item>
+        <item>ia resumir traducir corregir redactar reescribir</item>
+        <item>ocr escaneado reconocer</item>
+        <item>ocr escanear cámara reconocer</item>
+        <item>pantalla dividida partida dos</item>
+        <item>bloqueo apagar</item>
+        <item>clave bloquear cifrar</item>
+        <item>clave</item>
+        <item>clave desbloquear</item>
+        <item>brocha pincel</item>
+        <item>lápiz tinta mano s pen</item>
+        <item>cambiar modificar escribir</item>
+        <item>firmar</item>
+        <item>guardar como convertir exportar formato</item>
+        <item>convertir guardar</item>
+        <item>impresora papel</item>
+        <item>enviar whatsapp correo</item>
+        <item>tema colores plantilla</item>
+        <item>título contenido diseño</item>
+        <item>animación efecto</item>
+        <item>presentar proyectar exponer</item>
+        <item>título encabezado</item>
+        <item>letra tipografía</item>
+        <item>interlineado espacio renglones</item>
+        <item>resaltar marcador</item>
+        <item>gruesa</item>
+        <item>cursiva inclinada</item>
+        <item>atrás</item>
+        <item>adelante</item>
+    </string-array>
+    <string name="editors_command">Buscar una función</string>
+    <string name="editors_command_hint">¿Qué quieres hacer?</string>
+    <string name="editors_command_find">Buscar “%1$s” en el documento</string>
+    <string name="editors_command_none">No se encontró. Prueba con otra palabra.</string>
+    <string name="editors_command_tools">Barra</string>
+    <string name="editors_command_file">Archivo</string>
 </resources>

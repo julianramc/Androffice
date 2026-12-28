@@ -72,6 +72,13 @@ internal class SearchBar(private val context: Context, private val target: Targe
         context.getSystemService(InputMethodManager::class.java)?.showSoftInput(findText, 0)
     }
 
+    /** Shows it with a [text], looked for at once. */
+    fun find(text: String) {
+        show()
+        findText.setText(text)
+        find(forward = true)
+    }
+
     fun hide() {
         if (!view.isVisible) return
         context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(view.windowToken, 0)

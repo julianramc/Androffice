@@ -42,7 +42,9 @@ internal class OpenEditor(
     val place: Place?,
     // PDFs: the file its changes are kept for, and whether it has those of a draft
     val draftKey: String?,
-    val recovered: Boolean
+    val recovered: Boolean,
+    // Its address before it was renamed, if it was
+    val renamedFrom: String?
 ) {
 
     /** The page at the top of the view and how far from its top, in mm. */

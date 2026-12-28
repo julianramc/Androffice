@@ -20,7 +20,6 @@ import android.widget.PopupMenu
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
@@ -66,7 +65,13 @@ internal class FileUi(
 
     private val density = activity.resources.displayMetrics.density
 
-    fun showMenu(anchor: View) {
+    fun showMenu(anchor: View) = PopupMenu(activity, anchor).apply {
+        fillMenu(menu)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setForceShowIcon(true)
+    }.show()
+
+    /** Puts what can be done with the file in a [menu]. */
+    fun fillMenu(menu: Menu) {
         val isPdf = formats.first() == "pdf"
         // XPS and DjVu files have no document that could be converted
         val converts = !isPdf && document() != null
@@ -79,30 +84,12 @@ internal class FileUi(
             Triple(Resources.string.editors_file_share, Resources.drawable.ic_editor_export) { share() },
             Triple(Resources.string.editors_file_share_pdf, Resources.drawable.ic_editor_export) { share("pdf") }.takeIf { converts }
         )
-        PopupMenu(activity, anchor).apply {
-            moreItems(menu)
-            actions.forEachIndexed { i, (label, icon, _) -> menu.add(Menu.NONE, i, FILE_ORDER + i, label).setIcon(icon) }
-            spellCheck()?.let { on ->
-                menu.add(Menu.NONE, MENU_SPELL_CHECK, FILE_ORDER + actions.size, Resources.string.editors_spell_check).apply {
-                    setIcon(Resources.drawable.ic_editor_spellcheck)
-                    isCheckable = true
-                    isChecked = on
-                }
-                menu.add(Menu.NONE, MENU_DOCUMENT_LANGUAGE, FILE_ORDER + actions.size + 1, Resources.string.editors_document_language)
-                    .setIcon(Resources.drawable.ic_editor_language)
-            }
-            setOnMenuItemClickListener {
-                // Opening a submenu of moreItems (their ids aren't these)
-                if (it.hasSubMenu()) return@setOnMenuItemClickListener false
-                when (it.itemId) {
-                    MENU_SPELL_CHECK -> setSpellCheck(!it.isChecked)
-                    MENU_DOCUMENT_LANGUAGE -> chooseDocumentLanguage()
-                    else -> actions[it.itemId].third()
-                }
-                true
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setForceShowIcon(true)
-        }.show()
+        moreItems(menu)
+        actions.forEach { (label, icon, action) -> menu.item(activity.getString(label), icon, FILE_ORDER) { action() } }
+        spellCheck()?.let { on ->
+            menu.item(activity.getString(Resources.string.editors_spell_check), Resources.drawable.ic_editor_spellcheck, FILE_ORDER) { setSpellCheck(!on) }.checked(on)
+            menu.item(activity.getString(Resources.string.editors_document_language), Resources.drawable.ic_editor_language, FILE_ORDER) { chooseDocumentLanguage() }
+        }
     }
 
     fun saveAs() {
@@ -127,7 +114,7 @@ internal class FileUi(
             addView(name)
             addView(group)
         }
-        AlertDialog.Builder(activity)
+        EditorDialog(activity)
             .setTitle(Resources.string.editors_file_save_as)
             .setView(content)
             .setPositiveButton(Resources.string.editors_save) { _, _ ->
@@ -173,7 +160,7 @@ internal class FileUi(
     /** Shares the document in its own format, or another one. A PDF with a password may go without it. */
     fun share(format: String = formats.first()) {
         val unlock = unlock() ?: return send(format)
-        AlertDialog.Builder(activity)
+        EditorDialog(activity)
             .setTitle(Resources.string.editors_share_locked_title)
             .setItems(
                 arrayOf(activity.getString(Resources.string.editors_share_without_password), activity.getString(Resources.string.editors_share_with_password))
@@ -203,8 +190,6 @@ internal class FileUi(
     private fun toast(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
 
     private companion object {
-        const val MENU_SPELL_CHECK = 100
-        const val MENU_DOCUMENT_LANGUAGE = 101
         // After moreItems
         const val FILE_ORDER = 100
     }

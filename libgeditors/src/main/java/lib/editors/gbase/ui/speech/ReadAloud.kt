@@ -13,13 +13,13 @@ import android.util.Log
 import android.view.View
 import android.widget.PopupMenu
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import lib.editors.gbase.ui.activities.EditorDialog
 import lib.editors.gbase.speech.Player
 import lib.editors.gbase.speech.Reading
 import lib.editors.gbase.speech.Sentence
@@ -296,7 +296,7 @@ internal class ReadAloud(
     private fun askForVoice(language: String, other: Voices.Voice?, onAnswer: (Boolean) -> Unit) {
         val name = Locale(language).displayLanguage
         var anyway = false
-        AlertDialog.Builder(activity)
+        EditorDialog(activity)
             .setTitle(Resources.string.editors_read_aloud_no_voice_title)
             .setMessage(activity.getString(Resources.string.editors_read_aloud_no_voice, name))
             .setPositiveButton(Resources.string.editors_read_aloud_get_voice) { _, _ -> openVoiceSettings() }

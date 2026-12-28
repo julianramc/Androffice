@@ -8,7 +8,6 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import lib.editors.base.engine.CoEditingState
@@ -81,7 +80,7 @@ internal class CoEditingUi(
                 setPadding(0, (8 * density).toInt(), 0, 0)
             })
         }
-        AlertDialog.Builder(context)
+        EditorDialog(context)
             .setTitle(Resources.string.editors_coediting_people)
             .setView(list)
             .setPositiveButton(Resources.string.editors_close, null)

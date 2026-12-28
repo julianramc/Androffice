@@ -134,7 +134,7 @@ internal class EditingToolsUi(
                 addView(text)
             }
         }
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = EditorDialog(activity)
             .setTitle(Resources.string.editors_link_insert)
             .setView(content)
             .setPositiveButton(android.R.string.ok, null)
@@ -251,7 +251,7 @@ internal class EditingToolsUi(
             label(Resources.string.editors_caption_help)
         }
         text.setHint(Resources.string.editors_link_text)
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = EditorDialog(activity)
             .setTitle(Resources.string.editors_caption)
             .setView(content)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -282,7 +282,7 @@ internal class EditingToolsUi(
             Resources.string.editors_case_sentence to TextCase.SENTENCE, Resources.string.editors_case_lower to TextCase.LOWER,
             Resources.string.editors_case_upper to TextCase.UPPER, Resources.string.editors_case_words to TextCase.EACH_WORD
         )
-        AlertDialog.Builder(activity)
+        EditorDialog(activity)
             .setTitle(Resources.string.editors_case)
             .setItems(cases.map { activity.getString(it.first) }.toTypedArray()) { _, position -> edit { changeCase(cases[position].second) } }
             .show()

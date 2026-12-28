@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.MotionEvent
 import android.view.Gravity
@@ -44,6 +45,7 @@ import androidx.core.content.FileProvider
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -91,6 +93,7 @@ import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
 import lib.editors.gbase.clipboard.CopyStore
 import lib.editors.gbase.clipboard.withoutPictures
+import lib.editors.gbase.command.Command
 import lib.editors.gbase.draft.DraftStore
 import lib.editors.gbase.ink.PenFilter
 import lib.editors.gbase.keyboard.Shortcut
@@ -117,6 +120,7 @@ import lib.editors.gbase.ui.views.BadgeButton
 import lib.editors.gbase.ui.views.DocumentView
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.TopButtons
+import lib.editors.gbase.topbar.renamed
 import lib.editors.gbase.ribbon.Ribbon
 import lib.editors.gbase.ribbon.RibbonFormat
 import lib.editors.gbase.ribbon.RibbonKind
@@ -349,7 +353,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             document, drawingDocument, uri, extension, baseName, findViewById<TextView>(R.id.editorTitle).text.toString(),
             documentPassword, isPdfEditor, inputFolder, textFile, textOptions, pdfFile, pdfPassword, pdfEdited,
             savedCopies.toList(), documentSaved, editing, pagesForInk && inkUi?.hasDrawn == true,
-            if (isSpreadsheet) null else documentView.topPlace()?.let { OpenEditor.Place(it.first, it.third) }, draftKey, recovered
+            if (isSpreadsheet) null else documentView.topPlace()?.let { OpenEditor.Place(it.first, it.third) }, draftKey, recovered, renamedFrom
         )
     }
 
@@ -376,6 +380,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         pagesForInk = kept.pagesForInk
         draftKey = kept.draftKey
         recovered = kept.recovered
+        renamedFrom = kept.renamedFrom
         updateResult()
         lifecycleScope.launch {
             val (pages, state) = withContext(EditorEngine.dispatcher) {
@@ -625,6 +630,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         showToolbar(editable = false)
         showFileTools()
+        offerRenaming()
         // Comments: written when editing or with comment access (KEY_EDIT_ACCESS), read otherwise
         val comments = CommentsUi(
             this@BaseEditorActivity, lifecycleScope, { document }, { command -> edit(command = command) },
@@ -1002,6 +1008,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val inField = currentFocus is EditText
         when (shortcut) {
             Shortcut.SEARCH, Shortcut.REPLACE -> showSearch() ?: return false
+            Shortcut.COMMANDS -> showCommands()
             Shortcut.SAVE -> if (canSave()) saveNow() else return false
             Shortcut.SAVE_COPY -> if (document != null) fileUi.saveAs() else return false
             Shortcut.PRINT -> if (document != null) fileUi.print() else return false
@@ -1073,7 +1080,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             toast(getString(Resources.string.editors_read_aloud_no_text), long = true)
             return
         }
-        AlertDialog.Builder(this)
+        EditorDialog(this)
             .setTitle(Resources.string.editors_assistant_scanned_title)
             .setMessage(Resources.string.editors_read_aloud_scanned)
             .setPositiveButton(Resources.string.editors_ocr_start) { _, _ -> showOcr() }
@@ -1283,7 +1290,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             addView(repeated)
             addView(mismatch)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = EditorDialog(this)
             .setTitle(if (documentPassword.isEmpty()) Resources.string.editors_password_protect else Resources.string.editors_password_change)
             .setMessage(Resources.string.editors_password_new_message)
             .setView(container)
@@ -1325,7 +1332,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             setPaddingRelative(padding, 0, padding, 0)
             addView(input)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = EditorDialog(this)
             .setTitle(Resources.string.editors_password_title)
             .setMessage(if (wrong) Resources.string.editors_password_wrong else Resources.string.editors_password_message)
             .setView(container)
@@ -1521,6 +1528,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         checkSpelling(state)
         modified = state.modified || recovered
+        if (modified) showSaved(false)
         // A picture, shape or chart is selected (not text in it): text formatting goes to its
         // text, paragraph and cell settings don't apply
         val drawingSelected = state.drawings.any { !it.tracking }
@@ -2151,8 +2159,14 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         adaptRuler()
     }
 
+    private val ribbonKind get() = when {
+        isSpreadsheet -> RibbonKind.SHEET
+        editorsType == EditorsType.PRESENTATION -> RibbonKind.SLIDES
+        else -> RibbonKind.DOCUMENT
+    }
+
     private fun createRibbon() = RibbonUi(
-        this, if (isSpreadsheet) RibbonKind.SHEET else if (editorsType == EditorsType.PRESENTATION) RibbonKind.SLIDES else RibbonKind.DOCUMENT,
+        this, ribbonKind,
         colorPicker,
         object : RibbonUi.Host {
             override fun paste(textOnly: Boolean) = this@BaseEditorActivity.paste(textOnly)
@@ -2623,7 +2637,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 val outline = withContext(EditorEngine.dispatcher) { file.fileOutline() }
                 val labels = listOf(getString(Resources.string.editors_doc_go_to_page)) +
                     outline.map { "\u2003".repeat((it.level - 1).coerceAtLeast(0)) + it.title }
-                AlertDialog.Builder(this@BaseEditorActivity)
+                EditorDialog(this@BaseEditorActivity)
                     .setTitle(Resources.string.editors_pages_contents)
                     .setItems(labels.toTypedArray()) { _, position ->
                         if (position == 0) askPage(pages.size) else outline[position - 1].let { documentView.goToPage(it.page, it.yMm) }
@@ -2640,7 +2654,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             selectAll()
         }
         val padding = (20 * resources.displayMetrics.density).toInt()
-        AlertDialog.Builder(this)
+        EditorDialog(this)
             .setTitle(getString(Resources.string.editors_pages_go_to, pageCount))
             .setView(FrameLayout(this).apply {
                 setPaddingRelative(padding, 0, padding, 0)
@@ -2686,6 +2700,28 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun showSearch() = searchBar?.apply {
         show()
         reading?.update()
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Everything the editor does, found by its name
+
+    private val commandPalette by lazy { CommandPalette(this, panels) }
+
+    private fun showCommands() {
+        val commands = mutableListOf<Command>()
+        if (editing) {
+            commands += CommandPalette.ofButtons(findViewById(R.id.editorToolButtons), getString(Resources.string.editors_command_tools))
+            if (!isPdfEditor) for (tab in Ribbon.tabs(ribbonKind)) {
+                if (tab != RibbonTab.HOME) commands += CommandPalette.ofMenu(this, findViewById(R.id.editorTopBar), getString(RibbonUi.name(tab))) { fillRibbon(tab, it) }
+            }
+        }
+        val own = getString(Resources.string.editors_command)
+        commands += CommandPalette.ofMenu(this, findViewById(R.id.editorTopBar), getString(Resources.string.editors_command_file), fileUi::fillMenu).filter { it.label != own }
+        val search = searchBar
+        commandPalette.show(commands, if (search == null) null else { text ->
+            search.find(text)
+            reading?.update()
+        })
     }
 
     private fun createLinkBar(): View = layoutInflater.inflate(R.layout.editor_link_bar, findViewById(R.id.editorRoot), false)
@@ -2765,7 +2801,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val time = DateUtils.formatDateTime(
             this, draft.keptAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
         )
-        val dialog = AlertDialog.Builder(this)
+        val dialog = EditorDialog(this)
             .setTitle(Resources.string.editors_draft_title)
             .setMessage(getString(Resources.string.editors_draft_message, time))
             .setPositiveButton(Resources.string.editors_draft_recover) { _, _ -> answer.resume(true) }
@@ -2800,7 +2836,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             return
         }
         if (pdfEdited || modified) {
-            AlertDialog.Builder(this)
+            EditorDialog(this)
                 .setTitle(Resources.string.editors_save_changes_title)
                 .setMessage(getString(Resources.string.editors_save_changes_message, findViewById<TextView>(R.id.editorTitle).text))
                 .setPositiveButton(Resources.string.editors_save) { _, _ -> saveAndLeave() }
@@ -2858,7 +2894,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private fun askToLeaveUnsaved(error: Int) {
-        AlertDialog.Builder(this)
+        EditorDialog(this)
             .setTitle(Resources.string.editors_leave_unsaved_title)
             .setMessage(saveErrorMessage(error))
             .setPositiveButton(Resources.string.editors_leave) { _, _ -> leaveWithout() }
@@ -2891,6 +2927,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 Log.e(TAG, "save failed: $error")
             }
             if (!isDestroyed && state != null) applyState(state)
+            if (!isDestroyed && error == 0 && documentSaved && !modified) showSaved(true)
             onDone(error)
         }
     }
@@ -2994,6 +3031,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             RESULT_OK,
             Intent().setData(uri)
                 .putExtra(EditorsContract.EXTRA_IS_MODIFIED, documentSaved || pdfEdited)
+                .putExtra(EditorsContract.EXTRA_RENAMED_FROM, renamedFrom)
                 .putParcelableArrayListExtra(EditorsContract.EXTRA_SAVED_FILES, ArrayList(savedCopies))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         )
@@ -3036,8 +3074,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             setSpellCheck = ::setSpellCheck,
             chooseDocumentLanguage = ::chooseDocumentLanguage,
             moreItems = { menu ->
-                fun item(label: Int, icon: Int, action: () -> Unit) =
-                    menu.add(label).setIcon(icon).setOnMenuItemClickListener { action(); true }
+                fun item(label: Int, icon: Int, action: () -> Unit) = menu.item(getString(label), icon, action = action)
+                item(Resources.string.editors_command, Resources.drawable.ic_editor_bolt) { showCommands() }
                 addFoldedButtons(menu)
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { showSearch() }
                 if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
@@ -3095,10 +3133,89 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (button.id == R.id.toolShare) continue
             val count = (button as? BadgeButton)?.count ?: 0
             val label = button.contentDescription.toString() + if (count > 0) " ($count)" else ""
-            menu.add(label).setIcon((button as? ImageView)?.drawable?.constantState?.newDrawable(resources, theme))
-                .setOnMenuItemClickListener { button.performClick() }
+            menu.item(label) { button.performClick() }.setIcon((button as? ImageView)?.drawable?.constantState?.newDrawable(resources, theme))
                 .isEnabled = button.isEnabled
         }
+    }
+
+    // ---------------------------------------------------------------------------------
+    // The document's name in the top bar: whether it's saved, and another one with a tap
+
+    private val renamer by lazy { DocumentRenamer(this) }
+    private var renamedFrom: String? = null
+    private var isSaved = false
+
+    private fun offerRenaming() {
+        val uri = documentUri ?: return
+        if (coEditingUi != null || convertTo != null || intent.hasExtra(EditorsContract.KEY_DOC_SERVER)) return
+        lifecycleScope.launch {
+            if (!withContext(Dispatchers.IO) { renamer.canRename(uri) }) return@launch
+            val title = findViewById<TextView>(R.id.editorTitle)
+            title.setBackgroundResource(R.drawable.editor_tool_background)
+            title.setOnClickListener { askName() }
+            ViewCompat.replaceAccessibilityAction(title, AccessibilityActionCompat.ACTION_CLICK, getString(Resources.string.editors_rename), null)
+        }
+    }
+
+    private fun askName() {
+        val current = findViewById<TextView>(R.id.editorTitle).text.toString()
+        val input = EditText(this).apply {
+            setText(current)
+            setSingleLine()
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setSelection(0, current.substringBeforeLast('.').length)
+        }
+        val padding = (24 * resources.displayMetrics.density).toInt()
+        val dialog = EditorDialog(this)
+            .setTitle(Resources.string.editors_rename)
+            .setView(FrameLayout(this).apply {
+                setPaddingRelative(padding, 0, padding, 0)
+                addView(input)
+            })
+            .setPositiveButton(Resources.string.editors_rename) { _, _ -> renamed(current, input.text.toString())?.let(::rename) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        input.setOnEditorActionListener { _, _, _ ->
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            true
+        }
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun rename(name: String) {
+        val uri = documentUri ?: return
+        lifecycleScope.launch {
+            // Not while it's being saved, which the engine's thread does
+            when (val result = withContext(EditorEngine.dispatcher) { renamer.rename(uri, name) }) {
+                is DocumentRenamer.Result.Renamed -> {
+                    renamedFrom = renamedFrom ?: uri.toString()
+                    documentUri = result.uri
+                    baseName = name.substringBeforeLast('.')
+                    findViewById<TextView>(R.id.editorTitle).text = name
+                    EditorWindows.locks(this@BaseEditorActivity).hold(editorWindow, this@BaseEditorActivity, result.uri.toString())
+                    withContext(Dispatchers.IO) { covers.forget(uri) }
+                    updateResult()
+                }
+                DocumentRenamer.Result.NameTaken -> toast(getString(Resources.string.editors_rename_taken))
+                DocumentRenamer.Result.Failed -> toast(getString(Resources.string.editors_rename_failed))
+            }
+        }
+    }
+
+    // A tick by the name once what was changed is in the file
+    private fun showSaved(saved: Boolean) {
+        if (isSaved == saved) return
+        isSaved = saved
+        val title = findViewById<TextView>(R.id.editorTitle)
+        val icon = if (saved) ContextCompat.getDrawable(this, Resources.drawable.ic_editor_check)?.mutate() else null
+        val size = (16 * resources.displayMetrics.density).toInt()
+        icon?.setBounds(0, 0, size, size)
+        icon?.setTint(ContextCompat.getColor(this, Resources.color.editors_accent))
+        title.setCompoundDrawablesRelative(null, null, icon, null)
+        title.compoundDrawablePadding = size / 2
+        ViewCompat.setStateDescription(title, if (saved) getString(Resources.string.editors_saved) else null)
     }
 
     private fun saveErrorMessage(error: Int): String =
@@ -3145,7 +3262,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (text.isEmpty()) {
                 // A scanned PDF: its text is read from its pages first, and the AI is asked from there
                 if (scannedPdf != null && ocrIntent != null) {
-                    AlertDialog.Builder(this@BaseEditorActivity)
+                    EditorDialog(this@BaseEditorActivity)
                         .setTitle(Resources.string.editors_assistant_scanned_title)
                         .setMessage(Resources.string.editors_assistant_scanned)
                         .setPositiveButton(Resources.string.editors_ocr_start) { _, _ -> showOcr() }

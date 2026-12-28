@@ -17,6 +17,18 @@
         <item name="android:gravity">center</item>
         <item name="android:minHeight">56dp</item>
     </style>
+    <!-- EditorDialog: at the bottom of the screen on phones, like the panels -->
+    <style name="EditorDialog" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="colorPrimary">?attr/editorsAccent</item>
+        <item name="android:windowBackground">@drawable/editor_dialog_background</item>
+        <item name="android:windowAnimationStyle">@style/EditorDialogAnimation</item>
+        <item name="android:windowMinWidthMajor">@fraction/editor_dialog_width</item>
+        <item name="android:windowMinWidthMinor">@fraction/editor_dialog_width</item>
+    </style>
+    <style name="EditorDialogAnimation">
+        <item name="android:windowEnterAnimation">@anim/editor_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/editor_dialog_exit</item>
+    </style>
     <!-- Switches, boxes and text fields in the editors' own color, over the app's theme -->
     <style name="EditorAccent">
         <item name="colorAccent">?attr/editorsAccent</item>

@@ -9,7 +9,6 @@ import android.view.MenuItem
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -254,7 +253,7 @@ internal class DocumentUi(
             setText((documentView.visiblePage() + 1).toString())
             selectAll()
         }
-        AlertDialog.Builder(context)
+        EditorDialog(context)
             .setTitle(Resources.string.editors_doc_go_to_page)
             .setView(LinearLayout(context).apply {
                 setPaddingRelative(dp(24), dp(8), dp(24), 0)

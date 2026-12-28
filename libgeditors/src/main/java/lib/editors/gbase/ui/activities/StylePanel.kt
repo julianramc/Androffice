@@ -8,7 +8,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -142,7 +141,7 @@ internal class StylePanel(
             hint = context.getString(Resources.string.editors_style_new_name)
             isSingleLine = true
         }
-        val dialog = AlertDialog.Builder(context)
+        val dialog = EditorDialog(context)
             .setTitle(Resources.string.editors_style_new)
             .setView(FrameLayout(context).apply {
                 setPaddingRelative(dp(24), dp(8), dp(24), 0)

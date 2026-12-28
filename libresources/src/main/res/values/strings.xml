@@ -1287,4 +1287,79 @@
     <string name="editors_read_aloud_anyway">Read with another voice</string>
     <string name="editors_read_aloud_failed">The device can\'t read aloud now.</string>
     <string name="editors_read_aloud_channel">Reading aloud</string>
+    <string name="editors_panel_height">Height of the panel</string>
+    <string name="editors_rename">Rename</string>
+    <string name="editors_rename_taken">There is another file with that name in the folder</string>
+    <string name="editors_rename_failed">The document can\'t be renamed</string>
+    <!-- Other words people look for these by -->
+    <string-array name="editors_command_words">
+        <item>margins size letter a4 orientation landscape portrait columns</item>
+        <item>night mode dark sepia reading</item>
+        <item>reflow reading phone</item>
+        <item>lock panes fixed rows header</item>
+        <item>adjust lines</item>
+        <item>join combine cells</item>
+        <item>currency percent date money</item>
+        <item>lines frame</item>
+        <item>total average count autosum function formula</item>
+        <item>order alphabetical</item>
+        <item>order</item>
+        <item>filter</item>
+        <item>image photo gallery</item>
+        <item>camera picture</item>
+        <item>arrow circle rectangle line drawing</item>
+        <item></item>
+        <item>graph bars pie</item>
+        <item>grid rows columns</item>
+        <item>diagram organization flow</item>
+        <item>math formula</item>
+        <item>special characters omega ohm</item>
+        <item>web address hyperlink url</item>
+        <item>new page</item>
+        <item>page numbers</item>
+        <item>reference note</item>
+        <item>index</item>
+        <item>changes revisions suggest</item>
+        <item>count characters</item>
+        <item>notes</item>
+        <item>note</item>
+        <item>spelling grammar mistakes</item>
+        <item>spelling english spanish</item>
+        <item>search replace look</item>
+        <item>listen voice speech</item>
+        <item>ai summarize translate rewrite correct chat</item>
+        <item>ocr scan recognize</item>
+        <item>ocr scan camera</item>
+        <item>split screen two</item>
+        <item>awake</item>
+        <item>lock encrypt</item>
+        <item>lock key</item>
+        <item>unlock key</item>
+        <item>brush paint format</item>
+        <item>pen ink handwriting s pen stylus</item>
+        <item>change write</item>
+        <item>signature</item>
+        <item>save as convert export format</item>
+        <item>convert save</item>
+        <item>printer paper</item>
+        <item>send whatsapp mail</item>
+        <item>theme colours template</item>
+        <item>title content</item>
+        <item>animation effect</item>
+        <item>present play</item>
+        <item>heading title</item>
+        <item>letter typeface</item>
+        <item>line height</item>
+        <item>marker</item>
+        <item>strong thick</item>
+        <item>slanted</item>
+        <item>back</item>
+        <item>again</item>
+    </string-array>
+    <string name="editors_command">Search for a function</string>
+    <string name="editors_command_hint">What do you want to do?</string>
+    <string name="editors_command_find">Find “%1$s” in the document</string>
+    <string name="editors_command_none">Nothing found. Try another word.</string>
+    <string name="editors_command_tools">Toolbar</string>
+    <string name="editors_command_file">File</string>
 </resources>

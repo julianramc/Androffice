@@ -24,7 +24,7 @@ internal class SignaturePad(private val context: Context, private val onSigned: 
     fun show() {
         val pad = PadView(context)
         val padding = (16 * context.resources.displayMetrics.density).toInt()
-        val dialog = AlertDialog.Builder(context)
+        val dialog = EditorDialog(context)
             .setTitle(Resources.string.editors_sign_draw)
             .setView(FrameLayout(context).apply {
                 setPaddingRelative(padding, 0, padding, 0)

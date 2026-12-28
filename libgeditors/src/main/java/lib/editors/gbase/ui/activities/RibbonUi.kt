@@ -98,7 +98,7 @@ internal class RibbonUi(
     init {
         for (tab in Ribbon.tabs(kind)) {
             tabs.addView(TextView(context).apply {
-                text = context.getString(LABELS.getValue(tab).let { if (tab == RibbonTab.LAYOUT && kind == RibbonKind.SLIDES) Resources.string.editors_ribbon_design else it })
+                text = context.getString(name(tab).let { if (tab == RibbonTab.LAYOUT && kind == RibbonKind.SLIDES) Resources.string.editors_ribbon_design else it })
                 tag = tab
                 textSize = 14f
                 gravity = Gravity.CENTER
@@ -371,18 +371,21 @@ internal class RibbonUi(
         }
     }
 
-    private companion object {
-        const val PREFERENCES = "lib.editors.ribbon"
-        const val OPEN = "open"
-        const val HEIGHT_DP = 48
-        const val FONT_DP = 148
-        val LINES = listOf(1.0, 1.15, 1.5, 2.0, 2.5, 3.0)
-        val LABELS = mapOf(
-            RibbonTab.HOME to Resources.string.editors_ribbon_home, RibbonTab.INSERT to Resources.string.editors_insert,
-            RibbonTab.LAYOUT to Resources.string.editors_ribbon_layout, RibbonTab.DATA to Resources.string.editors_ribbon_data,
-            RibbonTab.REVIEW to Resources.string.editors_ribbon_review
-        )
-        val HIGHLIGHTS = FormatPanel.HIGHLIGHTS
+    companion object {
+        fun name(tab: RibbonTab): Int = when (tab) {
+            RibbonTab.HOME -> Resources.string.editors_ribbon_home
+            RibbonTab.INSERT -> Resources.string.editors_insert
+            RibbonTab.LAYOUT -> Resources.string.editors_ribbon_layout
+            RibbonTab.DATA -> Resources.string.editors_ribbon_data
+            RibbonTab.REVIEW -> Resources.string.editors_ribbon_review
+        }
+
+        private const val PREFERENCES = "lib.editors.ribbon"
+        private const val OPEN = "open"
+        private const val HEIGHT_DP = 48
+        private const val FONT_DP = 148
+        private val LINES = listOf(1.0, 1.15, 1.5, 2.0, 2.5, 3.0)
+        private val HIGHLIGHTS = FormatPanel.HIGHLIGHTS
     }
 }
 
