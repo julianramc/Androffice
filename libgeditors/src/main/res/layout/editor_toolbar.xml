@@ -3,6 +3,7 @@
      the document (the file's are in the top bar); buttons that don't apply are hidden. The
      assistant's is always at its end -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/editorToolbar"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -128,7 +129,7 @@
 
         <ImageButton android:id="@+id/toolAssistant" style="@style/EditorToolButton"
             android:contentDescription="@string/editors_assistant" android:src="@drawable/ic_editor_assistant"
-            android:tint="@color/editors_accent" android:visibility="gone" />
+            app:tint="@color/editors_accent" android:visibility="gone" />
 
     </LinearLayout>
 
