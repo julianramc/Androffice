@@ -384,15 +384,60 @@ AscCommon.CNativeGraphics.prototype.SetBaseTransform = function (matrix) {
 	};
 })(AscCommon.CNativeGraphics.prototype);
 
-// A cropped picture (srcRect) that is also stretched over its frame, as Word writes all of them:
-// for core's graphics sdkjs gives the place of the whole picture and then the frame's instead, and
-// the whole picture shows, squeezed. Stretching over all of the frame is what it does without it.
+// A picture of which a part shows (srcRect). sdkjs tells graphics that aren't a canvas where all of
+// the picture goes (put_TextureBounds), but core's raster ones, which draw the tiles, fit a texture to the
+// path it fills: the whole picture showed, squeezed. It's drawn whole, cut by the shape's path.
+// For the others (a PDF), one that is also stretched over all of its frame, as Word writes them:
+// sdkjs then gives the frame as the picture's place. Stretching so is what it does without it.
 (function (drawer) {
 	var fillStroke = drawer.drawFillStroke;
 	function isWhole(rect) { return !rect.l && !rect.t && rect.r === 100 && rect.b === 100; }
-	drawer.drawFillStroke = function () {
-		var fill = this.bIsTexture && this.UniFill ? this.UniFill.fill : null, stretch = fill && fill.stretch;
-		if (!fill || !fill.srcRect || !stretch || !stretch.fillRect || !isWhole(stretch.fillRect))
+	function partOf(target) {
+		var fill = target.bIsTexture && target.UniFill ? target.UniFill.fill : null;
+		return fill && fill.srcRect && !fill.tile && !isWhole(fill.srcRect) ? fill : null;
+	}
+	// Filling it uses up the path, which the outline needs
+	["_s", "_m", "_l", "_c", "_c2", "_z"].forEach(function (name) {
+		var original = drawer[name];
+		drawer[name] = function () {
+			if (name === "_s")
+				this.eoPath = partOf(this) ? [] : null;
+			if (this.eoPath)
+				this.eoPath.push([name, arguments]);
+			return original.apply(this, arguments);
+		};
+	});
+	function fillPart(target, fill) {
+		var graphics = target.Graphics, x = target.min_x, y = target.min_y, width = target.max_x - x, height = target.max_y - y;
+		var whole = AscCommon.getFillRect(x, y, width, height, fill.srcRect);
+		graphics.SaveGrState();
+		graphics.clip();
+		// Also tells core that there is a clip to take back
+		graphics.AddClipRect(x, y, width, height);
+		graphics._s();
+		graphics._m(whole.x, whole.y);
+		graphics._l(whole.x + whole.w, whole.y);
+		graphics._l(whole.x + whole.w, whole.y + whole.h);
+		graphics._l(whole.x, whole.y + whole.h);
+		graphics._z();
+		graphics.put_brushTexture(AscCommon.getFullImageSrc2(fill.RasterImageId), 0);
+		graphics.put_BrushTextureAlpha(target.UniFill.transparent);
+		graphics.df();
+		graphics._e();
+		graphics.RestoreGrState();
+	}
+	drawer.drawFillStroke = function (isFilled, mode, isOutlined) {
+		var fill = partOf(this), stretch = fill && fill.stretch, graphics = this.Graphics;
+		if (!fill)
+			return fillStroke.apply(this, arguments);
+		if (isFilled && mode !== "none" && !this.bIsNoFillAttack && !fill.canvas && this.eoPath && graphics.isNativeDrawer()) {
+			fillPart(this, fill);
+			if (!isOutlined || this.bIsNoStrokeAttack)
+				return;
+			this.eoPath.forEach(function (step) { graphics[step[0]].apply(graphics, step[1]); });
+			return fillStroke.call(this, false, mode, true);
+		}
+		if (!stretch || !stretch.fillRect || !isWhole(stretch.fillRect))
 			return fillStroke.apply(this, arguments);
 		fill.stretch = null;
 		try {
