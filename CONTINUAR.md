@@ -570,6 +570,12 @@ De paso, dos fallas de las hojas que ya venían de antes:
 es "abc", uno de ellos con límites del autor. Desde aquí GitHub corre las pruebas de lógica de todos los módulos: antes solo corría las
 de los editores, y las demás se corrían en el PC.
 
+Las de pantalla ahora corren en tres partes a la vez (`ui-tests` en `ci.yml`), cada una en su celular simulado. La que falla tiene un
+segundo intento y el final dice cuáles lo necesitaron ("passed on the second try"): sin tarjeta gráfica, el celular simulado a veces se salta un
+toque, y recién encendido aún no tiene voces. Las 26 pasaron en la corrida 52222508906 de CI, commit `28ef155e7`, que es la del APK
+entregado; dos, al segundo intento, y ninguna por la app: `docs-read-aloud` (sin voces) y `ai-assistant` (se cerró `uiautomator`, la
+herramienta de Android que lee la pantalla; `lib.sh` ya no lo cuenta como cierre de la app).
+
 ## Fase 7, Releases: cómo quedó
 
 El Bloque 4 del plan del usuario. Publicar lo ve cualquiera: ningún Release sale sin que él lo pida.
@@ -591,5 +597,13 @@ El Bloque 4 del plan del usuario. Publicar lo ve cualquiera: ningún Release sal
    `git tag v0.1.0-alpha.1 && git push androffice v0.1.0-alpha.1`.
 3. Necesita el secreto `ANDROFFICE_SIGNING_PASSWORD`, el mismo de los APK de prueba. No va en el repositorio ni en los registros.
 
+De paso, una falla que venía de Euro-Office: en "En dispositivo", un documento nuevo no aparecía en la lista al cerrarlo, solo al
+halarla hacia abajo (`onEditorActivityResult` en `DocsOnDeviceFragment.kt`). La halló `app-screens.sh`, que entra por el ícono de la app
+y recorre lo que ninguna otra prueba tocaba: un documento nuevo, Recientes, Nubes y Ajustes. En la versión final R8 podría dañar algo de
+ahí sin que se note.
+
 **Pruebas:** los guiones, en `build/tests/scripts` (18 pruebas). La versión final se probó con la rama `pruebas/release`, que corre lo
-mismo que un Release sin publicarlo.
+mismo que un Release sin publicarlo: pasaron las pruebas de lógica y las 27 de pantalla en la corrida 52222739245, con el código de app
+`930c2f117` (`app-screens` y `pdf-unlock`, al segundo intento; ya son más firmes, y `app-screens` pasó 3 de 3). También se instaló encima
+del APK de la IA con la misma firma y sin perder datos (corrida 52213658700). Lo único sin probar de verdad es el paso que publica: sus
+pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.

@@ -29,7 +29,15 @@ share_to() {
     adb shell input swipe $(center "text=\"$2\"") $(center "text=\"$2\"") 1200
     sleep 3
     shift 2
-    for file in "$@"; do tap_text "$file"; sleep 1; done
+    chosen=1
+    for file in "$@"; do
+        chosen=$((chosen + 1))
+        for _ in 1 2 3; do
+            tap_text "$file"
+            sleep 1
+            [ -n "$(center "text=\"$chosen selected\"")" ] && break
+        done
+    done
     shot pdf-unlock-chosen
     for _ in 1 2 3; do tap_desc "Share"; apps_shown && break; done
     shot pdf-unlock-apps
