@@ -25,6 +25,7 @@ key KEYCODE_CTRL_LEFT KEYCODE_SHIFT_LEFT KEYCODE_MOVE_HOME
 
 assistant
 expect 'text="About the selected text"'
+expect 'text="100% on this device"'
 adb shell cat $HANDED | grep -q "eated" || fail "the text wasn't handed over"
 tap_text "Correct"
 wait_for 'on the processor' 300

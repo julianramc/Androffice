@@ -16,6 +16,8 @@ open_document() {
     adb push "$1" "/data/local/tmp/$NAME" > /dev/null 2>&1
     APP_UID=$(adb shell stat -c %u "/data/data/$PACKAGE" | tr -d '\r')
     adb shell am force-stop $PACKAGE
+    # It opens at its beginning, not where a test before left one with this name
+    adb shell "rm -rf $FILES_DIR/covers"
     # Nothing left over in front (dialogs of other apps)
     adb shell input keyevent HOME
     adb shell "mkdir -p $FILES_DIR && cp /data/local/tmp/$NAME $FILES_DIR/ && chown -R $APP_UID:$APP_UID $FILES_DIR && restorecon -R $FILES_DIR" > /dev/null 2>&1
@@ -227,4 +229,11 @@ pick_file() {
     }
     [ -n "$(center "text=\"$1\"")" ] || { shot "picker-without-$1"; adb shell input swipe 540 1800 540 800 400; sleep 2; }
     tap_text "$1"
+}
+
+# The files of the phone, with their folders made: push_shared <file> <folder in the shared storage>
+push_shared() {
+    adb shell "mkdir -p '/sdcard/$2'"
+    adb push "$1" "/sdcard/$2/" > /dev/null 2>&1
+    adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 }

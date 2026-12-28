@@ -1,0 +1,115 @@
+# The first screen: a folder pinned with Android's picker, whose documents are opened and saved in
+# their place, and the documents to go on with, with their first page and where they were left
+FOLDER=AndrofficeTest
+adb shell appops set $PACKAGE MANAGE_EXTERNAL_STORAGE allow
+adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS
+adb shell am force-stop $PACKAGE
+adb shell "rm -rf $FILES_DIR/covers /sdcard/Documents/$FOLDER; rm -f /data/data/$PACKAGE/shared_prefs/pinned_folders.xml"
+cp /src/document-templates/sample/sample.docx "$OUT/Long report.docx"
+cp /src/document-templates/sample/sample.xlsx "$OUT/Sales.xlsx"
+push_shared "$OUT/Long report.docx" Documents/$FOLDER
+push_shared "$OUT/Sales.xlsx" Documents/$FOLDER/Accounts
+SHARED="/sdcard/Documents/$FOLDER/Long report.docx"
+
+launch() {
+    adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+    sleep 8
+    [ -n "$(center 'text="Skip"')" ] && tap_text "Skip" && sleep 2
+}
+wait_drawn() { for _ in $(seq 1 60); do adb logcat -d -s EditorViewer | grep -q "render page" && break; sleep 2; done; sleep 2; }
+
+adb logcat -c
+launch
+expect 'text="Pin a folder"'
+shot home-new
+tap_text "Pin a folder"
+sleep 4
+# Android's picker opens where it was left: to the folder from the phone's own storage
+[ -n "$(center "text=\"$FOLDER\"")" ] || {
+    tap_desc "Show roots"
+    sleep 3
+    shot home-roots
+    adb shell input tap $(screen | grep -E 'text="(sdk_|Android SDK|AOSP|Pixel)[^"]*"' | tail -1 | center_of)
+    sleep 3
+    tap_text "Documents"
+    sleep 3
+}
+tap_text "$FOLDER"
+sleep 3
+shot home-picker
+tap_node "$(screen | grep -o -i 'text="use this folder"' | head -1)"
+sleep 2
+tap_node "$(screen | grep -o -i 'text="allow"' | head -1)"
+sleep 4
+expect "text=\"$FOLDER\""
+shot home-pinned
+
+# Its folders and documents; one is opened and read on
+tap_text "$FOLDER"
+sleep 4
+expect 'text="Accounts"'
+expect 'text="Long report.docx"'
+shot home-folder
+tap_text "Long report.docx"
+wait_drawn
+for _ in 1 2 3; do adb shell input swipe 540 1700 540 500 250; sleep 1; done
+sleep 2
+page=$(screen | grep -o 'content-desc="Page [0-9]* of [0-9]*' | head -1 | tr -dc '0-9 ' | awk '{print $1}')
+[ "${page:-1}" -gt 1 ] || fail "the document wasn't read on (page $page)"
+shot home-reading
+adb shell input keyevent BACK
+sleep 4
+# The folder shows its cover
+shot home-folder-cover
+adb shell input keyevent BACK
+sleep 3
+expect 'text="Continue working"'
+expect 'text="Long report"'
+expect "text=\"Page $page of"
+shot home-continue
+[ "$(adb shell "ls $FILES_DIR/covers" | tr -d '\r' | grep -c webp)" = 1 ] || fail "there is no cover"
+
+# From there it goes on at the page it was left at, and is saved in its place
+adb logcat -c
+tap_text "Long report"
+wait_drawn
+sleep 2
+expect "content-desc=\"Page $page of"
+shot home-again
+tap_desc "Edit"
+sleep 3
+adb shell input tap 540 900
+sleep 2
+adb shell input text "Pinned"
+sleep 2
+for _ in 1 2 3; do
+    adb shell input keyevent BACK
+    sleep 2
+    [ -n "$(center 'text="Save changes?"')" ] && tap_text "Save" && sleep 4
+    editor_shown || break
+done
+NAME="saved.docx"
+adb pull "$SHARED" "$OUT/$NAME" > /dev/null 2>&1
+file_has_text word/document.xml "Pinned"
+
+# A new document in the folder
+tap_text "$FOLDER"
+sleep 3
+tap_desc "New document here"
+sleep 1
+tap_text "Spreadsheet"
+sleep 12
+editor_shown || fail "the new document isn't open"
+shot home-new-document
+adb shell input keyevent BACK
+sleep 3
+adb shell ls "/sdcard/Documents/$FOLDER/" | tr -d '\r' | grep -q "Spreadsheet.xlsx" || fail "the new document isn't in the folder"
+
+# Unpinned, the folder stays
+tap_desc "Unpin"
+sleep 1
+adb shell input keyevent BACK
+sleep 3
+screen | grep -q "text=\"$FOLDER\"" && fail "the folder is still pinned"
+adb shell ls "/sdcard/Documents/$FOLDER/" | grep -q "Long report" || fail "the folder's documents are gone"
+adb shell rm -rf "/sdcard/Documents/$FOLDER"

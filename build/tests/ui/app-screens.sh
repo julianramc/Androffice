@@ -10,9 +10,11 @@ adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2
 sleep 10
 # What it tells the first time
 [ -n "$(center 'text="Skip"')" ] && tap_text "Skip"
-app_shown 'text="On Device"' home
+app_shown 'text="Pin a folder"' home
 
-# A new document, which is in the list and among the recent ones once saved
+# A new document, which is in the list and on the first screen once saved
+tap_text "On Device"
+sleep 3
 tap_node 'id/app_floating_action_button"'
 app_shown 'text="Text document"' add
 tap_text "Text document"
@@ -45,8 +47,9 @@ saved=$(adb shell "find /sdcard/ -name 'Diary*.docx'" | tr -d '\r' | head -1)
 NAME=diary.docx
 adb pull "$saved" "$OUT/$NAME" > /dev/null 2>&1 || fail "the new document isn't in the phone's files"
 file_has_text word/document.xml "Dear"
-tap_text "Recent"
-app_shown 'text="Diary' recent
+tap_text "Home"
+app_shown 'text="Continue working"' home-document
+expect 'text="Diary'
 
 tap_text "Clouds"
 app_shown 'text="Connect another cloud"' clouds
