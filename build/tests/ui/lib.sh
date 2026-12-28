@@ -65,6 +65,7 @@ screen() {
     # Not the one of a screen before, when this one can't be read
     # Not among the phone's files either: Android's file picker shows them, and reads them again each time
     dumped=$(adb shell "rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml 2>&1")
+    case "$dumped" in *Killed*) { adb logcat -d -b all | grep -iE "lowmemorykiller|lmkd|am_kill|Killing |uiautomator|died" | tail -4; adb shell dmesg | grep -iE "killed process|out of memory|oom" | tail -2; adb shell head -4 /proc/meminfo; } | cut -c1-220 | sed 's/^/  why: /' >&2 ;; esac
     case "$dumped" in *"dumped to"*) ;; *) echo "  the screen can't be read: $dumped" | cut -c1-160 >&2 ;; esac
     adb shell "cat /data/local/tmp/ui.xml 2> /dev/null" | tr '>' '\n'
 }
