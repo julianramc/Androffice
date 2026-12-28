@@ -785,6 +785,8 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - El texto de las páginas giradas en el archivo (`/Rotate`) se busca, selecciona, resalta y tacha donde se ve (`textAsInFile` en `pdf.js`):
   el lector de core da sus renglones como se ven y sdkjs los espera como están en el archivo. Tachar una palabra en todo el PDF usa
   `markMatches`: el de sdkjs supone renglones horizontales.
+  En esas páginas el lector de core no recibe las marcas aplicadas (`reader["RedactPage"]`): las taparía en otro sitio de la pantalla
+  hasta guardar. `drawObjects` las tapa y `getText` quita su texto; al guardar, el escritor de core sí borra donde es.
 - Escaneos y PDF a Word y Excel (`feature_ocr/.../office/`, `text/ScanLayout.kt`, `TableFinder.kt`): títulos, párrafos, listas y tablas según
   dónde están los renglones; en Excel los números quedan como números.
 - No se agregó un segundo motor para leer escaneos: el que hay ya lee español sin internet y otro sumaría decenas de megas.
