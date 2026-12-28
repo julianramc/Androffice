@@ -13,7 +13,7 @@ window["eoCells"] = function (engine, api, shared) {
 	});
 	var view = shared.view, edit = shared.edit, warn = shared.warn;
 	// Warnings of this file, as positive numbers (sdkjs' own ids are negative; 1 is engine.js')
-	var LIST_TOO_LONG = 2, NO_PLACE = 3, NO_HEADINGS = 4, OVER_CELLS = 5;
+	var LIST_TOO_LONG = 2, NO_PLACE = 3, NO_HEADINGS = 4, OVER_CELLS = 5, COMMA_IN_LIST = 6;
 	// Longer lists typed into a cell's limits make files that Excel repairs
 	var MAX_LIST = 255;
 
@@ -24,6 +24,35 @@ window["eoCells"] = function (engine, api, shared) {
 		var result = {};
 		Object.keys(map).forEach(function (name) { result[map[name]] = name; });
 		return result;
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Values typed for conditions, limits and formats, as the region writes them. sdkjs takes numbers
+	// and formulas for these with a decimal point, whatever the region; dates it knows by itself.
+
+	var NAMES = function () { return AscCommonExcel.cFormulaFunctionToLocale; };
+	// A formula ("=...") with its numbers' decimal sign changed; as it is if it has a mistake
+	function withSign(formula, regionFrom, regionTo) {
+		var parsed = new AscCommonExcel.parserFormula(formula.slice(1), null, model());
+		return parsed.parse(true, regionFrom) ? "=" + parsed.assembleLocale(NAMES(), regionTo) : formula;
+	}
+	function decimalSign() { return AscCommon.g_oDefaultCultureInfo.NumberDecimalSeparator; }
+	// What sdkjs takes for text
+	function typed(text) {
+		text = String(text === undefined || text === null ? "" : text);
+		if (text.charAt(0) === "=")
+			return withSign(engine["localFormula"](text), true, false);
+		return decimalSign() === "," && /^[-+]?\d*,\d+$/.test(text) ? text.replace(",", ".") : text;
+	}
+	// What was typed for a value of sdkjs: a number or a text in quotes without its "="
+	function shown(value) {
+		var text = String(value === undefined || value === null ? "" : value);
+		var plain = /^=?([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)$/.exec(text), quoted = /^="((?:[^"]|"")*)"$/.exec(text);
+		if (plain)
+			return plain[1].replace(".", decimalSign());
+		if (quoted)
+			return quoted[1].replace(/""/g, "\"");
+		return text.charAt(0) === "=" ? withSign(text, false, true) : text;
 	}
 
 	// ---------------------------------------------------------------------------------
@@ -68,6 +97,18 @@ window["eoCells"] = function (engine, api, shared) {
 	// The condition of the active cell's column: {kind: text, number or date, and, first, second:
 	// {op, value}, top: {count, percent, bottom}, dynamic: a name of Asc.c_oAscDynamicAutoFilter};
 	// null without a filter there
+	// Cells are compared with numbers, dates too
+	function filterValue(text) {
+		var parsed = AscCommon.g_oFormatParser.parse(String(text));
+		return parsed ? String(parsed.value) : String(text);
+	}
+	function shownFilterValue(value, kind) {
+		if (kind === "date" && isFinite(value) && String(value) !== "") {
+			var date = AscCommon.oNumFormatCache.get(AscCommon.getShortDateFormat()).format(parseFloat(value));
+			return date && date[0] ? date.map(function (part) { return part.text; }).join("") : String(value);
+		}
+		return shown(value);
+	}
 	engine["getFilterCondition"] = function () {
 		var filter = shared.filterAtCell();
 		if (!filter)
@@ -77,7 +118,7 @@ window["eoCells"] = function (engine, api, shared) {
 		switch (object.asc_getType()) {
 			case Asc.c_oAscAutoFilterTypes.CustomFilters:
 				var conditions = (set.asc_getCustomFilters() || []).map(function (item) {
-					return { "op": FILTER_NAMES[item.asc_getOperator()] || "equals", "value": String(item.asc_getVal()) };
+					return { "op": FILTER_NAMES[item.asc_getOperator()] || "equals", "value": shownFilterValue(item.asc_getVal(), result["kind"]) };
 				});
 				result["and"] = !!set.asc_getAnd();
 				result["first"] = conditions[0] || null;
@@ -119,7 +160,8 @@ window["eoCells"] = function (engine, api, shared) {
 			custom.asc_setCustomFilters([condition["first"], condition["second"]].filter(Boolean).map(function (item) {
 				var one = new Asc.CustomFilter();
 				one.asc_setOperator(FILTERS[item["op"]]);
-				one.asc_setVal(item["value"]);
+				var isText = /ontains|egins|nds/.test(item["op"]);
+				one.asc_setVal(isText ? item["value"] : filterValue(item["value"]));
 				return one;
 			}));
 			applyFilter(Asc.c_oAscAutoFilterTypes.CustomFilters, custom);
@@ -143,13 +185,15 @@ window["eoCells"] = function (engine, api, shared) {
 		var list = validation && validation.isListValues() ? validation.getListValues(model()) : null;
 		return list && list[0] || null;
 	}
+	// Files separate a typed list with commas, whatever the region: its numbers have a point there
+	function shownChoice(value) { return /^[-+]?\d*\.\d+$/.test(value) ? shown(value) : value; }
 	// Whether the active cell has a list to choose from
 	engine["hasChoices"] = function () {
 		var validation = validationAt(activeCell());
 		return !!validation && validation.isListValues();
 	};
 	engine["getChoices"] = function () {
-		return JSON.stringify(choicesOf(validationAt(activeCell())) || []);
+		return JSON.stringify((choicesOf(validationAt(activeCell())) || []).map(shownChoice));
 	};
 	// The limits of the selected cells: {type (LIMIT_TYPES), op (LIMIT_OPS), value1, value2, values
 	// (a typed list), blank, prompt, promptText, error, errorText, stop, mixed: the cells don't have the same}
@@ -158,12 +202,12 @@ window["eoCells"] = function (engine, api, shared) {
 		if (mixed)
 			props = api.asc_getDataValidationProps(null);
 		var first = props.asc_getFormula1(), second = props.asc_getFormula2();
-		var value1 = first ? String(first.asc_getValue()) : "", type = LIMIT_NAMES[props.asc_getType()] || "none";
+		var value1 = first ? shown(first.asc_getValue()) : "", type = LIMIT_NAMES[props.asc_getType()] || "none";
 		return JSON.stringify({
 			"type": type, "op": LIMIT_OP_NAMES[props.asc_getOperator()] || "between",
-			"value1": value1, "value2": second ? String(second.asc_getValue()) : "",
+			"value1": value1, "value2": second ? shown(second.asc_getValue()) : "",
 			"values": type === "list" && value1.charAt(0) !== "=" ? value1.split(AscCommon.FormulaSeparators.functionArgumentSeparator)
-				.map(function (value) { return value.trim(); }) : [],
+				.map(function (value) { return shownChoice(value.trim()); }) : [],
 			"blank": !!props.asc_getAllowBlank(),
 			"prompt": props.asc_getPromptTitle() || "", "promptText": props.asc_getPrompt() || "",
 			"error": props.asc_getErrorTitle() || "", "errorText": props.asc_getError() || "",
@@ -173,14 +217,19 @@ window["eoCells"] = function (engine, api, shared) {
 	};
 	engine["setLimits"] = edit(function (limits) {
 		var props = new AscCommonExcel.CDataValidation();
-		var type = limits["type"] || "none", value1 = limits["value1"] || "", value2 = limits["value2"] || "";
+		var type = limits["type"] || "none", value1 = typed(limits["value1"]), value2 = typed(limits["value2"]);
 		function formula(text) {
 			var result = new Asc.CDataFormula();
 			result.asc_setValue(text);
 			return result;
 		}
 		if (type === "list" && limits["values"] && limits["values"].length) {
-			value1 = limits["values"].join(AscCommon.FormulaSeparators.functionArgumentSeparator);
+			var values = limits["values"].map(typed);
+			if (values.some(function (value) { return value.indexOf(",") >= 0; })) {
+				warn(COMMA_IN_LIST);
+				return;
+			}
+			value1 = values.join(AscCommon.FormulaSeparators.functionArgumentSeparator);
 			if (value1.length > MAX_LIST) {
 				warn(LIST_TOO_LONG);
 				return;
@@ -309,8 +358,8 @@ window["eoCells"] = function (engine, api, shared) {
 		else if (type === "containsText" || type === "notContainsText" || type === "beginsWith" || type === "endsWith")
 			result["text"] = String(rule.asc_getContainsText() || "");
 		else if (type === "cellIs" || type === "expression") {
-			result["value1"] = String(rule.asc_getValue1() || "");
-			result["value2"] = String(rule.asc_getValue2() || "");
+			result["value1"] = shown(rule.asc_getValue1());
+			result["value2"] = shown(rule.asc_getValue2());
 		}
 		return result;
 	}
@@ -331,12 +380,12 @@ window["eoCells"] = function (engine, api, shared) {
 		switch (type) {
 			case "cellIs":
 				result.asc_setOperator(RULE_OPS[rule["op"]]);
-				result.asc_setValue1(rule["value1"]);
+				result.asc_setValue1(typed(rule["value1"]));
 				if (rule["op"] === "between" || rule["op"] === "notBetween")
-					result.asc_setValue2(rule["value2"]);
+					result.asc_setValue2(typed(rule["value2"]));
 				break;
 			case "expression":
-				result.asc_setValue1(rule["value1"]);
+				result.asc_setValue1(typed(rule["value1"]));
 				break;
 			case "containsText": case "notContainsText": case "beginsWith": case "endsWith":
 				result.asc_setOperator(OPERATORS[type === "notContainsText" ? "notContains" : type]);

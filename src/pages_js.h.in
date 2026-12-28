@@ -1,0 +1,4 @@
+#pragma once
+
+// Generated from pages.js by CMake
+static const char* const kPagesJs = R"EOJS(@PAGES_JS@)EOJS";

@@ -118,7 +118,7 @@ t.run("formats by value", function () {
 	t.noError("a rule");
 	var rules = JSON.parse(eoEngine.getRules(false));
 	t.eq("one rule", rules.length, 1);
-	t.eq("its parts", [rules[0].type, rules[0].op, rules[0].value1, rules[0].fill, rules[0].color, rules[0].range].join(), "cellIs,greater,=25,FFC7CE,9C0006,C2:C6");
+	t.eq("its parts", [rules[0].type, rules[0].op, rules[0].value1, rules[0].fill, rules[0].color, rules[0].range].join(), "cellIs,greater,25,FFC7CE,9C0006,C2:C6");
 	eoEngine.addRulePreset("scales", 0);
 	eoEngine.addRulePreset("bars", 1);
 	eoEngine.addRulePreset("icons", 0);

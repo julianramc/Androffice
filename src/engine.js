@@ -2976,6 +2976,20 @@ window["eoStartEngine"] = function () {
 			api.remove_Hyperlink(link);
 		allPagesChanged();
 	};
+	// The pages' color, borders and watermark, bookmarks and links to them (pages.js)
+	if (!isPresentation) {
+		window["eoPages"](engine, api, logicDocument, {
+			changed: function () { allPagesChanged(); }, ascColor: ascColor,
+			link: function () { return selectedElement(Asc.c_oAscTypeSelectElement.Hyperlink); },
+			preloadImage: function (name, width, height) { preloadImage(api, name, width, height); },
+			headings: function () {
+				var outline = api.asc_ShowDocumentOutline();
+				var paragraphs = outline.Elements.map(function (element) { return element.Paragraph; });
+				api.asc_HideDocumentOutline();
+				return paragraphs;
+			}
+		});
+	}
 
 	// ---------------------------------------------------------------------------------
 	// Equations, written in LaTeX or as on a line
@@ -4040,6 +4054,15 @@ window["eoStartEngine"] = function () {
 			});
 		};
 	}
+
+	// The part of a picture that shows (pages.js)
+	window["eoPictures"](engine, api, {
+		selected: function () { return editor.selectedDrawings().map(function (item) { return item.drawing; }); },
+		action: function (change) {
+			editor.drawingController().checkSelectedObjectsAndCallback(change, [], false, AscDFH.historydescription_Document_ApplyImagePr);
+		}
+	});
+	engine["setCrop"] = drawingCommand(engine["setCrop"]);
 
 	// Inserts a picture the app copied into the images directory as name; its size in pixels
 	// goes into sdkjs' image loader, which would load it in a browser
@@ -6171,6 +6194,15 @@ function spreadsheetEngine(window, api) {
 		else
 			api.asc_unGroupGraphicsObjects();
 	});
+
+	// The part of a picture that shows (pages.js)
+	window["eoPictures"](engine, api, {
+		selected: function () { return drawingController().getSelectedArray(); },
+		action: function (change) {
+			drawingController().checkSelectedObjectsAndCallback(change, [], false, AscDFH.historydescription_Spreadsheet_SetGraphicObjectsProps);
+		}
+	});
+	engine["setCrop"] = edit(engine["setCrop"]);
 
 	engine["getImagesDirectory"] = function () { return native["GetImagesPath"](); };
 	engine["pdfCommands"] = function () { return pdfCommands(api); };

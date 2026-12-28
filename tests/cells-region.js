@@ -71,6 +71,10 @@ t.run("limits, formats and conditions in the region's way", function () {
 	eoEngine.setLimits({ type: "list", values: ["1,5", "2,5"] });
 	t.noError("a list with commas");
 	t.eq("two of them", eoEngine.getChoices(), JSON.stringify(["1,5", "2,5"]));
+	eoEngine.setCellText("1,5");
+	t.eq("one chosen", cell(4, 0).getNumberValue(), 1.5);
+	eoEngine.setLimits({ type: "list", values: ["Cali, Valle", "Bello"] });
+	t.eq("other commas are the files'", t.state().sheet.warning, 6);
 	eoEngine.selectCells(1, 0, 1, 3);
 	eoEngine.addRule({ type: "cellIs", op: "greater", value1: "1,75", fill: "FFC7CE" });
 	t.noError("a format");
@@ -78,6 +82,18 @@ t.run("limits, formats and conditions in the region's way", function () {
 	eoEngine.addRule({ type: "expression", value1: "=SUMA($B1;1)>3", fill: "C6EFCE" });
 	t.noError("a format by a formula");
 	t.eq("the formula", JSON.parse(eoEngine.getRules(false))[0].value1, "=SUMA($B1;1)>3");
+	eoEngine.addRule({ type: "expression", value1: "=$B1>1,5", fill: "C6EFCE" });
+	t.eq("with a number", JSON.parse(eoEngine.getRules(false))[0].value1, "=$B1>1,5");
+	// A column with dates, filtered from one of them on
+	["Date", "28/12/2026", "5/1/2027", "7/2/2027"].forEach(function (value, row) { put(6, row, value); });
+	eoEngine.selectCells(6, 1, 6, 1);
+	eoEngine.toggleFilter();
+	t.eq("dates", JSON.parse(eoEngine.getFilterCondition()).kind, "date");
+	eoEngine.setFilterCondition({ and: true, first: { op: "greater", value: "31/12/2026" } });
+	var sheet = Asc.editor.wb.getWorksheet().model;
+	t.eq("those after it", [1, 2, 3].filter(function (row) { return !sheet.getRowHidden(row); }).join(), "2,3");
+	t.eq("the date read back", JSON.parse(eoEngine.getFilterCondition()).first.value, "31/12/2026");
+	eoEngine.toggleFilter();
 });
 t.run("one sdkjs doesn't know", function () {
 	eoEngine.setRegion("es-XX", null);

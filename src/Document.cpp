@@ -2,6 +2,7 @@
 #include "DrawingDocument.h"
 
 #include "cells_js.h"
+#include "pages_js.h"
 #include "engine_js.h"
 #include "html_js.h"
 #include "pdf_js.h"
@@ -449,7 +450,8 @@ namespace eo
 		std::wstring engineJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kEngineJs);
 		std::wstring htmlJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kHtmlJs);
 		std::wstring cellsJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kCellsJs);
-		if (!m_private->Run(htmlJs) || !m_private->Run(cellsJs) || !m_private->Run(engineJs))
+		std::wstring pagesJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kPagesJs);
+		if (!m_private->Run(htmlJs) || !m_private->Run(cellsJs) || !m_private->Run(pagesJs) || !m_private->Run(engineJs))
 		{
 			Close();
 			return -1;
