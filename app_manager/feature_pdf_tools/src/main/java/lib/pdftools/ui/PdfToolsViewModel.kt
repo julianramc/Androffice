@@ -155,7 +155,7 @@ internal class PdfToolsViewModel(application: Application) : AndroidViewModel(ap
             _state.update { state ->
                 state.copy(
                     items = state.items.map { if (it.id == item.id) after else it },
-                    table = state.table.added(item.id, pageCount),
+                    table = state.table.added(item.id, pageCount, after = state.items.dropWhile { it.id != item.id }.drop(1).mapTo(mutableSetOf()) { it.id }),
                     sizes = emptyMap()
                 )
             }

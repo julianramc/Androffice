@@ -22,10 +22,12 @@ internal data class LightTable(
     private val lastId: Int = 0
 ) {
 
-    fun added(item: Int, pageCount: Int) = copy(
-        sheets = sheets + (1..pageCount).map { Sheet(lastId + it, item, it) },
-        lastId = lastId + pageCount
-    )
+    /** With the pages of one more file at the end, or before those of the files in [after]. */
+    fun added(item: Int, pageCount: Int, after: Set<Int> = emptySet()): LightTable {
+        val at = sheets.indexOfFirst { it.item in after }.takeIf { it >= 0 } ?: sheets.size
+        val pages = (1..pageCount).map { Sheet(lastId + it, item, it) }
+        return copy(sheets = sheets.take(at) + pages + sheets.drop(at), lastId = lastId + pageCount)
+    }
 
     fun without(item: Int) = keeping { it.item != item }
 
