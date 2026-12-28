@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 Euro-Office contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Publishes the app as a GitHub release, once its tests passed: from a tag v<VERSION>, or by hand
+# (Actions > Release > Run workflow), which makes that tag. The unit tests, the release build of
+# phones (arm64-v8a) and the UI tests of that same build are ci.yml's.
+#
+# For a new version, change VERSION before. Needs the repository's secret
+# ANDROFFICE_SIGNING_PASSWORD (build/scripts/sign-apk.sh).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: 'Dejarlo en borrador: solo lo ves tú, hasta que lo publiques'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  # Before the build, which takes long
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          eval "$(build/scripts/version.sh)"
+          export VERSION_NAME VERSION_CODE
+          build/scripts/publish-release.sh
+
+  build:
+    name: Build
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+    secrets: inherit
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ inputs.draft || false }}
+        run: |
+          eval "$(build/scripts/version.sh)"
+          export VERSION_NAME VERSION_CODE
+          build/scripts/publish-release.sh apk

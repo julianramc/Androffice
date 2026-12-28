@@ -5,16 +5,20 @@
 # the app. Core comes prebuilt from core's CI when it published the pinned core
 # (build/scripts/fetch-core.sh); else the Core jobs build it through ccache. The bakes run in docker/bake-action:
 # the cache needs the Actions runtime token, which only actions get, so run steps (npm and the
-# like) never see it. A tag v<VERSION> also publishes the APKs as a GitHub release once every job
-# passed.
+# like) never see it. release.yml calls it for the APKs of a release.
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: The release build, shrunk by R8, instead of the debug one. Without the engine's tests, which it doesn't change
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -162,7 +166,12 @@ jobs:
       - name: Signing password
         env:
           ANDROFFICE_SIGNING_PASSWORD: ${{ secrets.ANDROFFICE_SIGNING_PASSWORD }}
-        run: build/scripts/sign-apk.sh
+        run: |
+          if [ "${{ inputs.release }}" = true ] && [ -z "$ANDROFFICE_SIGNING_PASSWORD" ]; then
+              echo "::error title=Release::Falta el secreto ANDROFFICE_SIGNING_PASSWORD: sin la firma fija no se puede publicar."
+              exit 1
+          fi
+          build/scripts/sign-apk.sh
       # Core as local contexts (CORE_ANDROID_*): with core's targets in one bake, only one ABI
       # finds its cache and the other one is built again
       - uses: actions/download-artifact@v4
@@ -210,6 +219,8 @@ jobs:
             build/out/*arm64-v8a*.apk
             build/out/*x86_64*.apk
     env:
+      # A release only has the ABIs that core is built for: phones' and the emulator's
+      GRADLE_TASK: ${{ inputs.release && ':appmanager:assembleRelease -PappAbis=arm64-v8a,x86_64' || ':appmanager:assembleDebug' }}
       CORE_ANDROID_ARM64: ./out/core-android/core-android-arm64
       CORE_ANDROID_X64: ./out/core-android/core-android-x64
       CACHE: |
@@ -221,6 +232,7 @@ jobs:
 
   engine-tests:
     name: Engine and co-editing tests
+    if: ${{ !inputs.release }}
     needs: wait-for-core
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -359,45 +371,3 @@ jobs:
           name: ui-tests
           path: build/work/ui-tests
           if-no-files-found: ignore
-
-  # The release of a tag: the APKs of the apk job (the debug build, signed with the app's own key
-  # if the repository has its password), a prerelease for alpha, beta and rc versions
-  release:
-    name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [apk, engine-tests, ui-tests]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Version
-        run: |
-          build/scripts/version.sh >>"$GITHUB_ENV"
-          eval "$(build/scripts/version.sh)"
-          [ "$GITHUB_REF_NAME" = "v$VERSION_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME does not match VERSION $VERSION_NAME"; exit 1; }
-      - uses: actions/download-artifact@v4
-        with:
-          name: apk
-          path: apk
-      - name: GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir release
-          signature="This build is signed with the app's own key: it installs over any other build signed with it."
-          [ -z "$(find apk -name "*-sin-firma-fija.apk")" ] ||
-              signature="This build is signed with a temporary key: uninstall the previous build before installing it."
-          for abi in arm64-v8a x86_64; do
-              cp "$(find apk -name "*-$abi-*.apk" | head -1)" "release/euro-office-documents-$VERSION_NAME-$abi.apk"
-          done
-          (cd release && sha256sum -- *.apk >SHA256SUMS)
-          args=()
-          [[ $VERSION_NAME != *-* ]] || args+=(--prerelease)
-          cat >notes.md <<EOF
-          Euro-Office Documents $VERSION_NAME for Android (version code $VERSION_CODE): \`arm64-v8a\` for phones and tablets, \`x86_64\` for the emulator.
-
-          $signature
-          EOF
-          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "$VERSION_NAME" \
-              --notes-file notes.md --generate-notes "${args[@]}"
