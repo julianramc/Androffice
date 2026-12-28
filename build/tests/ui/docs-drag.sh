@@ -20,6 +20,8 @@ key KEYCODE_CTRL_LEFT KEYCODE_SHIFT_LEFT KEYCODE_DPAD_RIGHT
 adb shell input keyevent BACK
 sleep 2
 shot docs-drag-selected
+# (the first time that the screen is asked for, the text of the pages is only being looked up)
+wait_for 'text="Moved word"' 20
 from=$(word 'text="Moved word"')
 to=$(word 'text="Last"')
 echo "  from $from to $to"
@@ -68,6 +70,7 @@ key KEYCODE_CTRL_LEFT KEYCODE_A
 adb shell input keyevent BACK
 sleep 2
 shot docs-drag-first
+wait_for 'text="Taken"' 20
 from=$(word 'text="Taken"')
 echo "  from $from"
 [ -n "$from" ] || { fail "the first document isn't on the screen"; return; }
