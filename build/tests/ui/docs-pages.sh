@@ -1,0 +1,95 @@
+# What the pages have besides their text: color, borders and a watermark; bookmarks and links to
+# places; a picture cropped; the document as Markdown; and what it was before it was saved over
+command_named() {
+    tap_desc "File"
+    sleep 1
+    tap_text "Search for a function"
+    sleep 2
+    adb shell input text "$1"
+    sleep 1
+    tap_text "$2"
+    sleep 2
+}
+open_document /src/document-templates/new/en-US/new.docx || return
+adb shell rm -rf "$FILES_DIR/editor-versions" "$FILES_DIR/new.md"
+adb shell input tap 540 700
+sleep 2
+adb shell input text "FirstWords"
+wait_changed
+command_named "watermark" "Page color, borders and watermark"
+expect 'text="Page borders"'
+tap_text "Double"
+sleep 1
+tap_text "CONFIDENTIAL"
+sleep 2
+expect 'text="Remove the watermark"'
+shot docs-pages-look
+adb shell input keyevent BACK
+sleep 2
+shot docs-pages-looked
+
+command_named "bookmark" "Bookmark"
+shot docs-pages-bookmark
+tap_node 'content-desc="Name, without spaces"' || tap_node 'class="android.widget.EditText"'
+adb shell input text "ThePlace"
+tap_text "Name this place"
+sleep 2
+key KEYCODE_CTRL_LEFT KEYCODE_S
+sleep 5
+close_and_pull
+[ "$(count_in_file word/document.xml '<w:pgBorders')" -ge 1 ] || fail "no borders in the file"
+[ "$(count_in_file word/document.xml 'w:name="ThePlace"')" -ge 1 ] || fail "no bookmark in the file"
+unzip -p "$OUT/$NAME" 'word/header*.xml' | grep -q CONFIDENTIAL || fail "no watermark in the file"
+
+# What it was before that: an empty document
+adb shell am start -n "$PACKAGE/lib.editors.gdocs.ui.activities.DocsActivity" -d "file://$FILES_DIR/$NAME" > /dev/null
+sleep 12
+command_named "versions" "Previous versions"
+shot docs-pages-versions
+expect 'Until '
+line=$(screen | grep -F 'Until ' | head -1 | center_of)
+adb shell input tap $line
+sleep 2
+shot docs-pages-version
+tap_text "Bring back"
+sleep 12
+shot docs-pages-restored
+adb pull "$FILES_DIR/$NAME" "$OUT/$NAME" > /dev/null 2>&1
+unzip -p "$OUT/$NAME" word/document.xml | grep -q FirstWords && fail "the version wasn't brought back"
+command_named "versions" "Previous versions"
+[ "$(screen | grep -c -F 'Until ')" = 2 ] || fail "what was replaced isn't among the versions"
+shot docs-pages-versions-after
+
+# A picture: the part of it that shows
+open_document /src/build/tests/ui/files/picture.docx || return
+adb shell input tap 540 700
+sleep 2
+shot docs-pages-picture
+tap_desc "Shape" || tap_desc "Format"
+sleep 2
+tap_text "Crop"
+sleep 4
+expect 'content-desc="Part that shows"'
+expect 'text="Square"'
+tap_text "Square"
+sleep 1
+shot docs-pages-crop
+tap_text "Apply"
+sleep 3
+shot docs-pages-cropped
+# As Markdown, next to it
+tap_desc "File"
+sleep 1
+tap_text "Save a copy"
+sleep 2
+shot docs-pages-copy
+tap_text "MD"
+sleep 1
+tap_text "Save"
+sleep 5
+close_and_pull
+[ "$(count_in_file word/document.xml '<a:srcRect')" -ge 1 ] || fail "the picture isn't cropped in the file"
+adb shell "cat $FILES_DIR/*.md" | tr -d '\r' > "$OUT/copy.md"
+sed 's/^/  md: /' "$OUT/copy.md" | cut -c1-120 | head
+grep -q '^# Under the picture' "$OUT/copy.md" || fail "the Markdown copy hasn't the heading"
+grep -q 'A test picture' "$OUT/copy.md" || fail "the Markdown copy hasn't the picture's description"
