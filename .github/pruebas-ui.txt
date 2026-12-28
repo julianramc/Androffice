@@ -1,0 +1,1 @@
+build/tests/ui/app-vault.sh
