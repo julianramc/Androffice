@@ -12,6 +12,10 @@ import androidx.compose.material.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -35,6 +39,7 @@ import lib.compose.ui.views.AppDivider
 import lib.compose.ui.views.AppHeaderItem
 import lib.compose.ui.views.AppScaffold
 import lib.compose.ui.views.AppSwitchItem
+import lib.home.provider.AndrofficeDocuments
 import lib.home.ui.AppearanceActivity
 import lib.localai.ui.ModelsActivity
 import lib.toolkit.base.managers.utils.ActivitiesUtils
@@ -220,6 +225,18 @@ private fun AppSettingsScreen(
                 arrowVisible = true,
                 dividerVisible = false,
                 onClick = onPasscodeClick
+            )
+            var isShared by remember { mutableStateOf(AndrofficeDocuments.isAllowed(context)) }
+            AppSwitchItem(
+                title = stringResource(lib.home.R.string.home_provider_title),
+                subtitle = stringResource(lib.home.R.string.home_provider_hint),
+                checked = isShared,
+                singleLine = false,
+                dividerVisible = false,
+                onCheck = {
+                    AndrofficeDocuments.allow(context, it)
+                    isShared = it
+                }
             )
             AppDivider()
             AppHeaderItem(title = R.string.settings_title_common)

@@ -93,4 +93,7 @@
     <string name="look_graphite">Graphite</string>
     <string name="look_behind_hint">Black saves battery on phones with an OLED screen. Graphite is softer on the eyes in a lit room.</string>
     <string name="home_read_part">%1$d%% read</string>
+    <string name="home_provider_folder">My documents</string>
+    <string name="home_provider_title">My documents in other apps</string>
+    <string name="home_provider_hint">Other apps can attach, open and save them with Android\'s file picker. You choose each one.</string>
 </resources>

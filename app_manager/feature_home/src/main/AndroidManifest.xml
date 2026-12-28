@@ -17,5 +17,17 @@
             android:exported="false"
             android:label="@string/look_title"
             android:theme="@style/NoActionBarTheme" />
+        <!-- Off until it's turned on in the settings (AndrofficeDocuments.allow) -->
+        <provider
+            android:name="lib.home.provider.AndrofficeDocuments"
+            android:authorities="${applicationId}.documents"
+            android:enabled="false"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>

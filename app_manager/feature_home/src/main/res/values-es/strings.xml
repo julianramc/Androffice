@@ -93,4 +93,7 @@
     <string name="look_graphite">Grafito</string>
     <string name="look_behind_hint">El negro ahorra batería en celulares con pantalla OLED. El grafito cansa menos la vista en un cuarto con luz.</string>
     <string name="home_read_part">%1$d %% leído</string>
+    <string name="home_provider_folder">Mis documentos</string>
+    <string name="home_provider_title">Mis documentos en otras aplicaciones</string>
+    <string name="home_provider_hint">Otras aplicaciones pueden adjuntarlos, abrirlos y guardarlos con el selector de archivos de Android. Tú escoges cada uno.</string>
 </resources>
