@@ -506,11 +506,13 @@ Sigue con `tasks-genai:0.10.35`: Google ya no le agrega funciones, pero su reemp
 **En el PC**, igual que en la voz: bajar la rama `fase-7-ia` de la raíz y, en `documents-app-android` y `editors-android`, `git fetch`
 de su rama nueva y `git checkout` del commit que fija la raíz. No usar `git submodule update` (regla 9).
 
-**Pruebas:** de lógica, 100 en `feature_local_ai` y 2 en `libtoolkit` (`ModelProcesses`: la muerte de esos procesos no sale como un cierre de la app). En pantalla, con modelos de verdad que la prueba baja de Hugging Face y sin GPU:
-`ai-models.sh` (cargar un `.task` desde Descargas, rechazar otro archivo, y la GPU que falla sin cerrar la app) y `ai-assistant.sh`
-(corregir una selección, descartar un cambio, reemplazar, traducir, preguntar, el texto que se borra, el proceso del modelo que
-muere a la mitad y un modelo dañado). El camino de una GPU que sí sirve se probó aparte, con una compilación de ensayo en la que el procesador hace de
-GPU (rama `pruebas/ia-gpu-simulada`, que no se integra).
+**Pruebas:** de lógica, 100 en `feature_local_ai` y 2 en `libtoolkit` (`ModelProcesses`: la muerte de esos procesos no sale como un
+cierre de la app). En pantalla, con modelos de verdad que la prueba baja de Hugging Face y sin GPU: `ai-models.sh` (cargar un `.task`
+desde Descargas, rechazar otro archivo, y la GPU que falla sin cerrar la app) y `ai-assistant.sh` (corregir una selección, descartar
+un cambio, reemplazar, traducir, preguntar, el texto que se borra, el proceso del modelo que muere a la mitad y un modelo dañado). El
+camino de una GPU que sí sirve se probó aparte, con una compilación de ensayo en la que el procesador hace de GPU (rama
+`pruebas/ia-gpu-simulada`, que no se integra). Todas pasaron, con las de antes, en la corrida 52193715142 de CI, commit `b7db7e736`,
+que es la del APK entregado.
 
 **Límites:**
 
