@@ -102,6 +102,7 @@ import lib.editors.gbase.menu.textMenu
 import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.OcrSource
 import lib.editors.gbase.reader.Chapter
+import lib.editors.gbase.reader.LeftPlace
 import lib.editors.gbase.reader.PageColors
 import lib.editors.gbase.theme.EditorAccent
 import lib.editors.gbase.ui.clipboard.EditorClipboard
@@ -216,6 +217,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Android ended the app with this document open, and starts it again on it
     private var wasEnded = false
     private val drafts by lazy { DraftStore(File(filesDir, "editor-drafts")) }
+    private val covers by lazy { CoverKeeper(this) }
+    private var leftPlace: LeftPlace? = null
+    // Taken over from the activity before, with its place
+    private var isKept = false
     private var saving = false
     // A slice of the layout of later pages is queued (see EditorDocument.tick)
     private var layingOut = false
@@ -349,6 +354,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private fun showKept(kept: OpenEditor) {
+        isKept = true
         setUpViewer()
         findViewById<TextView>(R.id.editorTitle).text = kept.title
         // At once: another activity's result (a picture chosen) may be next
@@ -422,6 +428,45 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Reading: the whole screen for the document, going through it, what one does with its text
 
     private var reading: ReadingUi? = null
+
+    // A document opened again goes on from the page it was left at, once that page is laid out
+    private fun goOn(wasOpen: Boolean) {
+        val uri = documentUri ?: return
+        if (wasOpen || isKept || convertTo != null || intent.hasExtra(EditorsContract.KEY_DOC_SERVER)) return
+        lifecycleScope.launch {
+            val page = withContext(Dispatchers.IO) { covers.leftAt(uri) }
+            leftPlace = LeftPlace(page)
+            documentView.doOnLayout { goToLeftPlace() }
+        }
+    }
+
+    private fun goToLeftPlace() {
+        // Who has begun to read or edit stays where they are
+        if (documentView.scrollFraction > 0f || documentView.continuous || modified) leftPlace?.forget()
+        val page = leftPlace?.take(documentView.pageCount) ?: return
+        documentView.goToPage(page)
+        reading?.showPlace()
+    }
+
+    /** The first page as it is now and the page seen, for the app's lists (CoverKeeper). */
+    private fun keepCover() {
+        val uri = documentUri ?: return
+        val document = document ?: drawingDocument ?: return
+        if (discarded || convertTo != null || coEditingUi != null) return
+        val hasPlace = !isSpreadsheet && !documentView.continuous
+        val page = if (hasPlace) documentView.visiblePage() + 1 else 0
+        val pages = if (hasPlace) documentView.pageCount else 0
+        val hasPassword = documentPassword.isNotEmpty() || pdfPassword.isNotEmpty()
+        val sheet = if (isSpreadsheet && !hasPassword) CoverKeeper.ofView(sheetView) else null
+        // On the engine's thread before onDestroy's close, like save
+        CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(EditorEngine.dispatcher) {
+                if (hasPassword) covers.forget(uri)
+                else covers.keep(uri, page, pages) { sheet ?: CoverKeeper.firstPage(document) }
+            }
+        }
+    }
+
     private var pageStrip: View? = null
 
     // The bars stay while they are needed, and for screen readers
@@ -566,6 +611,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             sheetView.requestFocus()
         } else {
             documentView.setPages(pages, ::renderTile, lifecycleScope)
+            goOn(wasEditing)
             documentView.textBlocks = ::textBlocks
             // PDFs have other actions on what is selected, in the floating toolbar
             if (!isPdfEditor) documentView.onContextMenu = { x, y -> showContextMenu(documentView, x, y) }
@@ -1184,6 +1230,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun showDrawingFile(opened: PagedDocument, pages: List<PageSize>) {
         findViewById<View>(R.id.documentProgress).isVisible = false
         documentView.setPages(pages, ::renderTile, lifecycleScope)
+        goOn(wasOpen = false)
         documentView.textBlocks = ::textBlocks
         val pdfText = PdfText(lifecycleScope, opened, pages.size,
             onState = { state ->
@@ -1424,7 +1471,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             }
             // Co-editing's timer runs often; a state that changes nothing isn't applied (that redraws)
             if (isTick && isIdle(result.first, appliedState)) return@launch
-            if (!isSpreadsheet) result.second?.let { documentView.updatePages(it) }
+            if (!isSpreadsheet) result.second?.let {
+                documentView.updatePages(it)
+                goToLeftPlace()
+            }
             appliedState = result.first
             applyState(result.first)
             onDone?.invoke(result.first)
@@ -2677,6 +2727,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (extension == "pdf") keepDraft() else if (!pdfEdited) save {}
         }
         if (coEditingUi != null) document?.let { lifecycleScope.launch(EditorEngine.dispatcher) { runCatching { it.coFlush() } } }
+        if (!isChangingConfigurations) keepCover()
     }
 
     // The PDF with its changes, to go on with if the app is ended before they are saved

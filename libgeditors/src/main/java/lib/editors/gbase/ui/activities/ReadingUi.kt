@@ -117,6 +117,9 @@ internal class ReadingUi(
     // ---------------------------------------------------------------------------------
     // The pill with the page
 
+    /** Tells the page the document opens at, when it isn't the first one. */
+    fun showPlace() = showPill()
+
     private fun showPill() {
         if (documentView.pageCount < 2) return
         placePill()
