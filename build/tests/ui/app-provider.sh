@@ -32,7 +32,8 @@ tap_text "My documents in other apps"
 sleep 2
 shot provider-settings
 picker_roots on
-tap_text "Androffice"
+# (the recent files behind the list of places tell it too)
+tap_last "Androffice"
 sleep 4
 shot provider-picker
 expect 'text="Shared plan.docx"'

@@ -15,16 +15,18 @@ shot docs-toolbar-text
 tap_desc "File"
 sleep 1
 tap_text "Search for a function"
-sleep 2
+sleep 4
 adb shell input text "tabel"
 sleep 1
 expect 'text="Table"'
 shot docs-commands
-adb shell input keyevent BACK
-adb shell input keyevent BACK
-sleep 1
+for _ in 1 2 3; do
+    adb shell input keyevent BACK
+    sleep 2
+    [ -n "$(center 'text="Search for a function"')" ] || break
+done
 key KEYCODE_ALT_LEFT KEYCODE_Q
-sleep 2
+sleep 4
 adb shell input text "grid"
 sleep 1
 expect 'text="Table"'
