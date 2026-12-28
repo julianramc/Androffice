@@ -75,6 +75,12 @@ tap_text "See all"
 sleep 2
 tap_text "Documents"
 sleep 1
+# Below the others
+for _ in 1 2 3; do
+    [ -n "$(center 'text="Technical visit"')" ] && break
+    adb shell input swipe 540 1700 540 900 600
+    sleep 1
+done
 tap_text "Technical visit"
 wait_drawn
 shot templates-visit
