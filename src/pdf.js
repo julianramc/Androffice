@@ -283,7 +283,8 @@ recordHitPaths(native_context2d.prototype);
 // loads from the file. The engine's graphics find fonts by name among the installed ones only,
 // and text is drawn by glyph: measured with one font and drawn with another it would be
 // garbled. Pages edited here get the installed font sdkjs took as the same (embeddedFontsMap,
-// see editPage); those edited in the web editor (co-editing) are measured and drawn with it.
+// see editPage) and its glyphs (useInstalledFonts); those edited in the web editor (co-editing)
+// are measured and drawn with it.
 // Other text in such fonts (form fields: the standard fonts of a PDF, "Embedded: Helvetica",
 // which core's reader stands in for) gets the installed font of the same name, as the font
 // index substitutes it; the standard fonts by the names the index knows (Helvetica: Arial,
@@ -1379,7 +1380,8 @@ function pdfEngine(api) {
 	// ---------------------------------------------------------------------------------
 	// Editing a page's content (the web PDF editor's "Edit page"): its text, shapes and
 	// pictures become text boxes, shapes and pictures as those added, in one undo step. Pages
-	// added in the editor and pages already edited can't be (sdkjs draws their content).
+	// added in the editor and pages already edited can't be (sdkjs draws their content). A page
+	// whose file doesn't tell which letters its text has stays as it is (canEditPage after it).
 
 	engine["canEditPage"] = function (page) {
 		var file = viewer.file.pages[page], info = viewer.pagesInfo.pages[page];
@@ -1399,12 +1401,16 @@ function pdfEngine(api) {
 		viewer.thumbnails = { _repaintPage: function () {} };
 		try {
 			api.asc_EditPage();
-			(doc.GetPageInfo(page).drawings || []).forEach(function (drawing) {
-				if (before.indexOf(drawing) < 0)
-					useInstalledFonts(drawing);
-			});
+			var scanned = (doc.GetPageInfo(page).drawings || []).filter(function (drawing) { return before.indexOf(drawing) < 0; });
+			var unreadable = isUnreadable(scanned);
+			if (!unreadable)
+				scanned.forEach(useInstalledFonts);
 			if (loaded)
 				loaded();
+			if (unreadable) {
+				changePages(function () { api.Undo(); });
+				AscCommon.History.ClearRedo();
+			}
 		} finally {
 			delete api.pre_Paste;
 			viewer.thumbnails = null;
@@ -1413,8 +1419,34 @@ function pdfEngine(api) {
 	};
 	// The text of a scanned object in the installed fonts sdkjs took as the same as the file's
 	// (see installedFont): typing would use the file's fonts (CPdfDrawingPrototype.EnterText),
-	// which sdkjs reads from the file in a browser
+	// which sdkjs reads from the file in a browser. Its letters come with the number of their
+	// glyph in the file's font, which is another letter in the installed one: they are found by
+	// what they are instead, as wide as in the file, so everything stays in its place
 	function useInstalledFonts(drawing) {
+		textsOf(drawing).forEach(function (content) {
+			content.CheckRunContent(function (run) {
+				var fonts = run.Pr && run.Pr.RFonts;
+				if (fonts) {
+					var changed = fonts.Copy(), replaced = false;
+					["Ascii", "EastAsia", "HAnsi", "CS"].forEach(function (slot) {
+						var font = changed[slot];
+						if (font && installedFont(font.Name) !== font.Name) {
+							changed[slot] = { Name: installedFont(font.Name), Index: -1 };
+							replaced = true;
+						}
+					});
+					if (replaced)
+						run.Set_RFonts(changed);
+				}
+				replaceFileLetters(run, function (item) {
+					var Letter = item.IsSpace() ? AscWord.CPdfRunSpace : AscWord.CPdfRunText;
+					return new Letter(0, item.Value, item.originWidth, item.originSize);
+				});
+				return false;
+			});
+		});
+	}
+	function textsOf(drawing) {
 		var contents = [];
 		(function collect(object) {
 			if (object.spTree)
@@ -1426,24 +1458,50 @@ function pdfEngine(api) {
 					row.Content.forEach(function (cell) { contents.push(cell.Content); });
 				});
 		})(drawing);
-		contents.forEach(function (content) {
-			content.CheckRunContent(function (run) {
-				var fonts = run.Pr && run.Pr.RFonts;
-				if (!fonts)
+		return contents;
+	}
+	// Whether what a scanned page's letters are isn't in the file (no ToUnicode): the reader
+	// gives the codes of its font then, which also make control characters
+	function isUnreadable(drawings) {
+		var letters = 0, unknown = 0;
+		drawings.forEach(function (drawing) {
+			textsOf(drawing).forEach(function (content) {
+				content.CheckRunContent(function (run) {
+					run.Content.forEach(function (item) {
+						if (!item.IsPdfText())
+							return;
+						letters++;
+						if (item.Value < 32 || item.Value >= 0x7F && item.Value < 0xA0 || item.Value === 0xFFFD)
+							unknown++;
+					});
 					return false;
-				var changed = fonts.Copy(), replaced = false;
-				["Ascii", "EastAsia", "HAnsi", "CS"].forEach(function (slot) {
-					var font = changed[slot];
-					if (font && installedFont(font.Name) !== font.Name) {
-						changed[slot] = { Name: installedFont(font.Name), Index: -1 };
-						replaced = true;
-					}
 				});
-				if (replaced)
-					run.Set_RFonts(changed);
-				return false;
 			});
 		});
+		return unknown > 2 && unknown > letters * 0.03;
+	}
+	// In another font or weight the letters are as wide as in it, not as in the file: sdkjs does
+	// so for text in the file's fonts (Run.js' checkRunPdf)
+	(function () {
+		var ParaRun = AscCommonWord.ParaRun, applyPr = ParaRun.prototype.Apply_Pr;
+		ParaRun.prototype.Apply_Pr = function (textPr) {
+			var font = textPr && (textPr.FontFamily || textPr.RFonts && textPr.RFonts.Ascii);
+			if (textPr && (font || textPr.Bold !== undefined || textPr.Italic !== undefined))
+				replaceFileLetters(this, function (item) {
+					return item.IsSpace() ? new AscWord.CRunSpace(item.Value) : new AscWord.CRunText(item.Value);
+				});
+			return applyPr.apply(this, arguments);
+		};
+	})();
+	// letter(item) in place of each letter of a run that came from the file
+	function replaceFileLetters(run, letter) {
+		for (var i = 0; i < run.Content.length; i++) {
+			var item = run.Content[i];
+			if (item.IsPdfText()) {
+				run.Remove_FromContent(i, 1);
+				run.Add_ToContent(i, letter(item));
+			}
+		}
 	}
 	// ---------------------------------------------------------------------------------
 	// Formatting the text of text boxes (of edited pages and pasted ones), as in presentations:
