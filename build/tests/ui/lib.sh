@@ -120,9 +120,16 @@ command_named() {
     tap_desc "File"
     sleep 1
     tap_text "Search for a function"
-    sleep 2
+    sleep 4
     adb shell input text "$1"
     sleep 1
+    # Letters typed while the keyboard comes up can change places
+    [ -n "$(center "text=\"$2\"")" ] || {
+        adb shell input keyevent KEYCODE_MOVE_END
+        for _ in $(seq 1 ${#1}); do adb shell input keyevent KEYCODE_DEL; done
+        adb shell input text "$1"
+        sleep 1
+    }
     tap_text "$2"
     sleep 2
 }
