@@ -1,23 +1,63 @@
-# Explores the main screens (temporary)
-texts() { screen | grep -o -E '(text|content-desc)="[^"]+"' | sort -u | tr '\n' ' ' | cut -c1-1500; echo; }
-look() { sleep "${2:-4}"; echo "[$1]"; texts; shot "app-$1"; crashed && fail "crashed at $1"; }
+# The app's own screens, from its icon: a new document, the clouds and the settings
+app_shown() { sleep 2; expect "$1"; shot "app-$2"; }
+
+# Its access to the files of the phone, which Android asks for in its settings
+adb shell appops set $PACKAGE MANAGE_EXTERNAL_STORAGE allow
+adb shell am force-stop $PACKAGE
 adb logcat -c
 adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
-look start 14
-for _ in 1 2 3 4; do
-    for button in "Skip" "SKIP" "Next" "Got it" "Agree" "Allow" "Continue"; do [ -n "$(center "text=\"$button\"")" ] && tap_text "$button" && sleep 3 && break; done
+sleep 10
+# What it tells the first time
+[ -n "$(center 'text="Skip"')" ] && tap_text "Skip"
+app_shown 'text="On Device"' home
+
+# A new document, which is in the list and among the recent ones once saved
+tap_node 'id/app_floating_action_button"'
+app_shown 'text="Text document"' add
+tap_text "Text document"
+app_shown 'text="CREATE"' name
+adb shell input keycombination CTRL_LEFT A
+adb shell input text "Diary"
+adb logcat -c
+tap_text "CREATE"
+for _ in $(seq 1 40); do adb logcat -d -s EditorViewer | grep -q "render page" && break; sleep 2; done
+sleep 3
+expect 'text="Diary'
+adb shell input tap 540 700
+sleep 2
+adb shell input text "Dear"
+wait_changed
+shot app-document
+for _ in 1 2 3; do
+    adb shell input keyevent BACK
+    sleep 2
+    [ -n "$(center 'text="Save changes?"')" ] && tap_text "Save" && sleep 3
+    editor_shown || break
 done
-look home 3
-for tab in Recent Clouds Settings "On Device"; do
-    tap_node "\"$tab\""; look "tab-$(echo "$tab" | tr -d ' ')"
+app_shown 'text="Diary' saved
+saved=$(adb shell "find /sdcard -name 'Diary*.docx'" | tr -d '\r' | head -1)
+NAME=diary.docx
+adb pull "$saved" "$OUT/$NAME" > /dev/null 2>&1 || fail "the new document isn't in the phone's files"
+file_has_text word/document.xml "Dear"
+tap_text "Recent"
+app_shown 'text="Diary' recent
+
+tap_text "Clouds"
+app_shown 'text="Connect another cloud"' clouds
+tap_text "Connect another cloud"
+app_shown 'Nextcloud' cloud-list
+adb shell input keyevent BACK
+sleep 2
+
+tap_text "Settings"
+app_shown 'text="Passcode lock"' settings
+for page in "Fonts" "Spelling dictionaries" "Theme" "About"; do
+    tap_text "$page"
+    sleep 2
+    shot "app-$(echo "$page" | tr ' ' '-')"
+    screen | grep -q -F 'text="Passcode lock"' && fail "$page didn't open"
+    adb shell input keyevent BACK
+    sleep 2
+    expect 'text="Passcode lock"'
 done
-tap_node 'id/app_floating_action_button"'; look plus
-tap_text "Document"; look new-name
-[ -n "$(center 'text="Create"')" ] && tap_text "Create"
-[ -n "$(center 'text="OK"')" ] && tap_text "OK"
-look new-document 25
-adb shell input tap 540 900; sleep 2; adb shell input text "Hello"; look typed 3
-adb shell input keyevent BACK; sleep 2; adb shell input keyevent BACK; look back 5
-[ -n "$(center 'text="Save"')" ] && tap_text "Save"; look saved 6
-tap_node '"Recent"'; look recent-after
-adb logcat -d | grep -E "FATAL|AndroidRuntime|ClassNotFound|NoSuchMethod|NoSuchField" | head -20
+adb shell rm -f "'$saved'"
