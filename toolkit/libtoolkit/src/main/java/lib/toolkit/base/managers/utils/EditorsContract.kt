@@ -35,6 +35,8 @@ object EditorsContract {
     const val KEY_ASSISTANT_FILE = "KEY_ASSISTANT_FILE"
     const val KEY_ASSISTANT_IS_SELECTION = "KEY_ASSISTANT_IS_SELECTION"
     const val KEY_ASSISTANT_CAN_INSERT = "KEY_ASSISTANT_CAN_INSERT"
+    /** What the text is of: "TEXT" (also without it), "CELLS" (columns apart by tabs), "SLIDES" or "PDF". */
+    const val KEY_ASSISTANT_KIND = "KEY_ASSISTANT_KIND"
 
     /**
      * Reading text from photos and scanned PDFs on the device: reads the file [KEY_OCR_FILE] at

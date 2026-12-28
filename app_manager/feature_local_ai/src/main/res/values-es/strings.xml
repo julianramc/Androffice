@@ -67,6 +67,12 @@
     <string name="ai_error_damaged">El archivo del modelo está dañado o la app no puede usarlo. Elimínalo y consíguelo de nuevo, o elige otro.</string>
     <string name="ai_error_no_text">Aquí no hay texto con qué trabajar. Si es un escaneo, primero hay que leer su texto (OCR).</string>
     <string name="ai_error_closed">El modelo se cerró solo mientras trabajaba. Tu documento está bien. Si vuelve a pasar, usa el modelo ligero.</string>
+    <string name="ai_local">100 % local</string>
+    <string name="ai_facts">Fechas y montos</string>
+    <string name="ai_explain">Explicar fácil</string>
+    <string name="ai_insights">Qué se destaca</string>
+    <string name="ai_questions">Preguntas del público</string>
+    <string name="ai_copy_code">Copiar esto</string>
     <plurals name="ai_changes">
         <item quantity="one">%1$d cambio. Tócalo para descartarlo.</item>
         <item quantity="many">%1$d cambios. Toca uno para descartarlo.</item>

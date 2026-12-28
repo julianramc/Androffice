@@ -8,8 +8,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
-import lib.compose.ui.theme.ManagerTheme
+import lib.compose.ui.theme.Accent
+import lib.compose.ui.theme.AccentTheme
 import lib.localai.R
+import lib.localai.text.DocumentKind
 import lib.localai.text.HandedText
 import lib.toolkit.base.managers.utils.EditorsContract
 import java.io.File
@@ -41,13 +43,15 @@ class AssistantActivity : AppCompatActivity() {
         }
         val isSelection = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, false)
         val isEditable = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, false)
+        val kind = DocumentKind.of(intent.getStringExtra(EditorsContract.KEY_ASSISTANT_KIND))
         setContentView(ComposeView(this).apply {
             setContent {
-                ManagerTheme {
+                AccentTheme(Accent.ASSISTANT) {
                     AssistantPanel(
                         viewModel = viewModel,
                         models = models,
                         document = document,
+                        kind = kind,
                         isSelection = isSelection,
                         isEditable = isEditable,
                         onImport = { picker.launch(arrayOf("*/*")) },

@@ -96,4 +96,34 @@ class AssistantTest {
         assertEquals(",", Assistant(generator, "Spanish").translate(",", "English") { _, _, _ -> })
         assertEquals("850", Assistant(generator, "Spanish").correct("850") { _, _, _ -> })
     }
+
+    @Test
+    fun `the facts of every part of a long text are listed`() = runTest {
+        val generator = Generator { "- one" }
+        val result = Assistant(generator, "Spanish").facts(long) { _, _, _ -> }
+        assertTrue(generator.prompts.size > 1)
+        assertEquals(List(generator.prompts.size) { "- one" }.joinToString("\n"), result)
+        assertTrue(generator.prompts.all { "Spanish" in it })
+    }
+
+    @Test
+    fun `a long text is explained from what its parts say`() = runTest {
+        val generator = Generator { if (Regex("word\\d") in it) "part" else "simple" }
+        assertEquals("simple", Assistant(generator, "Spanish").explain(long) { _, _, _ -> })
+        assertTrue("part" in generator.prompts.last() && "simple words" in generator.prompts.last())
+        // A short one, at once
+        val once = Generator { "simple" }
+        Assistant(once, "Spanish").explain("Some text.") { _, _, _ -> }
+        assertTrue("Some text." in once.prompts.single() && "simple words" in once.prompts.single())
+    }
+
+    @Test
+    fun `cells are read as a table, and slides get questions`() = runTest {
+        val generator = Generator { "ok" }
+        val assistant = Assistant(generator, "Spanish")
+        assistant.insights("City\tSales\nCali\t20") { _, _, _ -> }
+        assertTrue("| City | Sales |\n| Cali | 20 |" in generator.prompts.last())
+        assistant.questions("Our plan for the year") { _, _, _ -> }
+        assertTrue("Our plan for the year" in generator.prompts.last() && "five questions" in generator.prompts.last())
+    }
 }

@@ -1,5 +1,6 @@
 package lib.localai.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,10 +11,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,13 +25,14 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +41,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import lib.compose.ui.theme.colorTextSecondary
@@ -48,6 +58,8 @@ import lib.localai.model.AssistantError
 import lib.localai.model.Engine
 import lib.localai.model.InstalledModel
 import lib.localai.text.AssistantTask
+import lib.localai.text.DocumentKind
+import lib.localai.text.Markdown
 import java.util.Locale
 
 @Composable
@@ -55,6 +67,7 @@ internal fun AssistantPanel(
     viewModel: AssistantViewModel,
     models: ModelsViewModel,
     document: String,
+    kind: DocumentKind,
     isSelection: Boolean,
     isEditable: Boolean,
     onImport: () -> Unit,
@@ -92,12 +105,12 @@ internal fun AssistantPanel(
                 if (choosesModel && active != null) {
                     AppTopBar(title = R.string.ai_title, elevation = 0.dp) { choosesModel = false }
                 } else {
-                    AppTopBar(title = R.string.ai_assistant, isClose = true, elevation = 0.dp, backListener = onClose)
+                    AppTopBar(title = R.string.ai_assistant, isClose = true, elevation = 0.dp, actions = { LocalBadge() }, backListener = onClose)
                 }
                 when {
                     isLooking -> Unit
                     active == null || choosesModel -> ModelsScreen(models, onImport)
-                    else -> Tasks(viewModel, active, document, isSelection, isEditable, ::showModels, onCopy, onInsert)
+                    else -> Tasks(viewModel, active, document, kind, isSelection, isEditable, ::showModels, onCopy, onInsert)
                 }
             }
         }
@@ -109,6 +122,7 @@ private fun Tasks(
     viewModel: AssistantViewModel,
     model: InstalledModel,
     document: String,
+    kind: DocumentKind,
     isSelection: Boolean,
     isEditable: Boolean,
     onShowModels: () -> Unit,
@@ -142,17 +156,17 @@ private fun Tasks(
             AppTextButton(title = stringResource(R.string.ai_model_button, name(model)), onClick = onShowModels)
         }
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TaskButton(R.string.ai_summarize, !state.running) { run(AssistantTask.SUMMARIZE) }
-            TaskButton(R.string.ai_correct, !state.running) { run(AssistantTask.CORRECT) }
-            Box {
-                TaskButton(R.string.ai_translate, !state.running) { choosesLanguage = true }
-                DropdownMenu(expanded = choosesLanguage, onDismissRequest = { choosesLanguage = false }) {
-                    LANGUAGES.forEach { code ->
-                        DropdownMenuItem(onClick = {
-                            choosesLanguage = false
-                            run(AssistantTask.TRANSLATE, code)
-                        }) {
-                            Text(Locale.forLanguageTag(code).displayLanguage.replaceFirstChar { it.titlecase() })
+            AssistantTask.of(kind).forEach { task ->
+                Box {
+                    TaskChip(task, isChosen = state.task == task, enabled = !state.running) { if (task == AssistantTask.TRANSLATE) choosesLanguage = true else run(task) }
+                    if (task == AssistantTask.TRANSLATE) DropdownMenu(expanded = choosesLanguage, onDismissRequest = { choosesLanguage = false }) {
+                        LANGUAGES.forEach { code ->
+                            DropdownMenuItem(onClick = {
+                                choosesLanguage = false
+                                run(AssistantTask.TRANSLATE, code)
+                            }) {
+                                Text(Locale.forLanguageTag(code).displayLanguage.replaceFirstChar { it.titlecase() })
+                            }
                         }
                     }
                 }
@@ -193,15 +207,22 @@ private fun Tasks(
             }
         }
         val revision = state.revision
-        Box(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        // What is being written stays in sight, unless one scrolled up to read
+        LaunchedEffect(state.text) {
+            if (state.running && scroll.maxValue - scroll.value < FOLLOWED_PIXELS) scroll.scrollTo(scroll.maxValue)
+        }
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.question?.let { Asked(it) }
             when {
                 revision != null -> RevisionView(revision, leftOut::contains) { leftOut = if (it in leftOut) leftOut - it else leftOut + it }
                 state.task == AssistantTask.TRANSLATE && state.done != null -> SelectionContainer { BeforeAndAfter(document, state.text) }
+                state.task?.hasMarks == true -> SelectionContainer { MarkdownView(state.text, isGrowing = state.running, onCopy) }
                 else -> SelectionContainer { Text(state.text, style = MaterialTheme.typography.body1) }
             }
         }
         if (state.text.isNotEmpty() && !state.running) {
-            val result = revision?.result { it !in leftOut } ?: state.text
+            val result = revision?.result { it !in leftOut } ?: if (state.task?.hasMarks == true) Markdown.withoutMarks(state.text) else state.text
             val done = state.done?.let {
                 stringResource(if (it.engine == Engine.GPU) R.string.ai_done_gpu else R.string.ai_done_processor, it.ms / 1000f)
             }
@@ -232,11 +253,68 @@ private fun message(error: AssistantError) = when (error) {
     AssistantError.OTHER -> R.string.ai_error
 }
 
+/** Says that nothing leaves the device: the panel has no Internet to use. */
 @Composable
-private fun TaskButton(title: Int, enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled) { Text(stringResource(title)) }
+private fun LocalBadge() {
+    val color = if (MaterialTheme.colors.isLight) LOCAL else LOCAL_DARK
+    Row(
+        modifier = Modifier.padding(end = 12.dp).background(color.copy(alpha = 0.14f), CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(painterResource(R.drawable.ic_ai_local), contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Text(stringResource(R.string.ai_local), color = color, style = MaterialTheme.typography.caption.copy(fontWeight = FontWeight.Bold))
+    }
 }
 
+@Composable
+private fun TaskChip(task: AssistantTask, isChosen: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val color = MaterialTheme.colors.primary
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = if (isChosen) 0.22f else 0.10f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled || isChosen) 1f else 0.5f)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isChosen) Icon(painterResource(R.drawable.ic_ai_done), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Text(stringResource(task.title), color = color, style = MaterialTheme.typography.body2.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+    }
+}
+
+/** The question, as one's own message. */
+@Composable
+private fun Asked(question: String) = Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+    Text(
+        question,
+        style = MaterialTheme.typography.body1,
+        color = MaterialTheme.colors.onPrimary,
+        modifier = Modifier
+            .padding(start = 48.dp)
+            .background(MaterialTheme.colors.primary, RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    )
+}
+
+private val AssistantTask.title
+    get() = when (this) {
+        AssistantTask.SUMMARIZE -> R.string.ai_summarize
+        AssistantTask.ASK -> R.string.ai_ask
+        AssistantTask.CORRECT -> R.string.ai_correct
+        AssistantTask.TRANSLATE -> R.string.ai_translate
+        AssistantTask.FACTS -> R.string.ai_facts
+        AssistantTask.EXPLAIN -> R.string.ai_explain
+        AssistantTask.INSIGHTS -> R.string.ai_insights
+        AssistantTask.QUESTIONS -> R.string.ai_questions
+    }
+
+private val LOCAL = Color(0xFF0B7A4B)
+private val LOCAL_DARK = Color(0xFF4FD39B)
+private const val FOLLOWED_PIXELS = 400
 private const val PANEL_HEIGHT = 0.85f
 // Another one, or the same one again, may help
 private val OF_THE_MODEL =

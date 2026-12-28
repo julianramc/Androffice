@@ -14,7 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.IntentCompat
-import lib.compose.ui.theme.ManagerTheme
+import lib.compose.ui.theme.Accent
+import lib.compose.ui.theme.AccentTheme
 import lib.compose.ui.views.AppScaffold
 import lib.compose.ui.views.AppTopBar
 import lib.pdftools.R
@@ -38,7 +39,7 @@ class PdfToolsActivity : AppCompatActivity() {
         if (viewModel.isNew) addGiven(intent)
         setContentView(ComposeView(this).apply {
             setContent {
-                ManagerTheme {
+                AccentTheme(Accent.PDF) {
                     AppScaffold(
                         modifier = Modifier.safeDrawingPadding(),
                         topBar = { AppTopBar(title = R.string.pdf_tools_title, backListener = ::finish) }

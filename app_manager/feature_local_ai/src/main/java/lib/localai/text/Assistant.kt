@@ -20,14 +20,58 @@ typealias OnProgress = (text: String, part: Int, parts: Int) -> Unit
  */
 class Assistant(private val generator: TextGenerator, private val language: String) {
 
+    private val summarizer = "You summarize documents. Write in $language. Use only facts from the text. Be brief."
+
     suspend fun summarize(text: String, onProgress: OnProgress): String {
-        val system = "You summarize documents. Write in $language. Use only facts from the text. Be brief."
         val request = "Summarize the main points of this text in $language:\n\n"
+        return condensed(text, summarizer, request, request, onProgress)
+    }
+
+    /** In simple words, for someone who doesn't know what it's about. */
+    suspend fun explain(text: String, onProgress: OnProgress): String = condensed(
+        text,
+        "You explain documents to people who don't know the subject. Write in $language. Use only facts from the text.",
+        "Summarize the main points of this text in $language:\n\n",
+        "Explain this text in $language, in simple words and short sentences:\n\n",
+        onProgress
+    )
+
+    /** The dates, amounts and names in it, as a list. */
+    suspend fun facts(text: String, onProgress: OnProgress): String = inParts(
+        split(text, READING_SHARE),
+        "You find facts in documents. Write in $language. Use only what the text says. Never make anything up.",
+        { "List in $language the dates, deadlines, amounts and names in this text. One per line, beginning with \"- \", with what it is:\n\n$it" },
+        onProgress
+    )
+
+    /** What the figures of some cells show; [text] has the columns apart by tabs. */
+    suspend fun insights(text: String, onProgress: OnProgress): String {
+        val table = text.lines().joinToString("\n") { line -> if ('\t' in line) line.split('\t').joinToString(" | ", "| ", " |") { it.trim() } else line }
+        return condensed(
+            table,
+            "You analyze tables. Write in $language. Use only the figures of the table. Be brief.",
+            "Write in $language what stands out in these cells of a spreadsheet:\n\n",
+            "Write in $language what this shows: the highest and the lowest, what changes and what stands out. These are cells of a spreadsheet:\n\n",
+            onProgress
+        )
+    }
+
+    /** What the audience of a presentation may ask, with answers. */
+    suspend fun questions(text: String, onProgress: OnProgress): String = condensed(
+        text,
+        "You prepare people for their presentations. Write in $language. Use only facts from the text.",
+        "Summarize the main points of this text in $language:\n\n",
+        "Write in $language five questions the audience may ask about this presentation, each with a short answer from the text:\n\n",
+        onProgress
+    )
+
+    // What [last] asks for about a text; one that doesn't fit is made shorter first, part by part, with [first]
+    private suspend fun condensed(text: String, system: String, first: String, last: String, onProgress: OnProgress): String {
         var current = text
         repeat(MAX_ROUNDS) {
             val parts = split(current, READING_SHARE)
-            if (parts.size <= 1) return generator.generate(system, request + parts.firstOrNull().orEmpty()) { onProgress(it, 1, 1) }
-            val result = inParts(parts, system, { request + it }, onProgress)
+            if (parts.size <= 1) return generator.generate(system, last + parts.firstOrNull().orEmpty()) { onProgress(it, 1, 1) }
+            val result = inParts(parts, system, { first + it }, onProgress)
             // Summaries that don't get shorter would never end
             if (generator.countTokens(result) > generator.countTokens(current) * MIN_SHORTENING) return result
             current = result

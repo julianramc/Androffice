@@ -32,9 +32,10 @@ import java.util.Locale
 /** What takes time before there is any text. */
 internal enum class Phase { TRYING_GPU, LOADING, WRITING }
 
-/** [revision]: what a correction changes, once it's done. */
+/** [question]: what was asked, if something was. [revision]: what a correction changes, once it's done. */
 internal data class AssistantState(
     val task: AssistantTask? = null,
+    val question: String? = null,
     val text: String = "",
     val part: Int = 0,
     val parts: Int = 0,
@@ -62,7 +63,7 @@ internal class AssistantViewModel(application: Application) : AndroidViewModel(a
     /** [argument]: the question, or the language to translate into (its code). */
     fun run(task: AssistantTask, document: String, argument: String = "") {
         val previous = job
-        _state.value = AssistantState(task, running = true)
+        _state.value = AssistantState(task, argument.takeIf { task == AssistantTask.ASK }, running = true)
         job = viewModelScope.launch {
             previous?.cancelAndJoin()
             val error = AssistantError.ofText(document) ?: attempt(task, document, argument)

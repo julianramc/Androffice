@@ -107,6 +107,10 @@ class ModelService : Service() {
         AssistantTask.ASK -> assistant.answer(document, argument, onProgress)
         AssistantTask.CORRECT -> assistant.correct(document, onProgress)
         AssistantTask.TRANSLATE -> assistant.translate(document, argument, onProgress)
+        AssistantTask.FACTS -> assistant.facts(document, onProgress)
+        AssistantTask.EXPLAIN -> assistant.explain(document, onProgress)
+        AssistantTask.INSIGHTS -> assistant.insights(document, onProgress)
+        AssistantTask.QUESTIONS -> assistant.questions(document, onProgress)
     }
 
     // Again only if another model was chosen, or the GPU was switched on or off

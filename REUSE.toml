@@ -25,6 +25,7 @@ path = [
     "app_manager/appmanager/src/main/res/drawable/ic_list_action_convert.xml",
     "app_manager/appmanager/src/main/res/drawable/ic_launcher_monochrome.xml",
     "app_manager/feature_pdf_tools/src/main/res/drawable/ic_pdf_*.xml",
+    "app_manager/feature_local_ai/src/main/res/drawable/ic_ai_*.xml",
     "app_manager/appmanager/src/main/res/drawable/ic_storage_eurooffice.xml",
     "toolkit/libtoolkit/src/main/res/drawable/drawable_ic_logo.xml",
     "toolkit/libtoolkit/src/main/res/drawable/image_eurooffice_logo.xml"

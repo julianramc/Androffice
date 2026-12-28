@@ -67,6 +67,12 @@
     <string name="ai_error_damaged">The file of the model is damaged, or the app cannot use it. Delete it and get it again, or choose another one.</string>
     <string name="ai_error_no_text">There is no text to work on here. If it is a scan, read its text (OCR) first.</string>
     <string name="ai_error_closed">The model closed by itself while it was working. Your document is fine. If it happens again, use the light model.</string>
+    <string name="ai_local">100% on this device</string>
+    <string name="ai_facts">Dates and amounts</string>
+    <string name="ai_explain">Explain simply</string>
+    <string name="ai_insights">What stands out</string>
+    <string name="ai_questions">Questions they may ask</string>
+    <string name="ai_copy_code">Copy this</string>
     <plurals name="ai_changes">
         <item quantity="one">%1$d change. Tap it to leave it out.</item>
         <item quantity="other">%1$d changes. Tap one to leave it out.</item>
