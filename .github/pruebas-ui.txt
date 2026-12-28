@@ -1,0 +1,9 @@
+build/tests/ui/app-home.sh
+build/tests/ui/app-look.sh
+build/tests/ui/app-vault.sh
+build/tests/ui/app-provider.sh
+build/tests/ui/app-screens.sh
+build/tests/ui/pdf-unlock.sh
+build/tests/ui/docs-toolbar.sh
+build/tests/ui/docs-tables.sh
+build/tests/ui/docs-typing.sh
