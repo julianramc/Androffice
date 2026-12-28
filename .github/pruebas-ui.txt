@@ -1,0 +1,14 @@
+build/tests/ui/cells-data.sh
+build/tests/ui/cells-formulas.sh
+build/tests/ui/cells-ink.sh
+build/tests/ui/cells-keyboard.sh
+build/tests/ui/cells-read-aloud.sh
+build/tests/ui/cells-ribbon.sh
+build/tests/ui/cells-spanish.sh
+build/tests/ui/cells-tools.sh
+build/tests/ui/cells-typing.sh
+build/tests/ui/cells-window.sh
+build/tests/ui/slides-show.sh
+build/tests/ui/docs-pages.sh
+build/tests/ui/slides-adding.sh
+build/tests/ui/slides-ink.sh
