@@ -30,6 +30,8 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import lib.editors.gbase.R
 import lib.editors.gbase.panel.PanelHeight
 import lib.editors.gbase.panel.PanelHeights
+import lib.editors.gbase.panel.SidePaneWidth
+import lib.editors.gbase.ui.views.PaneDivider
 import lib.editors.resources.R as Resources
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -41,7 +43,7 @@ import kotlin.math.abs
  * panel is open. One panel at a time: a new one takes the place of the one before (in the same
  * sheet), and a panel opened from another one has a back button to it.
  */
-internal class PanelHost(private val context: Context, private val sidePane: ViewGroup?) {
+internal class PanelHost(private val context: Context, private val sidePane: ViewGroup?, private val divider: PaneDivider? = null) {
 
     /** A panel being shown. */
     interface Panel {
@@ -61,9 +63,14 @@ internal class PanelHost(private val context: Context, private val sidePane: Vie
     private val isSide get() = sidePane != null && context.resources.getBoolean(R.bool.editor_side_panels)
     private val density = context.resources.displayMetrics.density
 
-    /** The width panels have, in pixels. */
-    val width: Int
-        get() = if (isSide) context.resources.getDimensionPixelSize(R.dimen.editor_side_pane_width) else context.resources.displayMetrics.widthPixels
+    init {
+        divider?.apply {
+            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            pane = sidePane
+            kept = SidePaneWidth(preferences.getInt(WIDTH, 0).takeIf { it > 0 })
+            onChanged = { preferences.edit().putInt(WIDTH, it).apply() }
+        }
+    }
 
     /**
      * Shows [content] (scrolled) under [title]; [onBack] shows the panel this one was opened
@@ -363,6 +370,7 @@ internal class PanelHost(private val context: Context, private val sidePane: Vie
                 forgetScrolling()
                 pane.removeAllViews()
                 pane.isVisible = false
+                divider?.show(false)
                 onDismiss()
             }
         }
@@ -370,6 +378,7 @@ internal class PanelHost(private val context: Context, private val sidePane: Vie
         pane.addView(header(title, onBack) { panel.dismiss() })
         pane.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         Accessibility.pane(pane, title)
+        divider?.show(true)
         pane.isVisible = true
         return panel
     }
@@ -403,6 +412,8 @@ internal class PanelHost(private val context: Context, private val sidePane: Vie
     private fun dp(value: Int) = (value * density).toInt()
 
     private companion object {
+        const val PREFERENCES = "lib.editors.panels"
+        const val WIDTH = "side_width"
         const val HANDLE_DP = 20
         const val SETTLE_MS = 180L
     }

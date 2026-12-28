@@ -18,7 +18,6 @@ import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -34,6 +33,7 @@ import lib.editors.base.engine.FillTarget
 import lib.editors.base.engine.GradientStop
 import lib.editors.base.engine.ShapeFill
 import lib.editors.gbase.R
+import lib.editors.gbase.ui.views.CellGrid
 import lib.editors.resources.R as Resources
 
 /**
@@ -316,20 +316,16 @@ internal class FillPanel(
         setStroke(dp(if (selected) 3 else 1), color)
     }
 
-    // count cells of size dp, as many in a row as fit
+    // count cells of size dp
     private fun grid(count: Int, size: Int, bind: (Int, View) -> Unit): View {
         val cell = dp(size)
-        val columns = ((panels.width - dp(32)) / (cell + dp(8))).coerceAtLeast(3)
-        return GridLayout(context).apply {
-            columnCount = columns
+        return CellGrid(context).apply {
             setPaddingRelative(0, dp(8), 0, dp(8))
             for (index in 0 until count) {
                 addView(View(context).apply {
                     Accessibility.toggle(this)
                     bind(index, this)
-                }, GridLayout.LayoutParams().apply {
-                    width = cell
-                    height = cell
+                }, ViewGroup.MarginLayoutParams(cell, cell).apply {
                     setMargins(dp(4), dp(4), dp(4), dp(4))
                 })
             }

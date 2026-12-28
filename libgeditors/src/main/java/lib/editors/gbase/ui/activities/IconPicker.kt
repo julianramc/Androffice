@@ -4,13 +4,13 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.view.ViewGroup
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import lib.editors.gbase.R
+import lib.editors.gbase.ui.views.CellGrid
 import lib.editors.resources.R as Resources
 
 /**
@@ -32,7 +32,6 @@ internal class IconPicker(private val context: Context, private val panels: Pane
     ) {
         lateinit var panel: PanelHost.Panel
         val cell = dp(if (pictures) 96 else 64)
-        val columns = ((panels.width - dp(16)) / cell).coerceAtLeast(3)
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPaddingRelative(dp(8), 0, dp(8), dp(16))
@@ -46,7 +45,7 @@ internal class IconPicker(private val context: Context, private val panels: Pane
                 textSize = 14f
                 setPaddingRelative(dp(8), dp(16), dp(8), dp(4))
             })
-            val grid = GridLayout(context).apply { columnCount = columns }
+            val grid = CellGrid(context)
             for (item in group.items) {
                 grid.addView(ImageView(context).apply {
                     setImageResource(item.icon)
@@ -64,10 +63,7 @@ internal class IconPicker(private val context: Context, private val panels: Pane
                         onPick(item.value)
                         onBack?.invoke()
                     }
-                    layoutParams = GridLayout.LayoutParams().apply {
-                        width = cell
-                        height = cell
-                    }
+                    layoutParams = ViewGroup.MarginLayoutParams(cell, cell)
                 })
             }
             content.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))

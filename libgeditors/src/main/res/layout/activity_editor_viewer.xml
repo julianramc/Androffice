@@ -40,6 +40,16 @@
 
         </FrameLayout>
 
+        <!-- Dragged, the panel beside the document is wider or narrower (PaneDivider) -->
+        <lib.editors.gbase.ui.views.PaneDivider
+            android:id="@+id/editorPaneDivider"
+            android:layout_width="16dp"
+            android:layout_height="match_parent"
+            android:background="?android:attr/colorBackground"
+            android:contentDescription="@string/editors_panel_width"
+            android:elevation="6dp"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/editorSidePane"
             android:layout_width="@dimen/editor_side_pane_width"

@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
-import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -27,6 +26,7 @@ import lib.editors.base.engine.TextCase
 import lib.editors.gbase.R
 import lib.editors.gbase.tools.LinkAddress
 import lib.editors.gbase.tools.Symbols
+import lib.editors.gbase.ui.views.CellGrid
 import java.text.DateFormat
 import java.util.Date
 import lib.editors.resources.R as Resources
@@ -170,8 +170,7 @@ internal class EditingToolsUi(
             setPaddingRelative(dp(8), 0, dp(8), dp(16))
         }
         val cell = dp(48)
-        val columns = ((panels.width - dp(16)) / cell).coerceAtLeast(4)
-        fun fill(grid: GridLayout, symbols: List<String>, onUse: (String) -> Unit) {
+        fun fill(grid: CellGrid, symbols: List<String>, onUse: (String) -> Unit) {
             grid.removeAllViews()
             for (symbol in symbols) {
                 grid.addView(TextView(activity).apply {
@@ -181,21 +180,18 @@ internal class EditingToolsUi(
                     setTextColor(ContextCompat.getColor(activity, Resources.color.editors_icon))
                     setBackgroundResource(R.drawable.editor_tool_background)
                     setOnClickListener { onUse(symbol) }
-                    layoutParams = GridLayout.LayoutParams().apply {
-                        width = cell
-                        height = cell
-                    }
+                    layoutParams = ViewGroup.MarginLayoutParams(cell, cell)
                 })
             }
         }
-        fun group(label: Int): GridLayout {
+        fun group(label: Int): CellGrid {
             content.addView(TextView(activity).apply {
                 setText(label)
                 setTextColor(ContextCompat.getColor(activity, Resources.color.editors_accent))
                 setTypeface(typeface, Typeface.BOLD)
                 setPaddingRelative(dp(8), dp(12), dp(8), dp(4))
             })
-            return GridLayout(activity).apply { columnCount = columns }.also {
+            return CellGrid(activity).also {
                 content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         }

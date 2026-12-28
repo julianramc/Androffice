@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -18,6 +17,7 @@ import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorEngine
 import lib.editors.base.engine.Preview
 import lib.editors.gbase.R
+import lib.editors.gbase.ui.views.CellGrid
 
 /**
  * Pictures the engine draws to choose one from (chart styles, table styles, slide layouts; see
@@ -52,11 +52,10 @@ internal class PreviewPicker(
             var drawing: Job? = null
             lateinit var panel: PanelHost.Panel
             val cell = dp(columnWidthDp)
-            val columns = ((panels.width - dp(16)) / cell).coerceAtLeast(2)
             val images = mutableListOf<ImageView>()
             val cells = mutableListOf<View>()
             val grids = mutableListOf<View>()
-            var grid = GridLayout(context)
+            var grid = CellGrid(context)
             previews.forEachIndexed { index, preview ->
                 // A section's heading and grid
                 val name = section(preview)
@@ -68,7 +67,7 @@ internal class PreviewPicker(
                             setPaddingRelative(dp(6), dp(12), 0, dp(4))
                         }
                     }
-                    grid = GridLayout(context).apply { columnCount = columns }
+                    grid = CellGrid(context)
                     grids += grid
                 }
                 val image = ImageView(context).apply {
@@ -102,7 +101,7 @@ internal class PreviewPicker(
                         onPick(preview)
                         if (!keepOpen) onBack?.invoke()
                     }
-                    layoutParams = GridLayout.LayoutParams().apply { width = cell }
+                    layoutParams = ViewGroup.MarginLayoutParams(cell, ViewGroup.LayoutParams.WRAP_CONTENT)
                 }.also { cells += it })
             }
             val content = LinearLayout(context).apply {
