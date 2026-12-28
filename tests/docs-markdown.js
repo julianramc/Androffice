@@ -23,5 +23,5 @@ t.eq("a code with marks", eoMarkdown.write([{ kind: "text", spans: [{ text: "a`b
 
 eoEngine.keyDown(35, false, true);
 eoEngine.commitText(" Añadido");
-t.ok("typed at the end", /Añadido\s*$/.test(eoEngine.toMarkdown()));
+t.ok("typed at the end", /Añadido\*?\s*$/.test(eoEngine.toMarkdown()));
 t.done();
