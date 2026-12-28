@@ -109,6 +109,7 @@ import lib.editors.gbase.keyboard.shortcutOf
 import lib.editors.gbase.menu.MenuPlace
 import lib.editors.gbase.menu.cellMenu
 import lib.editors.gbase.menu.textMenu
+import lib.editors.gbase.page.PageLook
 import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.OcrSource
 import lib.editors.gbase.reader.Chapter
@@ -2552,8 +2553,16 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             val problem = waitForEngine(Resources.string.editors_pdf_edit_text_preparing) {
                 already = !withContext(EditorEngine.dispatcher) { document.canEditPage(page) }
                 if (already) return@waitForEngine null
-                withContext(EditorEngine.dispatcher) { runCatching { document.readPage(page) }.onFailure { CrashLog.note(it) } }
+                // Others have it as soon as it's made while co-editing
+                val before = withContext(EditorEngine.dispatcher) {
+                    runCatching { document.readPage(page) }.onFailure { CrashLog.note(it) }
+                    if (coConnection == null) lookOf(document, page) else null
+                }
                 edit { editPage(page) }
+                val changed = withContext(EditorEngine.dispatcher) {
+                    before != null && document.editPageProblem() == null && lookOf(document, page)?.differsFrom(before) == true
+                }
+                if (changed) edit { leavePage() }
                 val problem = withContext(EditorEngine.dispatcher) { document.editPageProblem() }
                 // Until it is drawn again, too (asked for as the view draws)
                 delay(DRAWING_ASKED_MS)
@@ -2566,10 +2575,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             }
             // The page stays as it is
             if (problem != null) {
+                Log.i(TAG, "page ${page + 1} stays as it was: $problem")
                 val message = when (problem) {
                     PageEditProblem.UNREADABLE -> Resources.string.editors_pdf_edit_text_unreadable
                     PageEditProblem.SLOW -> Resources.string.editors_pdf_edit_text_slow
                     PageEditProblem.FAILED -> Resources.string.editors_pdf_edit_text_failed
+                    PageEditProblem.CHANGED -> Resources.string.editors_pdf_edit_text_changed
                 }
                 toast(getString(message), long = true)
                 return@launch
@@ -2581,6 +2592,18 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private var preparingPage: Job? = null
+
+    // On the engine's thread; null if it can't be drawn now
+    private fun lookOf(document: EditorDocument, page: Int): PageLook? = runCatching {
+        val size = document.pageSize(page)
+        val width = PageLook.WIDTH_PX
+        val height = (width * size.heightMm / size.widthMm).toInt().coerceIn(1, MOST_LOOK_HEIGHT_PX)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        if (!document.renderTile(page, width, maxOf(height, (width * size.heightMm / size.widthMm).toInt()), 0, 0, bitmap)) return@runCatching null
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        PageLook.of(pixels, width, height)
+    }.onFailure { CrashLog.note(it) }.getOrNull()
 
     // ---------------------------------------------------------------------------------
     // Something the engine takes long for, or doesn't end: its thread can't be stopped, and
@@ -3627,6 +3650,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         const val WATCH_EVERY_MS = 5_000L
         const val WATCH_PATIENCE_MS = 60_000L
         const val DRAWING_ASKED_MS = 100L
+        // A page as long as a receipt's is compared by its upper part
+        const val MOST_LOOK_HEIGHT_PX = 4 * PageLook.WIDTH_PX
         const val STATE_KEPT_MS = 500L
         const val TAG = "EditorViewer"
 
