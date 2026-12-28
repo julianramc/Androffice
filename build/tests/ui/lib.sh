@@ -107,6 +107,7 @@ tap_tool() { tap_in_row 'id/editorToolbar"' "$1"; }
 expect() {
     for _ in 1 2 3; do screen | grep -q -F "$1" && return 0; sleep 1; done
     fail "expected on screen: $1"
+    echo "  there is: $(screen | grep -o -E '(text|content-desc)="[^"]+"' | head -20 | tr '\n' ' ')"
 }
 
 shot() {
