@@ -1,0 +1,3 @@
+build/tests/ui/ai-more.sh
+build/tests/ui/ai-assistant.sh
+build/tests/ui/ai-models.sh
