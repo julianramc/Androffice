@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
@@ -51,12 +51,13 @@ class FolderActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val uri = intent.data ?: return finish()
         viewModel.start(uri, intent.getStringExtra(EXTRA_NAME).orEmpty())
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = back()
+        })
         setContentView(ComposeView(this).apply {
             setContent {
                 ManagerTheme {
                     val state by viewModel.state.collectAsState()
-                    val back = { if (!viewModel.back()) finish() }
-                    BackHandler(onBack = back)
                     AppScaffold(
                         modifier = Modifier.safeDrawingPadding(),
                         useTablePaddings = false,
@@ -64,7 +65,7 @@ class FolderActivity : AppCompatActivity() {
                             AppTopBar(
                                 title = state.places.lastOrNull()?.name.orEmpty(),
                                 actions = { Actions(state.isPinned) },
-                                backListener = back
+                                backListener = ::back
                             )
                         },
                         fab = { if (!state.isFailed) NewDocument() }
@@ -79,6 +80,11 @@ class FolderActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    // To the folder above, and from the pinned one out
+    private fun back() {
+        if (!viewModel.back()) finish()
     }
 
     override fun onRestart() {
