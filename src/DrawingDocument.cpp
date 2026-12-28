@@ -12,6 +12,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 
 namespace eo
 {
@@ -737,6 +738,84 @@ namespace eo
 		// The pixels belong to the caller
 		frame.put_Data(nullptr);
 		return true;
+	}
+
+	namespace
+	{
+		// A color with opacity over another, not premultiplied
+		void Over(unsigned char* below, const unsigned char* above, bool swap)
+		{
+			unsigned int alpha = above[3], rest = below[3] * (255 - alpha) / 255, sum = alpha + rest;
+			if (alpha == 0)
+				return;
+			for (int c = 0; c < 3; ++c)
+				below[c] = (unsigned char)((above[swap ? 2 - c : c] * alpha + below[c] * rest + sum / 2) / sum);
+			below[3] = (unsigned char)sum;
+		}
+
+		// core's CAnnotAP::ToWASM: the pictures of an annotation, one for each of its states
+		struct Appearance
+		{
+			double x, y;
+			int width, height;
+			std::unique_ptr<BYTE[]> pixels;
+		};
+		std::vector<Appearance> ReadAppearances(const BYTE* data)
+		{
+			std::vector<Appearance> result;
+			int length = 0;
+			memcpy(&length, data, 4);
+			WasmReader in{ data + 4, data + length };
+			while (in.ok && in.current < in.end)
+			{
+				in.Int(); // its number
+				double x = in.Double100(), y = in.Double100();
+				int width = in.Int(), height = in.Int(), count = in.Int();
+				for (int i = 0; i < count && in.ok; ++i)
+				{
+					in.String(); // N, R or D
+					in.String(); // the state's name
+					unsigned long long low = (unsigned int)in.Int(), high = (unsigned int)in.Int();
+					in.Byte(); // blend mode
+					if (!in.ok)
+						break;
+					std::unique_ptr<BYTE[]> pixels(reinterpret_cast<BYTE*>((uintptr_t)(high << 32 | low)));
+					if (i == 0 && pixels)
+						result.push_back(Appearance{ x, y, width, height, std::move(pixels) });
+				}
+			}
+			return result;
+		}
+	}
+
+	void DrawingDocument::DrawAppearances(int page, const std::vector<int>& fields, const std::vector<int>& annotations,
+	                                      int pageWidth, int pageHeight, int x, int y, int width, int height,
+	                                      unsigned char* pixels, bool rgba)
+	{
+		if (m_private->format != Format::Pdf || page < 0 || page >= GetPageCount())
+			return;
+		CPdfFile* file = static_cast<CPdfFile*>(m_private->file.get());
+		const int TRANSPARENT_WHITE = 0xFFFFFF;
+		auto draw = [&](BYTE* data)
+		{
+			if (!data)
+				return;
+			for (const Appearance& picture : ReadAppearances(data))
+			{
+				int left = (int)std::lround(picture.x) - x, top = (int)std::lround(picture.y) - y;
+				for (int row = std::max(0, -top); row < picture.height && top + row < height; ++row)
+				{
+					for (int column = std::max(0, -left); column < picture.width && left + column < width; ++column)
+						Over(pixels + ((size_t)(top + row) * width + left + column) * 4,
+						     picture.pixels.get() + ((size_t)row * picture.width + column) * 4, !rgba);
+				}
+			}
+			free(data);
+		};
+		for (int id : fields)
+			draw(file->GetAPWidget(pageWidth, pageHeight, TRANSPARENT_WHITE, page, id, "N"));
+		for (int id : annotations)
+			draw(file->GetAPAnnots(pageWidth, pageHeight, TRANSPARENT_WHITE, page, id, "N"));
 	}
 
 	PageText DrawingDocument::GetPageText(int page)

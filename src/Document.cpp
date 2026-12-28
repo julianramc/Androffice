@@ -33,6 +33,7 @@
 #include <functional>
 #include <locale>
 #include <map>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -207,6 +208,19 @@ namespace eo
 			if (!Run(script, &result))
 				return 0;
 			return result.ToDouble();
+		}
+
+		// A list of whole numbers, given as text ("12 30")
+		std::vector<int> RunNumbers(const std::wstring& script)
+		{
+			CDocBuilderValue result;
+			std::vector<int> numbers;
+			if (!Run(script, &result) || !result.IsString())
+				return numbers;
+			std::wistringstream text(std::wstring(result.ToString().c_str()));
+			for (int number; text >> number;)
+				numbers.push_back(number);
+			return numbers;
 		}
 	};
 
@@ -876,7 +890,12 @@ namespace eo
 		bool drawn = DrawTurned(objectRotation, pageWidth, pageHeight, x, y, width, height, objects.data(),
 			[&](int w, int h, int tx, int ty, int tw, int th, unsigned char* target)
 			{
-				return DrawTile(page, w, h, tx, ty, tw, th, target, rgba);
+				bool drawn = DrawTile(page, w, h, tx, ty, tw, th, target, rgba);
+				// Signatures and stamps that weren't changed are pictures in the file
+				if (drawn && origin >= 0)
+					m_private->pdfPages->DrawAppearances(origin, m_private->RunNumbers(L"eoEngine.pictureFields(" + index + L")"),
+						m_private->RunNumbers(L"eoEngine.pictureAnnotations(" + index + L")"), w, h, tx, ty, tw, th, target, rgba);
+				return drawn;
 			});
 		// The objects over the page, by their opacity (the byte order is the same in both)
 		for (size_t i = 0; i < objects.size(); i += 4)

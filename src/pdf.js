@@ -617,6 +617,23 @@ function pdfEngine(api) {
 		return !info || info.originIndex === undefined || info.isRecognized ? -1 : info.originIndex;
 	};
 
+	// What sdkjs draws by its picture in the file while it isn't changed (signatures, stamps, fields
+	// that aren't of a form), by its number there: the engine draws those
+	// (DrawingDocument::DrawAppearances), as this build has no pixels
+	function isPicture(object) {
+		return (!object.IsStamp || object.IsStamp()) && object.IsNeedDrawFromStream() && object.GetApIdx() >= 0;
+	}
+	function pictures(objects) {
+		return (objects || []).filter(function (object) {
+			return isPicture(object) && !object.IsHidden();
+		}).map(function (object) { return object.GetApIdx(); }).join(" ");
+	}
+	engine["pictureFields"] = function (page) { return pictures((viewer.pagesInfo.pages[page] || {}).fields); };
+	engine["pictureAnnotations"] = function (page) { return pictures((viewer.pagesInfo.pages[page] || {}).annots); };
+	[AscPDF.CBaseField, AscPDF.CAnnotationBase].forEach(function (type) {
+		type.prototype.GetOriginView = function () { return null; };
+	});
+
 	engine["tile"] = null;
 	engine["beginTile"] = function () {
 		engine["tile"] = new AscCommon.CNativeGraphics();
@@ -666,13 +683,13 @@ function pdfEngine(api) {
 		}
 		each(info.drawings, function (drawing) { drawing.Draw(g); });
 		// Annotations from their properties (in a browser the unchanged ones are pictures of
-		// their appearance streams)
+		// their appearance streams; here only stamps are, see pictureAnnotations)
 		each(info.annots, function (annot) {
 			if (annot.IsTextMarkup())
 				annot.Draw(pdfGraphics);
 		});
 		each(info.annots, function (annot) {
-			if (!annot.IsTextMarkup() && !annot.IsHidden())
+			if (!annot.IsTextMarkup() && !annot.IsHidden() && !(annot.IsStamp() && isPicture(annot)))
 				annot.Draw(pdfGraphics, g);
 		});
 		each(info.fields, function (field) { field.DrawOnPage(pdfGraphics, g, page); });
