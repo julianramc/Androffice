@@ -34,6 +34,7 @@ sleep 1
 shot docs-pages-named
 tap_text "Name this place"
 sleep 2
+[ -n "$(center 'text="Name this place"')" ] && fail "the name wasn't taken"
 key KEYCODE_CTRL_LEFT KEYCODE_S
 sleep 5
 close_and_pull

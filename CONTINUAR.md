@@ -748,7 +748,8 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - Documentos: color, bordes y marca de agua de las páginas, marcadores y enlaces a títulos, recortar imágenes, guardar como Markdown
   y convertir desde él (`markdown.js`), y versiones anteriores en el celular (`draft/VersionStore.kt`): al guardar encima
   se conserva cómo estaba antes de empezar a cambiarlo. De la bóveda no se guarda ninguna.
-- Las imágenes recortadas de Word se veían aplastadas: sdkjs ponía la imagen entera en el sitio de la parte (`drawFillStroke` en `engine.js`).
+- Las imágenes recortadas se veían aplastadas en pantalla: el dibujo de core ajusta la imagen al contorno y no mira el lugar que le da sdkjs
+  (`fillPart` en `engine.js`; en el PDF, `drawFillStroke`). `EditorDocument.execute` solo devuelve textos: un sí o no se pide con `String(…)`.
   Poner un marcador o recortar no avisaba que hubo cambios y al cerrar se perdía: `getState` mira el último punto del historial.
 - El texto de las páginas giradas en el archivo (`/Rotate`) se busca, selecciona y resalta donde se ve (`textAsInFile` en `pdf.js`).
 - Los bordes de página son de una línea: sdkjs lee los dobles pero no los guarda. Es el único punto que pediría tocar sdkjs, y
