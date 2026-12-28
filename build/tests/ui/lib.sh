@@ -51,8 +51,11 @@ screen() {
 }
 
 # The center of the first node with the attribute (content-desc="Bold", text="OK", ...)
-center() {
-    screen | grep -F "$1" | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' |
+center() { screen | grep -F "$1" | head -1 | center_of; }
+
+# The one of the node given
+center_of() {
+    grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' |
         tr -d 'bounds="[' | tr ']' ' ' | awk -F'[ ,]' '{print int(($1+$3)/2), int(($2+$4)/2)}'
 }
 
@@ -192,14 +195,19 @@ wait_for() {
     return 1
 }
 
-# Picks a file of the Downloads folder in Android's own file picker, once it's in front
+# Picks a file of the Downloads folder in Android's own file picker, which opens where it was left
 pick_file() {
-    sleep 3
+    for _ in 1 2 3 4 5; do
+        sleep 2
+        [ -n "$(center "text=\"$1\"")" ] && break
+    done
     [ -n "$(center "text=\"$1\"")" ] || {
         tap_desc "Show roots"
-        sleep 2
-        tap_text "Downloads"
         sleep 3
+        # The one of the list of places, which comes after the title behind it
+        adb shell input tap $(screen | grep -F 'text="Downloads"' | tail -1 | center_of)
+        sleep 4
     }
+    [ -n "$(center "text=\"$1\"")" ] || { shot "picker-without-$1"; adb shell input swipe 540 1800 540 800 400; sleep 2; }
     tap_text "$1"
 }

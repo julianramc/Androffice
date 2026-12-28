@@ -34,17 +34,20 @@ share_to() {
     shot pdf-unlock-chosen
     for _ in 1 2 3; do tap_desc "Share"; apps_shown && break; done
     shot pdf-unlock-apps
-    screen | grep -o 'text="[^"]*"' | sort -u | tr '\n' ' '
-    # Below the first ones, and maybe behind the app's name
-    if [ -z "$(center "text=\"$tool")" ]; then
-        adb shell input swipe 540 1900 540 700 400
+    # The first ones may not have it: then the whole list, where an app's own are behind its name
+    for more in list app; do
+        [ -n "$(center "text=\"$tool")" ] && break
+        case $more in
+            list) adb shell input swipe 540 1900 540 500 400 ;;
+            app) adb shell input tap $(screen | grep -F 'text="Androffice"' | tail -1 | center_of) ;;
+        esac
         sleep 3
-        [ -z "$(center "text=\"$tool")" ] && tap_text "Androffice" && sleep 3
-        shot pdf-unlock-tools
-    fi
+        shot "pdf-unlock-$more"
+        screen | grep -o 'text="[^"]*"' | sort -u | tr '\n' ' '
+    done
     tap_node "text=\"$tool"
 }
-share_to "Remove a PDF" locked.pdf
+share_to "Remove password" locked.pdf
 wait_for 'text="Write the PDF' 40
 expect 'text="locked.pdf"'
 adb shell input text "zzz"
@@ -82,7 +85,7 @@ is_open together
 adb shell am force-stop $PACKAGE
 
 # Both files from the other app at once
-share_to "Put PDFs together" locked.pdf invoice.pdf
+share_to "Join PDFs" locked.pdf invoice.pdf
 wait_for 'text="Enter the password"' 40
 tap_text "Password"
 adb shell input text "abc"
