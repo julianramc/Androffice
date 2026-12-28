@@ -36,7 +36,7 @@ for _ in 1 2 3; do
     editor_shown || break
 done
 app_shown 'text="Diary' saved
-saved=$(adb shell "find /sdcard -name 'Diary*.docx'" | tr -d '\r' | head -1)
+saved=$(adb shell "find /sdcard/ -name 'Diary*.docx'" | tr -d '\r' | head -1)
 NAME=diary.docx
 adb pull "$saved" "$OUT/$NAME" > /dev/null 2>&1 || fail "the new document isn't in the phone's files"
 file_has_text word/document.xml "Dear"

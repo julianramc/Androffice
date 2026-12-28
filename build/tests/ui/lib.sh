@@ -44,8 +44,13 @@ crashed() {
     adb logcat -d | grep -q -E "FATAL EXCEPTION|Fatal signal"
 }
 
-# Where it crashed, for the log
-crash_trace() { adb logcat -d -b crash | cut -c1-220 | tail -40; }
+# The same of the app itself, not of its processes for the models, whose names go on after a colon
+app_crashed() {
+    adb logcat -d | tr -d '\r' | grep -q -E "(Process|Cmdline): $PACKAGE(,|$)"
+}
+
+# Which process crashed and where, for the log
+crash_trace() { adb logcat -d -b crash | grep -E -A14 "FATAL EXCEPTION|Cmdline: " | cut -c1-220 | head -60; }
 
 # The screen as uiautomator sees it (also the text blocks screen readers get), one node per line
 screen() {
