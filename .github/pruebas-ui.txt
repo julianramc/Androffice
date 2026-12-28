@@ -1,0 +1,3 @@
+build/tests/ui/docs-drag.sh
+build/tests/ui/app-provider.sh
+build/tests/ui/app-vault.sh
