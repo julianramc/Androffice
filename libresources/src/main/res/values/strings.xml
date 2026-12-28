@@ -1287,4 +1287,5 @@
     <string name="editors_read_aloud_anyway">Read with another voice</string>
     <string name="editors_read_aloud_failed">The device can\'t read aloud now.</string>
     <string name="editors_read_aloud_channel">Reading aloud</string>
+    <string name="editors_stats_count">Count</string>
 </resources>

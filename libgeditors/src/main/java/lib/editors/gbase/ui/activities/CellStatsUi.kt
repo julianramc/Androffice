@@ -67,7 +67,7 @@ internal class CellStatsUi(
             add(Resources.string.editors_sum_sum, stats.sum, "SUM")
             add(Resources.string.editors_sum_average, stats.average, "AVERAGE")
         }
-        add(Resources.string.editors_sum_count, stats.count.toString(), "COUNTA")
+        add(Resources.string.editors_stats_count, stats.count.toString(), "COUNTA")
         if (stats.numbers > 0) {
             add(Resources.string.editors_sum_max, stats.max, "MAX")
             add(Resources.string.editors_sum_min, stats.min, "MIN")

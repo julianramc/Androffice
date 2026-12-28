@@ -1265,4 +1265,5 @@
     <string name="editors_read_aloud_anyway">Leer con otra voz</string>
     <string name="editors_read_aloud_failed">El dispositivo no puede leer en voz alta en este momento.</string>
     <string name="editors_read_aloud_channel">Lectura en voz alta</string>
+    <string name="editors_stats_count">Recuento</string>
 </resources>
