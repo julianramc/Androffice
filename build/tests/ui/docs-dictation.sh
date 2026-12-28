@@ -12,6 +12,11 @@ if screen | grep -q "turn speech into text without the Internet"; then
 else
     # The question about the microphone, and the bar below the document
     tap_node 'text="While using the app"'
+    # The recognizer may ask first to download the language, over the app
+    for _ in $(seq 1 6); do
+        sleep 2
+        screen | grep -q "use speech recognition offline" && { shot docs-dictation-download; tap_text "Cancel"; break; }
+    done
     wait_for 'content-desc="Stop dictating"' 20
     sleep 3
     shot docs-dictation-bar
@@ -28,7 +33,12 @@ close_and_pull
 adb shell appops set $PACKAGE MANAGE_EXTERNAL_STORAGE allow
 adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS
 adb shell am force-stop $PACKAGE
+# The welcome, if it's the first time
+adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+sleep 8
+[ -n "$(center 'text="Skip"')" ] && tap_text "Skip" && sleep 3
+adb shell am force-stop $PACKAGE
 adb shell am start -n $PACKAGE/app.editors.manager.ui.activities.main.MainActivity --es create_type docx --ez KEY_DICTATE true > /dev/null
-wait_for '(turn speech into text without the Internet|content-desc="Stop dictating"|text="While using the app")' 90
+wait_for '(turn speech into text without the Internet|content-desc="Stop dictating"|text="While using the app"|use speech recognition offline)' 90
 shot docs-dictation-note
 adb shell am force-stop $PACKAGE
