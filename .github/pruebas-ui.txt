@@ -1,0 +1,6 @@
+build/tests/ui/docs-drag.sh
+build/tests/ui/wide-screens.sh
+build/tests/ui/docs-window.sh
+build/tests/ui/windows-two.sh
+build/tests/ui/docs-ribbon.sh
+build/tests/ui/docs-clipboard.sh
