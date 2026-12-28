@@ -795,6 +795,9 @@ interface EditorDocument : PagedDocument {
         execute("eoEngine.readPage($page)")
     }
 
+    /** Right after [editPage]: the page goes back to how it was ([PageEditProblem.CHANGED]), with nothing to undo. */
+    fun leavePage(): EditorState = command("eoEngine.leavePage()")
+
     /** Why the last [editPage] left the page as it was; null if it can be edited. */
     fun editPageProblem(): PageEditProblem? = PageEditProblem.of(execute("eoEngine.editPageProblem()"))
 

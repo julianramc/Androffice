@@ -560,10 +560,11 @@ enum class PdfMarkupKind(val value: String) { HIGHLIGHT("highlight"), UNDERLINE(
 
 /**
  * Why a page's text can't be made editable ([EditorDocument.editPage]): the PDF doesn't tell which
- * letters it has ([UNREADABLE]), there is too much on the page ([SLOW]), or it didn't work ([FAILED]).
+ * letters it has ([UNREADABLE]), there is too much on the page ([SLOW]), it didn't work ([FAILED]), or
+ * it would look different ([CHANGED], [EditorDocument.leavePage]).
  */
 enum class PageEditProblem {
-    UNREADABLE, SLOW, FAILED;
+    UNREADABLE, SLOW, FAILED, CHANGED;
 
     companion object {
         /** From the engine's name; null for none. What isn't known didn't work. */
