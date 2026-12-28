@@ -11,6 +11,7 @@ import android.view.View
 import lib.editors.base.engine.PagedDocument
 import lib.editors.gbase.reader.CoverSize
 import lib.toolkit.base.managers.covers.DocumentCovers
+import java.io.OutputStream
 
 /**
  * Keeps a picture of a document's first page and the page it was left at, for the app's lists and
@@ -28,8 +29,7 @@ internal class CoverKeeper(context: Context) {
         val address = uri.toString()
         if (addresses.isCopy(address)) return
         store.keep(addresses.key(address), page, pages) { output ->
-            val bitmap = checkNotNull(picture()) { "the page wasn't drawn" }
-            check(bitmap.compress(FORMAT, QUALITY, output)) { "the picture wasn't written" }
+            write(picture(), output)
             Log.i(TAG, "cover kept, page $page of $pages")
         }
     }
@@ -42,6 +42,10 @@ internal class CoverKeeper(context: Context) {
 
         private val FORMAT = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY
         else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
+
+        fun write(picture: Bitmap?, output: OutputStream) {
+            check(checkNotNull(picture) { "the page wasn't drawn" }.compress(FORMAT, QUALITY, output)) { "the picture wasn't written" }
+        }
 
         /** The document's first page. */
         fun firstPage(document: PagedDocument): Bitmap? {

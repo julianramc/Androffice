@@ -1363,4 +1363,8 @@
     <string name="editors_command_tools">Toolbar</string>
     <string name="editors_command_file">File</string>
     <string name="editors_stats_count">Count</string>
+    <string name="editors_file_template">Save as a template</string>
+    <string name="editors_file_template_name">Name of the template</string>
+    <string name="editors_file_template_saved">Saved: it’s in Templates, on the first screen</string>
+    <string name="editors_file_template_failed">The template can’t be saved</string>
 </resources>

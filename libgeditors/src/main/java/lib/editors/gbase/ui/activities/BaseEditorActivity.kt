@@ -461,20 +461,26 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     /** The first page as it is now and the page seen, for the app's lists (CoverKeeper). */
     private fun keepCover() {
         val uri = documentUri ?: return
-        val document = document ?: drawingDocument ?: return
-        if (discarded || convertTo != null || coEditingUi != null) return
+        if (document == null && drawingDocument == null || discarded || convertTo != null || coEditingUi != null) return
         val hasPlace = !isSpreadsheet && !documentView.continuous
         val page = if (hasPlace) documentView.visiblePage() + 1 else 0
         val pages = if (hasPlace) documentView.pageCount else 0
-        val hasPassword = documentPassword.isNotEmpty() || pdfPassword.isNotEmpty()
-        val sheet = if (isSpreadsheet && !hasPassword) CoverKeeper.ofView(sheetView) else null
+        val cover = cover()
         // On the engine's thread before onDestroy's close, like save
         CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
             withContext(EditorEngine.dispatcher) {
-                if (hasPassword) covers.forget(uri)
-                else covers.keep(uri, page, pages) { sheet ?: CoverKeeper.firstPage(document) }
+                if (cover == null) covers.forget(uri) else covers.keep(uri, page, pages, cover)
             }
         }
+    }
+
+    // The document's first page, or what is seen of its sheet, drawn on the engine's thread; null
+    // for one with a password
+    private fun cover(): (() -> Bitmap?)? {
+        val document = document ?: drawingDocument
+        if (document == null || documentPassword.isNotEmpty() || pdfPassword.isNotEmpty()) return null
+        val sheet = if (isSpreadsheet) CoverKeeper.ofView(sheetView) else null
+        return { sheet ?: CoverKeeper.firstPage(document) }
     }
 
     private var pageStrip: View? = null
@@ -3100,6 +3106,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             spellCheck = { spellCheckOn.takeIf { editing && editorsType != EditorsType.CELLS } },
             setSpellCheck = ::setSpellCheck,
             chooseDocumentLanguage = ::chooseDocumentLanguage,
+            cover = ::cover,
             moreItems = { menu ->
                 fun item(label: Int, icon: Int, action: () -> Unit) = menu.item(getString(label), icon, action = action)
                 item(Resources.string.editors_command, Resources.drawable.ic_editor_bolt) { showCommands() }

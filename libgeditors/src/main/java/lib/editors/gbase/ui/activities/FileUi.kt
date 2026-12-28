@@ -2,6 +2,7 @@ package lib.editors.gbase.ui.activities
 
 import android.content.ClipData
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -29,6 +30,7 @@ import kotlinx.coroutines.withContext
 import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorEngine
 import lib.editors.resources.R as Resources
+import lib.toolkit.base.managers.templates.OwnTemplates
 import java.io.File
 import java.io.FileOutputStream
 
@@ -59,6 +61,8 @@ internal class FileUi(
     private val setSpellCheck: (Boolean) -> Unit = {},
     /** The document's language, where spell checking is. */
     private val chooseDocumentLanguage: () -> Unit = {},
+    /** The document's first page for its lists, drawn on the engine's thread; null for one with a password. */
+    private val cover: () -> (() -> Bitmap?)? = { null },
     /** Items first in the menu, which do their actions themselves: finding, saving, the document's settings. */
     private val moreItems: (Menu) -> Unit = {}
 ) {
@@ -78,6 +82,8 @@ internal class FileUi(
         val unlock = unlock()
         val actions = listOfNotNull<Triple<Int, Int, () -> Unit>>(
             Triple(Resources.string.editors_file_save_as, Resources.drawable.ic_editor_download) { saveAs() },
+            Triple(Resources.string.editors_file_template, Resources.drawable.ic_editor_template) { saveAsTemplate() }
+                .takeIf { converts && formats.any { it in TEMPLATE_FORMATS } },
             Triple(Resources.string.editors_file_export_pdf, Resources.drawable.ic_editor_download) { saveCopy(baseName(), "pdf") }.takeIf { converts },
             Triple(Resources.string.editors_file_print, Resources.drawable.ic_editor_print) { print() }.takeIf { converts || isPdf },
             unlock?.let { Triple(Resources.string.editors_password_remove, Resources.drawable.ic_editor_lock_open) { export("pdf", it) } },
@@ -123,6 +129,39 @@ internal class FileUi(
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    // One to start others from, in the app's gallery (lib.home)
+    private fun saveAsTemplate() {
+        val name = EditText(activity).apply {
+            setText(baseName())
+            setHint(Resources.string.editors_file_template_name)
+            setSingleLine()
+            selectAll()
+        }
+        val padding = (20 * density).toInt()
+        EditorDialog(activity)
+            .setTitle(Resources.string.editors_file_template)
+            .setView(LinearLayout(activity).apply {
+                setPaddingRelative(padding, 0, padding, 0)
+                addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            })
+            .setPositiveButton(Resources.string.editors_save) { _, _ -> keepTemplate(name.text.toString().ifBlank { baseName() }) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun keepTemplate(name: String) {
+        val format = formats.first { it in TEMPLATE_FORMATS }
+        export(format) { file ->
+            val picture = cover()
+            scope.launch {
+                val saved = withContext(EditorEngine.dispatcher) {
+                    OwnTemplates(activity).add(name, format, file) { output -> CoverKeeper.write(picture?.invoke(), output) }
+                }
+                toast(activity.getString(if (saved != null) Resources.string.editors_file_template_saved else Resources.string.editors_file_template_failed))
+            }
+        }
     }
 
     private fun saveCopy(name: String, format: String) = export(format) { file ->
@@ -190,6 +229,7 @@ internal class FileUi(
     private fun toast(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
 
     private companion object {
+        val TEMPLATE_FORMATS = setOf("docx", "xlsx", "pptx")
         // After moreItems
         const val FILE_ORDER = 100
     }
