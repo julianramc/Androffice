@@ -84,9 +84,12 @@ model_dies 9 'text="There does not seem to be enough free memory'
 shot ai-assistant-killed
 model_dies SEGV 'text="The model closed by itself'
 shot ai-assistant-crashed
-# And the next time it works as before
+adb logcat -d | grep -E "FATAL EXCEPTION|Cmdline: $PACKAGE" | grep -v "$PACKAGE:ai" && fail "the app crashed"
+adb logcat -c
+# And the next time it works as before, without a report as if the app had stopped
 tap_text "Summarize"
 wait_for 'on the processor' 300
+adb shell "grep -l ':ai' $FILES_DIR/crash-reports/*" 2> /dev/null | grep -q crash && fail "it's reported as a crash of the app"
 adb shell input keyevent BACK
 sleep 2
 editor_shown || fail "the editor closed with the model"
