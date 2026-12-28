@@ -42,6 +42,12 @@ Actualiza la sección "Estado" al terminar cada paso.
     sea este bloque y después el 4 (Releases). Falta que lo pruebe en el celular.
   - [ ] Subfase 11, Releases: el Bloque 4 de su plan (ver "Fase 7, Releases: cómo quedó"). Falta su sí para publicar el primero, y que
     decida si `main` se pone al día.
+- [ ] Fase 8, el análisis profundo que mandó el 28 dic 2026: pidió hacerlo "todo de corrido", sin esperar entre etapas, con un APK por
+  etapa (el análisis comparado con el código, en sus archivos). Etapas: 1 mejoras rápidas, 2 rediseño y nubes, 3 hojas, documentos y
+  presentaciones, 4 IA y PDF avanzado.
+  - [ ] Antes de la etapa 1, los arreglos de su primera prueba en el celular (ver "Fase 8, arreglos del PDF: cómo quedó"): "Editar
+    texto" en un PDF volvía ilegible la página, salir de la app reemplazaba el PDF sin preguntar y el nombre del archivo no cabía
+    arriba. Falta que los pruebe en su celular.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -60,6 +66,8 @@ El PDF (encima de la IA) está en las ramas `fase-7-pdf` (raíz), `fase-7-pdf-ap
 (`editors-android`); el motor sigue en `fase-7-voz-motor`.
 Los Releases (encima del PDF) están en las ramas `fase-7-releases` (raíz) y `fase-7-releases-app` (`documents-app-android`); el editor
 sigue en `fase-7-pdf-editores` y el motor en `fase-7-voz-motor`.
+Los arreglos del PDF (encima de los Releases) están en las ramas `fase-8-arreglos` (raíz), `fase-8-arreglos-editores`
+(`editors-android`) y `fase-8-arreglos-motor` (`editors-engine`); la app sigue en `fase-7-releases-app`.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -607,3 +615,27 @@ mismo que un Release sin publicarlo: pasaron las pruebas de lógica y las 27 de 
 `930c2f117` (`app-screens` y `pdf-unlock`, al segundo intento, por la prueba: el teclado tardaba, y Android no siempre abría Archivos). También se instaló encima
 del APK de la IA con la misma firma y sin perder datos (corrida 52213658700). Lo único sin probar de verdad es el paso que publica: sus
 pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
+
+## Fase 8, arreglos del PDF: cómo quedó
+
+- La falla: casi todos los programas guardan en el PDF un recorte de la fuente, con las letras numeradas a su manera. Al tocar
+  "Editar texto", sdkjs trae cada letra con ese número (`CPdfRunText.charGid`) y `useInstalledFonts` (`editors-engine/src/pdf.js`)
+  cambiaba el nombre de la fuente por el de una instalada, donde el mismo número es otra letra. Así se veía y así quedaba también en
+  el archivo guardado. Los PDF de las pruebas no lo mostraban porque estaban hechos con las mismas fuentes completas.
+- El arreglo: cada letra se vuelve a poner por lo que es (Unicode, número 0) con el ancho que tenía en el archivo, así nada se corre
+  de su lugar. Se dibuja con la fuente parecida del celular, no con la del archivo: la forma puede cambiar un poco. Usar la fuente
+  del propio archivo quedó anotado para la etapa 4.
+- Si el archivo no dice qué letras tiene (sin ToUnicode), la página se queda como estaba y la app lo avisa
+  (`isUnreadable`; `editors_pdf_edit_text_unreadable`).
+- Salir de la app con un PDF cambiado ya no escribe en el archivo: los cambios van a un borrador (`draft/DraftStore.kt`, en
+  `files/editor-drafts`, con la huella del contenido como nombre; 10 como máximo y 30 días) y al volver a abrir ese PDF la app
+  pregunta si se recuperan; si Android cerró la app sola, vuelven sin preguntar. Guardar sigue siendo con el botón de guardar.
+  Documentos, hojas y presentaciones se siguen guardando solos al salir.
+- Dos fallas más, encontradas de paso y corregidas: "Descartar" guardaba igual al cerrarse la pantalla (`leaveWithout`), y después de
+  compartir, imprimir o guardar una copia el documento contaba como guardado, así que un cambio podía perderse sin preguntar
+  (`eoEngine.savesCopy`, `EditorDocument.saveCopy`).
+- Barra de arriba: los botones que no caben pasan al menú de tres puntos y el nombre siempre tiene al menos 104 dp
+  (`topbar/Folding.kt`, `ui/views/TopButtons.kt`).
+- Pruebas: `tests/pdf-editpage-fonts.js`, `pdf-editpage-unreadable.js`, `*-savecopy.js` (motor, con PDF inventados: `subset-fonts.pdf` y
+  `no-unicode.pdf`), `DraftStoreTest`, `FoldingTest` y `build/tests/ui/pdf-edit-text.sh`.
+- Nunca usar en pruebas ni subir los documentos del usuario ni sus capturas: el repositorio es público.
