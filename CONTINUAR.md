@@ -546,8 +546,8 @@ El Bloque 3 del plan del usuario, en `feature_pdf_tools` ("Herramientas PDF"). S
    páginas, hace falta la contraseña del autor (`PdfUnlocker`, de la fase 5).
 5. **Enviar un PDF sin su contraseña** (lo pidió el 27 dic 2026: un certificado del banco que va con una cuenta de cobro). La
    herramienta existía desde la fase 5, pero escondida y sin poder compartir. Ahora se llega por tres caminos:
-   - Desde otra app, Compartir > "Quitar la contraseña de un PDF" o "Unir varios PDF". Son alias de `IncomingFileActivity`, que revisa
-     el archivo y pide el código de la app antes de abrir la herramienta.
+   - Desde otra app, Compartir > "Quitar contraseña" o "Unir PDF" (nombres cortos: ahí se cortan). Son alias de `IncomingFileActivity`,
+     que revisa el archivo y pide el código de la app antes de abrir la herramienta.
    - Desde el PDF abierto con su contraseña: Compartir pregunta si va con ella o sin ella, y el menú trae "Retirar contraseña". No la
      vuelve a pedir (`EditorsContract.UNLOCK_CLASSNAME`, `KEY_UNLOCK_PASSWORD`).
    - Desde Herramientas PDF, como antes.
