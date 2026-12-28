@@ -55,6 +55,12 @@ class EditorStateTest {
     }
 
     @Test
+    fun `parses the lines a shape is in line by`() {
+        assertEquals(listOf(GuideLine(true, 12.5), GuideLine(false, 40.0)), EditorState.parse(state(""", "guides": [[0, 12.5], [1, 40]]""")).guides)
+        assertEquals(emptyList<GuideLine>(), EditorState.parse(state()).guides)
+    }
+
+    @Test
     fun `parses the co-editing session`() {
         val parsed = EditorState.parse(state(""", "coEditing": {"state": 2, "reconnecting": true, "disconnected": false,
             "participants": [{"id": "u1", "name": "Ann", "color": "#a273e5", "view": false, "me": true},

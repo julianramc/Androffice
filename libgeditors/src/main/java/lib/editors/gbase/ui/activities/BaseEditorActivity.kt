@@ -216,6 +216,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // A picture chosen for a fill (FillPanel), not to insert
     private var pictureFill: ((name: String, width: Int, height: Int) -> Unit)? = null
     private var slidesUi: SlidesUi? = null
+    private var slidesExport: SlidesExport? = null
     private lateinit var linkBar: View
     private val isSpreadsheet get() = editorsType == EditorsType.CELLS
 
@@ -704,6 +705,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 this@BaseEditorActivity, lifecycleScope, { document }, { command -> edit(command = command) },
                 render = { page, width, height -> renderTile(page, width, height, 0, 0, width, height) },
                 slideAspect = { firstSlide?.let { (it.widthMm / it.heightMm).toFloat() } ?: (16f / 9f) },
+                slideWidthMm = { firstSlide?.widthMm ?: 338.67 },
                 editable = false,
                 vertical = sideStrips,
                 previews = previewPicker,
@@ -711,6 +713,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             )
             addStrip(ui.strip)
             slidesUi = ui
+            slidesExport = SlidesExport(
+                this@BaseEditorActivity, lifecycleScope, { document }, { page, width, height -> renderTile(page, width, height, 0, 0, width, height) },
+                { firstSlide?.let { (it.widthMm / it.heightMm).toFloat() } ?: (16f / 9f) }, { ui.current }, { baseName }, ::withTypedText,
+                ::deliverCopy, { files, type -> fileUi.hand(files, type = type) }, workDir
+            )
             documentView.onDrawingsDroppedOnPage = { slide, offsetMm -> edit { moveToSlide(slide, offsetMm) } }
             findViewById<View>(R.id.toolSlideshow).isVisible = true
             findViewById<View>(R.id.toolSlideshow).setOnClickListener { ui.startSlideshow() }
@@ -1771,7 +1778,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 loadBackground = { onLoaded -> read({ slideBackground() }, onLoaded) },
                 chooseLayout = { back -> slidesUi?.chooseLayout(forNewSlide = false, onBack = back) },
                 chooseDesign = ::chooseDesign,
-                chooseTransition = { back -> slidesUi?.chooseTransition(back) }
+                chooseTransition = { back -> slidesUi?.chooseTransition(back) },
+                chooseAnimations = { back -> slidesUi?.chooseAnimations(back) }
             ),
             chooseTableStyle = if (isSpreadsheet || editorsType == EditorsType.PDF) null else {
                 { back ->
@@ -2339,6 +2347,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                         item(Resources.string.editors_slide_design, Resources.drawable.ic_editor_palette) { chooseDesign(null) }
                         item(Resources.string.editors_slides_layout, Resources.drawable.ic_editor_pages) { slidesUi?.chooseLayout(forNewSlide = false) }
                         item(Resources.string.editors_slides_transition, Resources.drawable.ic_editor_transition_fade) { slidesUi?.chooseTransition() }
+                        item(Resources.string.editors_animations, Resources.drawable.ic_editor_animation) { slidesUi?.chooseAnimations() }
                         item(Resources.string.editors_doc_page_setup, Resources.drawable.ic_editor_page_setup) { pageSettingsUi.showSlides() }
                     }
                     EditorsType.CELLS -> item(Resources.string.editors_doc_page_setup, Resources.drawable.ic_editor_page_setup) { pageSettingsUi.showSheet() }
@@ -3226,6 +3235,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     if (documentPassword.isNotEmpty()) {
                         item(Resources.string.editors_password_remove, Resources.drawable.ic_editor_lock_open) { changePassword("") }
                     }
+                }
+                slidesExport?.let { slides ->
+                    item(Resources.string.editors_slides_pictures, Resources.drawable.ic_editor_pictures) { slides.choosePictures() }
+                    item(Resources.string.editors_slides_notes_pdf, Resources.drawable.ic_editor_export) { slides.notes() }
                 }
                 // Not in co-editing, where the Document Server reads the file
                 val text = textOptions

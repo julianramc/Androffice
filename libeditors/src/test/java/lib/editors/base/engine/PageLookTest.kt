@@ -10,10 +10,10 @@ class PageLookTest {
     fun `what the pages have`() {
         assertEquals(PageLook(), PageLook.parse("""{"color":"","border":null,"watermark":null}"""))
         val look = PageLook.parse(
-            """{"color":"FFF2CC","border":{"color":"4472C4","size":1.5,"double":true},"watermark":{"text":"DRAFT","color":"808080","opacity":0.5,"diagonal":true,"image":false}}"""
+            """{"color":"FFF2CC","border":{"color":"4472C4","size":1.5},"watermark":{"text":"DRAFT","color":"808080","opacity":0.5,"diagonal":true,"image":false}}"""
         )
         assertEquals("FFF2CC", look.color)
-        assertEquals(PageBorder("4472C4", 1.5, true), look.border)
+        assertEquals(PageBorder("4472C4", 1.5), look.border)
         assertEquals(Watermark("DRAFT"), look.watermark)
         assertEquals("a picture whose file isn't known", "", PageLook.parse("""{"color":"","border":null,"watermark":{"image":true,"opacity":1}}""").watermark!!.image)
     }

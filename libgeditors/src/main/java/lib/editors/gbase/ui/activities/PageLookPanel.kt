@@ -53,7 +53,7 @@ internal class PageLookPanel(
 
             caption(Resources.string.editors_page_border)
             scrollRow {
-                for ((name, border) in BORDERS) choice(context.getString(name), { it.border?.points == border?.points && it.border?.isDouble == border?.isDouble }) {
+                for ((name, border) in BORDERS) choice(context.getString(name), { it.border?.points == border?.points }) {
                     setBorder(border?.copy(color = look.border?.color ?: border.color))
                 }
             }
@@ -128,7 +128,7 @@ internal class PageLookPanel(
         const val STRONG = 1.0
         val BORDERS = listOf(
             Resources.string.editors_page_border_none to null, Resources.string.editors_page_border_thin to PageBorder("000000", 0.5),
-            Resources.string.editors_page_border_thick to PageBorder("000000", 2.25), Resources.string.editors_page_border_double to PageBorder("000000", 0.75, isDouble = true)
+            Resources.string.editors_page_border_thick to PageBorder("000000", 2.25)
         )
         val WORDS = listOf(
             Resources.string.editors_watermark_draft, Resources.string.editors_watermark_confidential,

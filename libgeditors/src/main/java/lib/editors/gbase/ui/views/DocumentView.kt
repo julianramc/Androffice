@@ -367,6 +367,10 @@ class DocumentView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, Resources.color.editors_accent)
         strokeWidth = 3 * density
     }
+    private val guideLinePaint = Paint().apply {
+        color = ContextCompat.getColor(context, Resources.color.editors_guide)
+        strokeWidth = 1.5f * density
+    }
     private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK
         strokeWidth = 2 * density
@@ -547,6 +551,8 @@ class DocumentView @JvmOverloads constructor(
         val previousCursor = editorState?.cursor
         val previousSearch = editorState?.search
         val previousPage = editorState?.currentPage
+        // A shape being moved snaps into line with another
+        if (state.guides.any { it !in editorState?.guides.orEmpty() }) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         editorState = state
         if (keyboardWithCursor && !readOnly && !ink.active && editListener != null && (state.cursor != null) != (previousCursor != null)) {
             if (state.cursor != null) showKeyboard()
@@ -1934,6 +1940,11 @@ class DocumentView @JvmOverloads constructor(
         drawAreas(canvas, state.selection, selectionPaint)
         // Selected pictures and shapes: their frame with handles
         if (editListener != null && !readOnly) drawingHandles.draw(canvas, visibleDrawings(), toScreen)
+        for (line in state.guides) {
+            val page = state.currentPage.takeIf { it in pageSizes.indices } ?: break
+            if (line.isVertical) screenX(page, line.position).let { x -> canvas.drawLine(x, pageTop(page), x, pageTop(page) + pageHeights[page] * zoom, guideLinePaint) }
+            else screenY(page, line.position).let { y -> canvas.drawLine(pageLeft(), y, pageLeft() + pageWidth * zoom, y, guideLinePaint) }
+        }
         drawTableGrips(canvas)
         // The text box whose text is edited
         state.textFrame?.takeIf { it.page in pageSizes.indices && editListener != null }?.let { frame ->

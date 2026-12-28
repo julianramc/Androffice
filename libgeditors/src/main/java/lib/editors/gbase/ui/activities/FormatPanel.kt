@@ -73,7 +73,8 @@ internal class FormatPanel(
         val loadBackground: (onLoaded: (String?) -> Unit) -> Unit,
         val chooseLayout: (onBack: () -> Unit) -> Unit,
         val chooseDesign: (onBack: () -> Unit) -> Unit,
-        val chooseTransition: (onBack: () -> Unit) -> Unit
+        val chooseTransition: (onBack: () -> Unit) -> Unit,
+        val chooseAnimations: (onBack: () -> Unit) -> Unit
     )
 
     private var dialog: PanelHost.Panel? = null
@@ -200,6 +201,7 @@ internal class FormatPanel(
                 action(Resources.string.editors_slide_design) { slide.chooseDesign(::open) }
                 action(Resources.string.editors_slides_layout) { slide.chooseLayout(::open) }
                 action(Resources.string.editors_slides_transition) { slide.chooseTransition(::open) }
+                action(Resources.string.editors_animations) { slide.chooseAnimations(::open) }
                 markBackground = background::mark
             }
         }

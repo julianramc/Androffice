@@ -551,7 +551,7 @@ interface EditorDocument : PagedDocument {
     fun setPageColor(color: String?): EditorState = command("eoEngine.setPageColor(${color?.let { JSONObject.quote(it) }})")
 
     fun setPageBorder(border: PageBorder?): EditorState = command(
-        "eoEngine.setPageBorder(${border?.let { JSONObject().put("color", it.color).put("size", it.points).put("double", it.isDouble) }})"
+        "eoEngine.setPageBorder(${border?.let { JSONObject().put("color", it.color).put("size", it.points) }})"
     )
 
     fun setWatermark(watermark: Watermark?): EditorState = command("eoEngine.setWatermark(${watermark?.toJson()})")
@@ -856,6 +856,9 @@ interface EditorDocument : PagedDocument {
     /** The selected chart's style, 1 to [ChartState.styles]. */
     fun setChartStyle(style: Int): EditorState = command("eoEngine.setChartStyle($style)")
 
+    /** The selected drawings by each other; one by the slide or the page's margins (not in sheets). */
+    fun alignDrawings(how: DrawingAlign): EditorState = command("eoEngine.alignDrawings(${JSONObject.quote(how.value)})")
+
     /** Settings of the selected chart's layout to change: names and values as in [ChartLayout]. */
     fun setChartLayout(values: Map<String, Int>): EditorState = command("eoEngine.setChartLayout(${JSONObject(values)})")
 
@@ -992,6 +995,57 @@ interface EditorDocument : PagedDocument {
     /** How the current slide (or [all]) goes on in a slideshow: on a tap, and after [afterMs] if [after]. */
     fun setSlideAdvance(onClick: Boolean, after: Boolean, afterMs: Int, all: Boolean): EditorState =
         command("eoEngine.setSlideAdvance($onClick, $after, $afterMs, $all)")
+
+    /** The current slide's animations, in the order they play. */
+    fun animations(): List<SlideAnimation> {
+        val json = org.json.JSONArray(execute("eoEngine.getAnimations()"))
+        return (0 until json.length()).mapNotNull { index ->
+            val effect = json.getJSONObject(index)
+            SlideAnimation(
+                effect.optString("label"), AnimationKind.entries.firstOrNull { it.value == effect.optString("kind") } ?: return@mapNotNull null,
+                effect.optInt("preset"), effect.optInt("subtype"),
+                AnimationStart.entries.firstOrNull { it.value == effect.optString("start") } ?: AnimationStart.CLICK,
+                effect.optInt("duration"), effect.optInt("delay"), effect.optBoolean("selected")
+            )
+        }
+    }
+
+    /** Animates each of the selected objects, after what the slide has. */
+    fun addAnimation(kind: AnimationKind, preset: Int, subtype: Int): EditorState =
+        command("eoEngine.addAnimation(${JSONObject.quote(kind.value)}, $preset, $subtype)")
+
+    /** Changes what isn't null of the [index]th of the [animations]. */
+    fun changeAnimation(
+        index: Int, start: AnimationStart? = null, durationMs: Int? = null, delayMs: Int? = null, subtype: Int? = null
+    ): EditorState {
+        val change = JSONObject()
+        start?.let { change.put("start", it.value) }
+        durationMs?.let { change.put("duration", it) }
+        delayMs?.let { change.put("delay", it) }
+        subtype?.let { change.put("subtype", it) }
+        return command("eoEngine.changeAnimation($index, $change)")
+    }
+
+    fun removeAnimation(index: Int): EditorState = command("eoEngine.removeAnimation($index)")
+
+    /** Plays the [index]th of the [animations] before the one before it, or after the next. */
+    fun moveAnimation(index: Int, earlier: Boolean): EditorState = command("eoEngine.moveAnimation($index, $earlier)")
+
+    /** How the slide at [index] is shown in a slideshow, as JSON; its pictures are drawn with [renderLayer] then. */
+    fun slideShow(index: Int): String = execute("eoEngine.slideShow($index)")
+
+    /**
+     * Draws a part of the slide of the last [slideShow] over nothing, as [renderTile] does: only
+     * its [layer]th picture.
+     */
+    fun renderLayer(layer: Int, slide: Int, slideWidth: Int, slideHeight: Int, x: Int, y: Int, bitmap: android.graphics.Bitmap): Boolean {
+        execute("eoEngine.setLayer($layer)")
+        try {
+            return renderTile(slide, slideWidth, slideHeight, x, y, bitmap)
+        } finally {
+            execute("eoEngine.setLayer(-1)")
+        }
+    }
 
     // ---------------------------------------------------------------------------------
     // Document structure (documents)

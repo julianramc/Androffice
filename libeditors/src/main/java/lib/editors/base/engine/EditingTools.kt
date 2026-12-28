@@ -56,7 +56,7 @@ data class PictureCrop(
 }
 
 /** A line around the pages of a document: [color] "RRGGBB", as wide as [points]. */
-data class PageBorder(val color: String, val points: Double, val isDouble: Boolean = false)
+data class PageBorder(val color: String, val points: Double)
 
 /** A [text] (or the picture [image], [width] x [height] pixels, in the images directory) behind all pages; [opacity] from 0 to 1. */
 data class Watermark(
@@ -75,7 +75,7 @@ data class PageLook(val color: String = "", val border: PageBorder? = null, val 
         fun parse(json: String): PageLook = JSONObject(json).run {
             PageLook(
                 optString("color"),
-                optJSONObject("border")?.let { PageBorder(it.optString("color"), it.optDouble("size", 0.5), it.optBoolean("double")) },
+                optJSONObject("border")?.let { PageBorder(it.optString("color"), it.optDouble("size", 0.5)) },
                 optJSONObject("watermark")?.let {
                     Watermark(it.optString("text"), it.optString("color"), it.optDouble("opacity", 1.0), it.optBoolean("diagonal"), if (it.optBoolean("image")) "" else null)
                 }

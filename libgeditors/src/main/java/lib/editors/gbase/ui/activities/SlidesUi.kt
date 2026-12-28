@@ -6,8 +6,11 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.Menu
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -17,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,12 +28,14 @@ import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorEngine
 import lib.editors.base.engine.EditorState
 import lib.editors.base.engine.SlideInfo
+import lib.editors.gbase.show.StripOrder
 import lib.editors.resources.R as Resources
 
 /**
  * Presentations: a strip of slide thumbnails above the toolbar, or beside the slides on large
  * screens ([vertical]), with a button for a new slide at its end; a tap shows the slide, a long
- * press its menu: duplicate, move, hide, layout, transition, notes, delete. And the slideshow.
+ * press its menu: duplicate, move, hide, layout, transition, animations, notes, delete; held and
+ * moved, the slide goes elsewhere. And the slideshow.
  */
 internal class SlidesUi(
     private val context: Context,
@@ -39,6 +45,8 @@ internal class SlidesUi(
     /** The slide at the given size in pixels. */
     private val render: suspend (page: Int, width: Int, height: Int) -> Bitmap?,
     private val slideAspect: () -> Float,
+    /** The slides' width in millimeters. */
+    private val slideWidthMm: () -> Double,
     /** Whether slides can be changed (the menu, new slides); viewing shows only the slides. */
     editable: Boolean,
     /** Thumbnails below each other (beside the slides) instead of next to each other. */
@@ -59,6 +67,9 @@ internal class SlidesUi(
     private val thumbnailWidth = dp(if (vertical) 144 else 96)
     private var slides: List<SlideInfo> = emptyList()
     private var currentSlide = 0
+
+    /** The slide shown, from 0. */
+    val current get() = currentSlide
     private val thumbnails = LinearLayout(context).apply {
         orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         setPaddingRelative(dp(4), dp(4), dp(4), dp(4))
@@ -149,9 +160,122 @@ internal class SlidesUi(
         setOnClickListener { edit { gotoSlide(index) } }
         setOnLongClickListener {
             if (!editable) return@setOnLongClickListener false
-            edit { gotoSlide(index) }
-            showSlideMenu(this, index)
+            taken = Taken(this, index)
             true
+        }
+        setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                pressedAt = along(event)
+                taken = null
+            }
+            taken?.touched(event) ?: false
+        }
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Holding a slide's picture takes it elsewhere; letting it go where it was shows its menu
+
+    private var taken: Taken? = null
+    private var pressedAt = 0f
+
+    private fun along(event: MotionEvent) = if (vertical) event.rawY else event.rawX
+
+    private inner class Taken(private val view: View, private val from: Int) {
+        private val order = StripOrder(List(thumbnails.childCount) { middle(thumbnails.getChildAt(it)) }, from)
+        private val room = (if (vertical) view.height else view.width) + dp(4)
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private val scrolledAt = scrolled()
+        private var at = pressedAt
+        private var target = from
+        private var isMoving = false
+
+        init {
+            thumbnails.requestDisallowInterceptTouchEvent(true)
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            view.elevation = 8 * density
+            view.animate().scaleX(1.06f).scaleY(1.06f).setDuration(SETTLE_MS).start()
+        }
+
+        private fun middle(child: View) = if (vertical) child.top + child.height / 2f else child.left + child.width / 2f
+
+        private fun scrolled() = if (vertical) strip.scrollY else strip.scrollX
+
+        fun touched(event: MotionEvent): Boolean {
+            at = along(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    if (!isMoving && abs(at - pressedAt) > slop) {
+                        isMoving = true
+                        view.postOnAnimation(scroller)
+                    }
+                    if (isMoving) follow()
+                }
+                MotionEvent.ACTION_UP -> letGo(isMoving)
+                MotionEvent.ACTION_CANCEL -> letGo(false, withMenu = false)
+            }
+            return true
+        }
+
+        private fun follow() {
+            val offset = at - pressedAt + scrolled() - scrolledAt
+            if (vertical) view.translationY = offset else view.translationX = offset
+            val now = order.target(middle(view) + offset)
+            if (now == target) return
+            target = now
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            for (index in 0 until thumbnails.childCount) {
+                val shift = order.shift(index, target) * room.toFloat()
+                if (index != from) thumbnails.getChildAt(index).animate().apply { if (vertical) translationY(shift) else translationX(shift) }.setDuration(SETTLE_MS).start()
+            }
+        }
+
+        // At the strip's ends it goes on
+        private val scroller = object : Runnable {
+            private val place = IntArray(2)
+
+            override fun run() {
+                if (taken !== this@Taken || !isMoving) return
+                strip.getLocationOnScreen(place)
+                val start = place[if (vertical) 1 else 0]
+                val end = start + if (vertical) strip.height else strip.width
+                val step = when {
+                    at < start + dp(40) -> -dp(6)
+                    at > end - dp(40) -> dp(6)
+                    else -> 0
+                }
+                if (step != 0) {
+                    if (vertical) strip.scrollBy(0, step) else strip.scrollBy(step, 0)
+                    follow()
+                }
+                view.postOnAnimation(this)
+            }
+        }
+
+        private fun letGo(isMoved: Boolean, withMenu: Boolean = true) {
+            taken = null
+            view.isPressed = false
+            view.elevation = 0f
+            view.animate().scaleX(1f).scaleY(1f).setDuration(SETTLE_MS).start()
+            for (index in 0 until thumbnails.childCount) {
+                thumbnails.getChildAt(index).apply {
+                    animate().cancel()
+                    translationX = 0f
+                    translationY = 0f
+                    scaleX = 1f
+                    scaleY = 1f
+                }
+            }
+            val to = target
+            when {
+                isMoved && to != from -> edit {
+                    gotoSlide(from)
+                    moveSlide(to)
+                }
+                !isMoved && withMenu -> {
+                    edit { gotoSlide(from) }
+                    showSlideMenu(view, from)
+                }
+            }
         }
     }
 
@@ -181,6 +305,7 @@ internal class SlidesUi(
             (if (hidden) Resources.string.editors_slides_show else Resources.string.editors_slides_hide) to { edit { hideSlide(!hidden) } },
             Resources.string.editors_slides_layout to { chooseLayout(forNewSlide = false) },
             Resources.string.editors_slides_transition to { chooseTransition() },
+            Resources.string.editors_animations to { chooseAnimations() },
             Resources.string.editors_slides_notes to { editNotes(index) },
             Resources.string.editors_slides_delete to { edit { deleteSlide() } }
         )
@@ -219,6 +344,15 @@ internal class SlidesUi(
         transitionPanel?.show(slides.getOrNull(currentSlide)?.transition, onBack)
     }
 
+    private val animationsPanel by lazy {
+        panels?.let { AnimationsPanel(context, it, scope, document, edit) { startSlideshow(single = true) } }
+    }
+
+    /** The current slide's animations; [onBack] to the panel it was opened from. */
+    fun chooseAnimations(onBack: (() -> Unit)? = null) {
+        animationsPanel?.show(onBack)
+    }
+
     private fun editNotes(index: Int) {
         val input = EditText(context).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -243,15 +377,24 @@ internal class SlidesUi(
     // ---------------------------------------------------------------------------------
     // Slideshow
 
-    fun startSlideshow() {
+    /** From the current slide on; or only it, to see its animations ([single]). */
+    fun startSlideshow(single: Boolean = false) {
         val document = document() ?: return
         scope.launch {
             val list = withContext(EditorEngine.dispatcher) { runCatching { document.slides() }.getOrNull() } ?: return@launch
-            Slideshow(context, scope, list, render, slideAspect(), currentSlide).start()
+            Slideshow(
+                context, scope, list,
+                load = { slide, width, height -> document()?.let { SlidePictures.load(it, slide, width, height, slideWidthMm()) } },
+                slideAspect(), currentSlide, single
+            ).start()
         }
     }
 
     // ---------------------------------------------------------------------------------
 
     private fun dp(value: Int) = (value * density).toInt()
+
+    private companion object {
+        const val SETTLE_MS = 150L
+    }
 }

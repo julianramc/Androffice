@@ -361,6 +361,30 @@ data class SlideTransition(
 
 data class SlideInfo(val hidden: Boolean, val layout: String, val transition: SlideTransition?, val notes: String)
 
+/** A line across the current slide, at [position] (mm) from its left if [isVertical], else from its top. */
+data class GuideLine(val isVertical: Boolean, val position: Double)
+
+/** Lines the selected drawings up, or leaves the same space between them ([ACROSS], [DOWN]). */
+enum class DrawingAlign(internal val value: String) {
+    LEFT("left"), CENTER("center"), RIGHT("right"), TOP("top"), MIDDLE("middle"), BOTTOM("bottom"), ACROSS("across"), DOWN("down")
+}
+
+/** What an animation does with an object. */
+enum class AnimationKind(internal val value: String) { ENTRANCE("entrance"), EMPHASIS("emphasis"), EXIT("exit"), PATH("path") }
+
+/** When an animation plays: with a tap, or by itself with or after the one before. */
+enum class AnimationStart(internal val value: String) { CLICK("click"), WITH("with"), AFTER("after") }
+
+/**
+ * An animation of the current slide, of the object [label]; [preset] is AscFormat's number of the
+ * effect ("ENTRANCE_FLY_IN_FROM"), [subtype] of its direction (0 without). [isSelected]: its
+ * object is.
+ */
+data class SlideAnimation(
+    val label: String, val kind: AnimationKind, val preset: Int, val subtype: Int, val start: AnimationStart, val durationMs: Int,
+    val delayMs: Int, val isSelected: Boolean
+)
+
 /** A slide layout; [index] is for [EditorDocument.addSlide] and [EditorDocument.setLayout]. */
 data class SlideLayout(val index: Int, val name: String)
 
@@ -608,7 +632,9 @@ class EditorState(
     /** Documents: laid out for the screen ([EditorDocument.setMobileView]). */
     val mobileView: Boolean = false,
     /** PDFs: the frame of the text box whose text is edited (outlined, without handles). */
-    val textFrame: SelectionArea? = null
+    val textFrame: SelectionArea? = null,
+    /** Presentations: the lines a drawing being moved is in line with others by. */
+    val guides: List<GuideLine> = emptyList()
 ) {
     companion object {
         /** Throws [org.json.JSONException] if [json] isn't a state (the engine failed). */
@@ -635,6 +661,7 @@ class EditorState(
                 canUndo = ui.optBoolean("CanUndo"),
                 canRedo = ui.optBoolean("CanRedo")
             )
+            val guides = root.optJSONArray("guides")
             return EditorState(
                 cursor, areas("selection"), drawings(root.getJSONArray("drawings")), dirtyPages, root.getBoolean("layoutChanged"),
                 root.getBoolean("layoutPending"), root.getInt("currentPage"), root.getBoolean("modified"), toolbar,
@@ -686,7 +713,8 @@ class EditorState(
                         },
                         it.optJSONObject("valueAxis")?.let(::parseAxis), it.optJSONObject("categoryAxis")?.let(::parseAxis)
                     )
-                }
+                },
+                guides = List(guides?.length() ?: 0) { index -> guides!!.getJSONArray(index).let { GuideLine(it.getInt(0) == 0, it.getDouble(1)) } }
             )
         }
 

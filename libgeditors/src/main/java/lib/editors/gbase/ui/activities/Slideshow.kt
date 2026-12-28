@@ -1,89 +1,154 @@
 package lib.editors.gbase.ui.activities
 
-import android.animation.ValueAnimator
 import android.app.Dialog
+import android.app.Presentation
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.content.res.Configuration
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
+import android.graphics.PointF
+import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.SystemClock
-import android.view.Gravity
+import android.view.Display
 import android.view.GestureDetector
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.widget.TooltipCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import lib.editors.base.engine.SlideInfo
-import lib.editors.base.engine.SlideTransition
+import lib.editors.gbase.R
+import lib.editors.gbase.show.ShowKeys
+import lib.editors.gbase.show.ShowPlace
+import lib.editors.gbase.show.SlidePicture
+import lib.editors.gbase.ui.views.SlideView
 import lib.editors.resources.R as Resources
 
 /**
  * A slideshow of the visible slides, full screen: a tap on the right (or a swipe to the left)
- * goes on (unless the slide only goes on after its delay), on the left back. Transitions are
- * drawn here from the slides' transition settings (fade, push, wipe, split, cover, uncover, clock,
- * zoom with their options; others fade). The presenter view adds the
- * notes, the next slide and the time. Animations of objects aren't played: slides show their
- * final state.
+ * goes on, to the next animation and then the next slide (unless the slide only goes on after its
+ * delay), on the left back; so do the keys of a keyboard or a remote control. Holding a finger on
+ * the slide, or the S Pen over it, points at it. The presenter view adds the notes, the next slide
+ * and the time. With another screen (a projector, a television), the slides are there and the
+ * phone shows the presenter view.
  */
 internal class Slideshow(
     private val context: Context,
     private val scope: CoroutineScope,
     private val slides: List<SlideInfo>,
-    /** The slide at the given size in pixels. */
-    private val render: suspend (page: Int, width: Int, height: Int) -> Bitmap?,
+    /** The slide with its animations, at the given size in pixels. */
+    private val load: suspend (slide: Int, width: Int, height: Int) -> SlidePicture?,
     private val slideAspect: Float,
-    startSlide: Int
+    startSlide: Int,
+    /** Only this slide, to see its animations. */
+    private val single: Boolean = false
 ) {
 
-    private val order = slides.indices.filter { !slides[it].hidden }
-    private var position = order.indexOfFirst { it >= startSlide }.coerceAtLeast(0)
+    private val place = ShowPlace(if (single) listOf(startSlide) else slides.indices.filter { !slides[it].hidden }, startSlide)
     private val density = context.resources.displayMetrics.density
     private val dialog = Dialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-    private val view = SlideView(context)
+    private val view = SlideView(context, slideAspect)
     private val presenter = LinearLayout(context)
+    private val presenterButton = TextView(context)
     private val status = TextView(context)
     private val notes = TextView(context)
-    private val nextSlide = ImageView(context)
+    private val nextSlide = SlideView(context, slideAspect)
     private val startTime = SystemClock.elapsedRealtime()
-    private var advanceJob: Job? = null
+    private var showJob: Job? = null
     private var clockJob: Job? = null
+    private val pictures = mutableMapOf<Int, Deferred<SlidePicture?>>()
+    private var pictureSize = 0 to 0
+
+    // The slides on another screen
+    private val displays = context.getSystemService(DisplayManager::class.java)
+    private var outside: OutsideScreen? = null
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) = findScreen()
+        override fun onDisplayRemoved(id: Int) = findScreen()
+        override fun onDisplayChanged(id: Int) = Unit
+    }
+
+    private val views get() = listOfNotNull(view, outside?.view)
 
     fun start() {
-        if (order.isEmpty()) return
-        val root = FrameLayout(context).apply {
-            setBackgroundColor(Color.BLACK)
+        if (place.slides.isEmpty()) return
+        val root = object : LinearLayout(context) {
+            override fun onConfigurationChanged(newConfig: Configuration) {
+                super.onConfigurationChanged(newConfig)
+                orient(this)
+            }
+        }
+        root.setBackgroundColor(Color.BLACK)
+        root.addView(FrameLayout(context).apply {
             addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(presenterView(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-            addView(TextView(context).apply {
-                text = context.getString(Resources.string.editors_slides_presenter)
-                setTextColor(Color.WHITE)
-                setPaddingRelative(dp(16), dp(12), dp(16), dp(12))
-                alpha = 0.6f
-                setOnClickListener { presenter.isVisible = !presenter.isVisible }
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
+            if (!single) {
+                addView(presenterButton.apply {
+                    text = context.getString(Resources.string.editors_slides_presenter)
+                    setTextColor(Color.WHITE)
+                    setPaddingRelative(dp(16), dp(12), dp(16), dp(12))
+                    minHeight = dp(48)
+                    alpha = 0.6f
+                    setOnClickListener { presenter.isVisible = !presenter.isVisible }
+                }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
+            }
+        })
+        root.addView(presenterView())
+        orient(root)
+        view.setOnTouchListener { _, event -> touched(event) }
+        // The S Pen points without touching
+        view.setOnHoverListener { _, event ->
+            val isPen = event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
+            if (isPen) point(if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) null else view.slidePoint(event.x, event.y))
+            isPen
         }
         dialog.setContentView(root)
-        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        dialog.window?.let { window ->
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+            }
+            WindowCompat.getInsetsController(window, root).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        dialog.setOnKeyListener { _, code, event -> pressed(code, event) }
         dialog.setOnDismissListener {
-            advanceJob?.cancel()
+            showJob?.cancel()
             clockJob?.cancel()
+            pictures.values.forEach { it.cancel() }
+            displays?.unregisterDisplayListener(displayListener)
+            outside?.dismiss()
         }
         dialog.show()
-        view.post { show(position, forward = true, animate = false) }
+        view.doOnLayout {
+            pictureSize = view.slideSize()
+            if (!single) {
+                displays?.registerDisplayListener(displayListener, null)
+                findScreen()
+            }
+            if (outside == null) show(atEnd = false, animate = false)
+        }
         clockJob = scope.launch {
             while (true) {
                 updateStatus()
@@ -92,291 +157,274 @@ internal class Slideshow(
         }
     }
 
-    private fun go(delta: Int) {
-        val target = position + delta
-        if (target < 0) return
-        if (target >= order.size) {
-            dialog.dismiss()
-            return
-        }
-        show(target, forward = delta > 0, animate = delta > 0)
+    // The slide beside the presenter view or above it
+    private fun orient(root: LinearLayout) {
+        val wide = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        root.orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        root.getChildAt(0).layoutParams = LinearLayout.LayoutParams(if (wide) 0 else MATCH, if (wide) MATCH else 0, 3f)
+        root.getChildAt(1).layoutParams = LinearLayout.LayoutParams(if (wide) 0 else MATCH, if (wide) MATCH else 0, 2f)
     }
 
-    private fun show(newPosition: Int, forward: Boolean, animate: Boolean) {
-        position = newPosition
-        val slide = order[newPosition]
-        advanceJob?.cancel()
-        advanceJob = scope.launch {
-            val (width, height) = view.slideSize()
-            val bitmap = render(slide, width, height) ?: return@launch
-            view.show(bitmap, if (animate) slides[slide].transition else null)
-            updateStatus()
-            notes.text = slides[slide].notes.ifEmpty { context.getString(Resources.string.editors_slides_no_notes) }
-            nextSlide.setImageBitmap(order.getOrNull(newPosition + 1)?.let { render(it, width / 4, height / 4) })
-            // Automatic advance
-            val transition = slides[slide].transition
-            if (transition != null && transition.advanceAfter) {
-                delay(transition.durationMs.toLong() + transition.afterMs)
-                go(1)
-            }
+    // ---------------------------------------------------------------------------------
+    // Going on and back
+
+    private fun forward() {
+        if (isBlack()) return toggleBlack()
+        when (place.forward()) {
+            ShowPlace.Move.STEP -> play(place.step)
+            ShowPlace.Move.SLIDE -> show(atEnd = false, animate = true)
+            else -> dialog.dismiss()
         }
     }
+
+    private fun back() {
+        if (isBlack()) return toggleBlack()
+        when (place.back()) {
+            ShowPlace.Move.STEP_BACK -> {
+                views.forEach { it.play(place.step, animated = false) }
+                advance()
+            }
+            ShowPlace.Move.SLIDE_AT_END -> show(atEnd = true, animate = false)
+            else -> Unit
+        }
+    }
+
+    private fun play(step: Int) {
+        views.forEach { it.play(step) }
+        advance()
+    }
+
+    private fun show(atEnd: Boolean, animate: Boolean) {
+        val slide = place.slide
+        val info = slides.getOrNull(slide)
+        views.forEach { it.isBlack = false }
+        showJob?.cancel()
+        showJob = scope.launch {
+            updateStatus()
+            view.contentDescription = context.getString(Resources.string.editors_slides_slide, slide + 1)
+            notes.text = info?.notes?.ifEmpty { null } ?: context.getString(Resources.string.editors_slides_no_notes)
+            val picture = picture(slide).await() ?: return@launch
+            val motion = picture.motion
+            place.hasSteps(motion.steps.size, atEnd)
+            val transition = info?.transition?.takeIf { animate }
+            val looks = if (atEnd) motion.looksAtEnd() else motion.looksAt(0, 0)
+            views.forEach { it.show(picture, looks, transition) }
+            place.next.let { next ->
+                nextSlide.isVisible = next != null
+                // Kept for a tap back, and for the next one
+                pictures.keys.filter { it != slide && it != next && it != place.previous }.forEach { pictures.remove(it)?.cancel() }
+                if (next != null) launch { picture(next).await()?.let { nextSlide.show(it, it.motion.looksAtEnd(), null) } }
+            }
+            if (atEnd) return@launch
+            if (transition != null && transition.type != 0) delay(transition.durationMs.toLong())
+            views.forEach { it.play(0) }
+            goOnByItself()
+        }
+    }
+
+    private fun picture(slide: Int): Deferred<SlidePicture?> = pictures.getOrPut(slide) {
+        scope.async { load(slide, pictureSize.first, pictureSize.second) }
+    }
+
+    // After a step: a slide that goes on by itself does so
+    private fun advance() {
+        showJob?.cancel()
+        showJob = scope.launch { goOnByItself() }
+    }
+
+    private suspend fun goOnByItself() {
+        val motion = picture(place.slide).await()?.motion ?: return
+        delay((motion.steps.getOrNull(place.step)?.duration ?: 0).toLong())
+        val transition = slides.getOrNull(place.slide)?.transition ?: return
+        if (!transition.advanceAfter || single) return
+        delay(transition.afterMs.toLong())
+        // Not within this job, which the next slide's ends
+        scope.launch { forward() }
+    }
+
+    private fun isBlack() = view.isBlack
+
+    private fun toggleBlack() {
+        val black = !isBlack()
+        views.forEach { it.isBlack = black }
+    }
+
+    private fun point(at: PointF?) = views.forEach { it.pointer = at }
+
+    // ---------------------------------------------------------------------------------
+    // Touch and keys
+
+    private var pointing = false
+
+    private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            val back = e.x < view.width / 3f
+            // "Start on tap" off: the slide goes on by its delay (swipes still go on)
+            if (!back && place.step + 1 >= place.steps && slides.getOrNull(place.slide)?.transition?.onClick == false) return true
+            if (back) back() else forward()
+            return true
+        }
+
+        override fun onLongPress(e: MotionEvent) {
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            pointing = true
+            point(view.slidePoint(e.x, e.y))
+        }
+
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            if (abs(velocityX) < abs(velocityY)) return false
+            if (velocityX < 0) forward() else back()
+            return true
+        }
+    })
+
+    private fun touched(event: MotionEvent): Boolean {
+        if (pointing) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> point(view.slidePoint(event.x, event.y))
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    pointing = false
+                    point(null)
+                }
+            }
+        }
+        gestures.onTouchEvent(event)
+        return true
+    }
+
+    private fun pressed(code: Int, event: KeyEvent): Boolean {
+        val action = ShowKeys.of(code) ?: return false
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        when (action) {
+            ShowKeys.FORWARD -> forward()
+            ShowKeys.BACK -> back()
+            ShowKeys.BLACK -> toggleBlack()
+            ShowKeys.FIRST, ShowKeys.LAST -> {
+                place.goTo(if (action == ShowKeys.FIRST) 0 else place.slides.lastIndex)
+                show(atEnd = false, animate = false)
+            }
+            ShowKeys.END -> dialog.dismiss()
+        }
+        return true
+    }
+
+    // ---------------------------------------------------------------------------------
+    // The presenter view, and the slides on another screen
 
     private fun updateStatus() {
         val seconds = (SystemClock.elapsedRealtime() - startTime) / 1000
         status.text = context.getString(
-            Resources.string.editors_slides_status, position + 1, order.size, seconds / 60, seconds % 60
+            Resources.string.editors_slides_status, place.position + 1, place.slides.size, seconds / 60, seconds % 60
         )
     }
 
     private fun presenterView(): View = presenter.apply {
-        orientation = LinearLayout.HORIZONTAL
-        setBackgroundColor(0xCC000000.toInt())
-        setPaddingRelative(dp(16), dp(12), dp(16), dp(16))
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(PANEL)
+        setPaddingRelative(dp(16), dp(8), dp(16), dp(8))
         isVisible = false
         addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(status.apply { setTextColor(Color.WHITE); textSize = 16f })
-            addView(ScrollView(context).apply {
-                addView(notes.apply { setTextColor(Color.WHITE); textSize = 16f; setPaddingRelative(0, dp(8), 0, 0) })
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(140)))
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(nextSlide.apply { adjustViewBounds = true }, LinearLayout.LayoutParams(dp(140), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = dp(12)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(status.apply { setTextColor(Color.WHITE); textSize = 16f }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            textButton("A−", Resources.string.editors_slides_notes_smaller) { resizeNotes(-1) }
+            textButton("A+", Resources.string.editors_slides_notes_larger) { resizeNotes(1) }
         })
+        addView(LinearLayout(context).apply {
+            addView(ScrollView(context).apply {
+                isFillViewport = true
+                addView(notes.apply { setTextColor(Color.WHITE); textSize = NOTES_SIZE; setPaddingRelative(0, dp(4), 0, dp(4)) })
+            }, LinearLayout.LayoutParams(0, MATCH, 1f))
+            addView(nextSlide.apply { contentDescription = context.getString(Resources.string.editors_slides_next) }, LinearLayout.LayoutParams(
+                dp(136), (dp(136) / slideAspect).toInt()
+            ).apply { marginStart = dp(12) })
+        }, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            iconButton(Resources.drawable.ic_editor_skip_previous, Resources.string.editors_slides_previous) { back() }
+            iconButton(Resources.drawable.ic_editor_skip_next, Resources.string.editors_slides_next) { forward() }
+            textButton(context.getString(Resources.string.editors_slides_black), Resources.string.editors_slides_black) { toggleBlack() }
+            textButton(context.getString(Resources.string.editors_slides_end), Resources.string.editors_slides_end) { dialog.dismiss() }
+        })
+    }
+
+    private fun resizeNotes(by: Int) {
+        val size = notes.textSize / context.resources.displayMetrics.scaledDensity
+        notes.textSize = (size + by * 2).coerceIn(12f, 40f)
+    }
+
+    private fun LinearLayout.textButton(text: String, name: Int, onClick: () -> Unit) = addView(TextView(context).apply {
+        this.text = text
+        contentDescription = context.getString(name)
+        TooltipCompat.setTooltipText(this, contentDescription)
+        setTextColor(Color.WHITE)
+        textSize = 16f
+        gravity = Gravity.CENTER
+        minWidth = dp(48)
+        minHeight = dp(48)
+        setPaddingRelative(dp(12), 0, dp(12), 0)
+        setBackgroundResource(R.drawable.editor_tool_background)
+        setOnClickListener { onClick() }
+    })
+
+    private fun LinearLayout.iconButton(icon: Int, name: Int, onClick: () -> Unit) = addView(ImageView(context).apply {
+        setImageResource(icon)
+        setColorFilter(Color.WHITE)
+        contentDescription = context.getString(name)
+        TooltipCompat.setTooltipText(this, contentDescription)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+        setBackgroundResource(R.drawable.editor_tool_background)
+        setOnClickListener { onClick() }
+    }, LinearLayout.LayoutParams(dp(72), dp(56)))
+
+    // Shows the slides on another screen while there is one, the presenter view here
+    private fun findScreen() {
+        val display = displays?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)?.firstOrNull()
+        val shown = outside
+        if (shown != null && shown.display.displayId == display?.displayId) return
+        shown?.dismiss()
+        outside = display?.let { OutsideScreen(context, it) }?.takeIf { screen ->
+            try {
+                screen.show()
+                true
+            } catch (_: WindowManager.InvalidDisplayException) {
+                // Gone meanwhile
+                false
+            }
+        }
+        presenterButton.isVisible = outside == null
+        if (outside != null) presenter.isVisible = true else if (shown != null) presenter.isVisible = false
+        // As sharp as the larger of the screens needs them
+        val here = view.slideSize()
+        val there = outside?.slideSize() ?: (0 to 0)
+        val size = if (there.first > here.first) there else here
+        if (size != pictureSize) {
+            pictureSize = size
+            pictures.values.forEach { it.cancel() }
+            pictures.clear()
+        }
+        if (outside != null || shown != null) show(atEnd = false, animate = false)
+    }
+
+    private inner class OutsideScreen(context: Context, display: Display) : Presentation(context, display) {
+        val view = SlideView(getContext(), slideAspect)
+
+        init {
+            setContentView(view, ViewGroup.LayoutParams(MATCH, MATCH))
+        }
+
+        fun slideSize(): Pair<Int, Int> {
+            val metrics = resources.displayMetrics
+            val width = minOf(metrics.widthPixels, (metrics.heightPixels * slideAspect).toInt())
+            return width.coerceAtLeast(1) to (width / slideAspect).toInt().coerceAtLeast(1)
+        }
     }
 
     private fun dp(value: Int) = (value * density).toInt()
 
-    // ---------------------------------------------------------------------------------
-
-    private inner class SlideView(context: Context) : View(context) {
-
-        private var current: Bitmap? = null
-        private var previous: Bitmap? = null
-        private var transition: SlideTransition? = null
-        private var progress = 1f
-        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        private var animator: ValueAnimator? = null
-        // Reused while drawing transitions
-        private val clipArea = RectF()
-        private val clipShape = Path()
-
-        private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                val back = e.x < width / 3f
-                // "Start on tap" off: the slide goes on by its delay (swipes still go on)
-                if (!back && slides[order[position]].transition?.onClick == false) return true
-                go(if (back) -1 else 1)
-                return true
-            }
-
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (kotlin.math.abs(velocityX) < kotlin.math.abs(velocityY)) return false
-                go(if (velocityX < 0) 1 else -1)
-                return true
-            }
-        })
-
-        override fun onTouchEvent(event: MotionEvent): Boolean {
-            gestures.onTouchEvent(event)
-            return true
-        }
-
-        /** The size slides are rendered at: the largest that fits. */
-        fun slideSize(): Pair<Int, Int> {
-            val area = slideArea()
-            return area.width().toInt().coerceAtLeast(1) to area.height().toInt().coerceAtLeast(1)
-        }
-
-        private fun slideArea(): RectF {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            return if (w / h > slideAspect) {
-                val sw = h * slideAspect
-                RectF((w - sw) / 2, 0f, (w + sw) / 2, h)
-            } else {
-                val sh = w / slideAspect
-                RectF(0f, (h - sh) / 2, w, (h + sh) / 2)
-            }
-        }
-
-        fun show(bitmap: Bitmap, newTransition: SlideTransition?) {
-            animator?.cancel()
-            previous = current
-            current = bitmap
-            transition = newTransition
-            if (newTransition == null || newTransition.type == 0 || previous == null || newTransition.durationMs <= 0) {
-                progress = 1f
-                invalidate()
-                return
-            }
-            progress = 0f
-            animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = newTransition.durationMs.toLong()
-                interpolator = DecelerateInterpolator()
-                addUpdateListener {
-                    progress = it.animatedValue as Float
-                    invalidate()
-                }
-                start()
-            }
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            canvas.drawColor(Color.BLACK)
-            val area = slideArea()
-            val now = current ?: return
-            val before = previous
-            val t = transition
-            if (before == null || t == null || progress >= 1f) {
-                draw(canvas, now, area, 0f, 0f, 255)
-                return
-            }
-            val p = progress
-            // The side or corner the new slide comes from: Asc.c_oAscSlideTransitionParams left 2,
-            // top 3, right 4, bottom 5, top left 6, top right 7, bottom left 8, bottom right 9
-            val (fx, fy) = when (t.option) {
-                2 -> -1f to 0f
-                3 -> 0f to -1f
-                4 -> 1f to 0f
-                5 -> 0f to 1f
-                6 -> -1f to -1f
-                7 -> 1f to -1f
-                8 -> -1f to 1f
-                9 -> 1f to 1f
-                else -> 1f to 0f
-            }
-            val w = area.width()
-            val h = area.height()
-            canvas.save()
-            canvas.clipRect(area)
-            when (t.type) {
-                // Fade: smoothly, or through black (option 1)
-                1 -> if (t.option == 1) {
-                    if (p < 0.5f) draw(canvas, before, area, 0f, 0f, ((1 - 2 * p) * 255).toInt())
-                    else draw(canvas, now, area, 0f, 0f, ((2 * p - 1) * 255).toInt())
-                } else {
-                    draw(canvas, before, area, 0f, 0f, 255)
-                    draw(canvas, now, area, 0f, 0f, (p * 255).toInt())
-                }
-                // Push: both move
-                2 -> {
-                    draw(canvas, before, area, -fx * p * w, -fy * p * h, 255)
-                    draw(canvas, now, area, fx * (1 - p) * w, fy * (1 - p) * h, 255)
-                }
-                // Wipe: the new slide is revealed from its side or corner
-                3 -> {
-                    draw(canvas, before, area, 0f, 0f, 255)
-                    canvas.save()
-                    canvas.clipPath(wipePath(area, fx, fy, p))
-                    draw(canvas, now, area, 0f, 0f, 255)
-                    canvas.restore()
-                }
-                // Split: vertical (10 in, 11 out) or horizontal (12 in, 13 out) halves
-                4 -> {
-                    val vertical = t.option == 10 || t.option == 11
-                    val inward = t.option == 10 || t.option == 12
-                    // Out: the new slide from the middle; in: from the sides, the old one in the middle
-                    val band = if (inward) 1 - p else p
-                    val middle = if (vertical) clipArea.apply { set(area.centerX() - band * w / 2, area.top, area.centerX() + band * w / 2, area.bottom) }
-                    else clipArea.apply { set(area.left, area.centerY() - band * h / 2, area.right, area.centerY() + band * h / 2) }
-                    draw(canvas, if (inward) now else before, area, 0f, 0f, 255)
-                    canvas.save()
-                    canvas.clipRect(middle)
-                    draw(canvas, if (inward) before else now, area, 0f, 0f, 255)
-                    canvas.restore()
-                }
-                // Uncover: the old slide moves away
-                5 -> {
-                    draw(canvas, now, area, 0f, 0f, 255)
-                    draw(canvas, before, area, -fx * p * w, -fy * p * h, 255)
-                }
-                // Cover: the new slide moves over the old one
-                6 -> {
-                    draw(canvas, before, area, 0f, 0f, 255)
-                    draw(canvas, now, area, fx * (1 - p) * w, fy * (1 - p) * h, 255)
-                }
-                // Clock: a hand from 12 o'clock reveals the new slide clockwise (14),
-                // counterclockwise (15) or both ways (16, wedge)
-                7 -> {
-                    draw(canvas, before, area, 0f, 0f, 255)
-                    val radius = kotlin.math.hypot(w, h)
-                    val circle = clipArea.apply { set(area.centerX() - radius, area.centerY() - radius, area.centerX() + radius, area.centerY() + radius) }
-                    val wedge = clipShape.apply {
-                        reset()
-                        moveTo(area.centerX(), area.centerY())
-                        when (t.option) {
-                            15 -> arcTo(circle, -90f, -360f * p)
-                            16 -> arcTo(circle, -90f - 180f * p, 360f * p)
-                            else -> arcTo(circle, -90f, 360f * p)
-                        }
-                        close()
-                    }
-                    canvas.save()
-                    canvas.clipPath(wedge)
-                    draw(canvas, now, area, 0f, 0f, 255)
-                    canvas.restore()
-                }
-                // Zoom: the new slide grows in (17), the old one shrinks away (18), or the new one
-                // grows in turning (19)
-                8 -> if (t.option == 18) {
-                    draw(canvas, now, area, 0f, 0f, 255)
-                    val scale = 1f - 0.7f * p
-                    canvas.save()
-                    canvas.scale(scale, scale, area.centerX(), area.centerY())
-                    draw(canvas, before, area, 0f, 0f, ((1 - p) * 255).toInt())
-                    canvas.restore()
-                } else {
-                    draw(canvas, before, area, 0f, 0f, 255)
-                    val scale = 0.3f + 0.7f * p
-                    canvas.save()
-                    canvas.scale(scale, scale, area.centerX(), area.centerY())
-                    if (t.option == 19) canvas.rotate(360f * (1 - p), area.centerX(), area.centerY())
-                    draw(canvas, now, area, 0f, 0f, (p * 255).toInt())
-                    canvas.restore()
-                }
-                else -> {
-                    draw(canvas, before, area, 0f, 0f, 255)
-                    draw(canvas, now, area, 0f, 0f, (p * 255).toInt())
-                }
-            }
-            canvas.restore()
-        }
-
-        // The part of the slide a wipe from side or corner (fx, fy) has revealed at progress p:
-        // behind a line across the wipe's direction, which moves from that side or corner over
-        // the whole slide
-        private fun wipePath(area: RectF, fx: Float, fy: Float, p: Float): Path {
-            val length = kotlin.math.hypot(fx, fy)
-            val dx = -fx / length
-            val dy = -fy / length
-            // Where the wipe starts and how far it goes (to the farthest corner)
-            val startX = if (fx < 0) area.left else if (fx > 0) area.right else area.centerX()
-            val startY = if (fy < 0) area.top else if (fy > 0) area.bottom else area.centerY()
-            val distance = maxOf(
-                maxOf((area.left - startX) * dx + (area.top - startY) * dy, (area.right - startX) * dx + (area.top - startY) * dy),
-                maxOf((area.left - startX) * dx + (area.bottom - startY) * dy, (area.right - startX) * dx + (area.bottom - startY) * dy)
-            )
-            val lineX = startX + dx * distance * p
-            val lineY = startY + dy * distance * p
-            val far = (area.width() + area.height()) * 2
-            // Across the direction (nx, ny), and back towards the start
-            val nx = -dy
-            val ny = dx
-            return clipShape.apply {
-                reset()
-                moveTo(lineX + nx * far, lineY + ny * far)
-                lineTo(lineX - nx * far, lineY - ny * far)
-                lineTo(lineX - nx * far - dx * far, lineY - ny * far - dy * far)
-                lineTo(lineX + nx * far - dx * far, lineY + ny * far - dy * far)
-                close()
-            }
-        }
-
-        private fun draw(canvas: Canvas, bitmap: Bitmap, area: RectF, dx: Float, dy: Float, alpha: Int) {
-            paint.alpha = alpha.coerceIn(0, 255)
-            canvas.drawBitmap(bitmap, null, RectF(area.left + dx, area.top + dy, area.right + dx, area.bottom + dy), paint)
-        }
+    private companion object {
+        const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        const val PANEL = 0xFF1E1E1E.toInt()
+        const val NOTES_SIZE = 18f
     }
 }

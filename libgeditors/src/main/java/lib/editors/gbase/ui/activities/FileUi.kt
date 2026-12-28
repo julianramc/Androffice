@@ -263,28 +263,26 @@ internal class FileUi(
         val isClean = withContext(Dispatchers.IO) {
             runCatching { CleanCopy.write(file, clean, what) }.onFailure { Log.w("EditorViewer", "can't clean the copy", it) }.isSuccess
         }
-        if (isClean) hand(clean, file.extension) else toast(activity.getString(Resources.string.editors_clean_failed))
+        if (isClean) hand(listOf(clean), "${baseName()}.${file.extension}") else toast(activity.getString(Resources.string.editors_clean_failed))
         clean.delete()
     }
 
-    private fun send(format: String) = export(format) { hand(it, format) }
+    private fun send(format: String) = export(format) { hand(listOf(it), "${baseName()}.$format") }
 
-    // To another app, under the document's name
-    private fun hand(file: File, format: String) {
+    /** Files (all of one [type], or of the first one's) to another app; one under a [name] of its own. */
+    fun hand(files: List<File>, name: String? = null, type: String? = null) {
         val dir = File(cache, "editor-share").apply {
             deleteRecursively()
             mkdirs()
         }
-        val shared = File(dir, "${baseName()}.$format")
-        file.copyTo(shared, overwrite = true)
+        val shared = files.map { file -> File(dir, name ?: file.name).also { file.copyTo(it, overwrite = true) } }
         // The app's FileProvider (documents-app-android) shares the cache directory
-        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.asc.provider", shared)
-        val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(format) ?: "application/octet-stream"
-        val intent = Intent(Intent.ACTION_SEND)
-            .setType(type)
-            .putExtra(Intent.EXTRA_STREAM, uri)
+        val uris = shared.map { FileProvider.getUriForFile(activity, "${activity.packageName}.asc.provider", it) }
+        val intent = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE)
+            .setType(type ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(shared.first().extension) ?: "application/octet-stream")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        intent.clipData = ClipData.newRawUri(shared.name, uri)
+        if (uris.size == 1) intent.putExtra(Intent.EXTRA_STREAM, uris[0]) else intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        intent.clipData = ClipData.newRawUri(shared.first().name, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
         activity.startActivity(Intent.createChooser(intent, activity.getString(Resources.string.editors_file_share)))
     }
 

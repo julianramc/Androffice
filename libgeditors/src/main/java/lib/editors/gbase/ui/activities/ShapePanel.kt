@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.editors.base.engine.ChartPart
 import lib.editors.base.engine.ChartState
+import lib.editors.base.engine.DrawingAlign
 import lib.editors.base.engine.DrawingColors
 import lib.editors.base.engine.DrawingLayout
 import lib.editors.base.engine.DrawingOrder
@@ -51,7 +52,7 @@ internal class ShapePanel(
     private val panels: PanelHost,
     /** The selected chart (null for other drawings), after the commands so far. */
     private val chart: () -> ChartState?,
-    /** Grouping and ungrouping (not in PDFs). */
+    /** Grouping, ungrouping and lining up (not in PDFs). */
     private val withGroups: Boolean = true,
     /** Size, turning and the text around them (documents and presentations). */
     private val withLayout: Boolean = false,
@@ -178,6 +179,14 @@ internal class ShapePanel(
             }
 
             selected.layout?.let { layoutSettings(it, turns = chart == null) }
+
+            // Several by each other; one by the slide or the page
+            if (withGroups) {
+                caption(Resources.string.editors_objects_align)
+                scrollRow {
+                    for (side in ALIGNS) group { side.forEach { (icon, name, how) -> icon(icon, name) { edit { alignDrawings(how) } } } }
+                }
+            }
 
             caption(Resources.string.editors_shape_arrange)
             scrollRow {
@@ -395,6 +404,24 @@ internal class ShapePanel(
         if (value == Math.floor(value)) value.toInt().toString() else "%.2f".format(value).trimEnd('0').trimEnd('.')
 
     private companion object {
+        // Lining up beside each other, below each other, and the same space between
+        val ALIGNS = listOf(
+            listOf(
+                Triple(Resources.drawable.ic_editor_objects_left, Resources.string.editors_objects_left, DrawingAlign.LEFT),
+                Triple(Resources.drawable.ic_editor_objects_center, Resources.string.editors_objects_center, DrawingAlign.CENTER),
+                Triple(Resources.drawable.ic_editor_objects_right, Resources.string.editors_objects_right, DrawingAlign.RIGHT)
+            ),
+            listOf(
+                Triple(Resources.drawable.ic_editor_objects_top, Resources.string.editors_objects_top, DrawingAlign.TOP),
+                Triple(Resources.drawable.ic_editor_objects_middle, Resources.string.editors_objects_middle, DrawingAlign.MIDDLE),
+                Triple(Resources.drawable.ic_editor_objects_bottom, Resources.string.editors_objects_bottom, DrawingAlign.BOTTOM)
+            ),
+            listOf(
+                Triple(Resources.drawable.ic_editor_objects_across, Resources.string.editors_objects_across, DrawingAlign.ACROSS),
+                Triple(Resources.drawable.ic_editor_objects_down, Resources.string.editors_objects_down, DrawingAlign.DOWN)
+            )
+        )
+
         val WRAPS = listOf(
             Resources.string.editors_drawing_wrap_inline to DrawingWrap.INLINE,
             Resources.string.editors_drawing_wrap_square to DrawingWrap.SQUARE,
