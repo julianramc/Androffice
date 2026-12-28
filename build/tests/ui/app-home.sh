@@ -153,7 +153,9 @@ NAME="saved.docx"
 adb pull "$SHARED" "$OUT/$NAME" > /dev/null 2>&1
 file_has_text word/document.xml "Pinned"
 
-# A new document in the folder
+# A new document in the folder, which the colors moved under the bar at the bottom
+adb shell input swipe 540 1500 540 900 400
+sleep 2
 tap_text "$FOLDER"
 sleep 3
 tap_desc "New document here"
