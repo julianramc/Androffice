@@ -691,13 +691,16 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - "Volver a abrir" (`ReopenActivity`, en el proceso `:reopen`): termina el proceso del editor y Android vuelve a abrir el documento
   donde iba, con los cambios que tenía (el borrador se guarda antes de preparar la página, porque después el motor ya no responde). Queda un informe en el registro de fallas de la app (`CrashLog.report`) con el paso en
   que se quedó el motor (`EngineSteps`): nombres de funciones y tiempos, nada del documento. La app lo ofrece al volver a entrar.
+- Abrir un PDF ya no lo convierte antes (`IsPlainPdf` en `Document.cpp`): para saber si era un formulario, docbuilder mandaba a x2t a
+  convertir todas sus páginas a un documento, y siempre fallaba al final. En una página con 60.000 palabras eran 77 segundos con el
+  círculo de carga; ahora se mira solo el comienzo del archivo. Puede ser parte de lo que él vio; sin confirmar con su PDF.
 - De paso: los enlaces de un PDF ya no salen en la lista de comentarios (`getComments`).
 - Con la etapa 2 van dos arreglos más de "Editar texto". Las páginas giradas en el archivo (`/Rotate`) quedaban de lado o al revés: el lector
   de `core` da sus objetos como se ven y sdkjs los giraba otra vez (`turnAsInFile`). Y la app compara cómo se ve la página antes y
   después (`page/PageLook.kt`): si algo se movió, desapareció o cambió de color, la deja como estaba y lo dice
   (`eoEngine.leavePage`). Pasa, por ejemplo, con máscaras de transparencia. Pruebas: `tests/pdf-editpage-turned.js`,
   `tests/pdf-editpage-leave.js`, `PageLookTest` y `build/tests/ui/pdf-edit-look.sh`.
-- Pruebas: `tests/pdf-editpage-limits.js`, `tests/pdf-links.js` (motor), `EngineWaitTest`, `EngineStepsTest`, `EditorStateTest` y
+- Pruebas: `tests/pdf-editpage-limits.js`, `tests/pdf-opening.js`, `tests/pdf-links.js` (motor), `EngineWaitTest`, `EngineStepsTest`, `EditorStateTest` y
   `build/tests/ui/pdf-edit-wait.sh`.
 
 ## Fase 8, etapa 2: cómo quedó
