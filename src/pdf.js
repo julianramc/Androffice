@@ -39,6 +39,41 @@ function readPageText() {
 	};
 }
 
+// The text of a page turned in the file ([info]: /Rotate): core's reader here gives its lines as they are
+// seen, the web editor's (WASM) as in the file, where sdkjs looks for them, marks and deletes them.
+// A line: its start, 1 and its direction (or 0: to the right), ascent, descent, width, and its characters.
+function textAsInFile(info, data) {
+	var turned = info && info.eoRotate || 0;
+	if (!turned || !data || !data.length)
+		return data;
+	var width = Math.round(info.W * 254000 / info.Dpi), height = Math.round(info.H * 254000 / info.Dpi);
+	function place(x, y) { return turned === 90 ? [y, height - x] : turned === 180 ? [width - x, height - y] : [width - y, x]; }
+	function direction(x, y) { return turned === 90 ? [y, -x] : turned === 180 ? [-x, -y] : [-y, x]; }
+	var input = new DataView(data.buffer, data.byteOffset, data.length), lines = [], size = 0, pos = 0;
+	while (pos + 25 <= data.length) {
+		var hasDirection = input.getUint8(pos + 8) !== 0, rest = pos + (hasDirection ? 17 : 9);
+		var end = rest + 12 + 12 * input.getInt32(rest + 12, true);
+		if (end > data.length || end <= rest)
+			break;
+		lines.push([pos, hasDirection, rest, end]);
+		size += 17 + end - rest;
+		pos = end;
+	}
+	var result = new Uint8Array(size), output = new DataView(result.buffer), at = 0;
+	lines.forEach(function (line) {
+		var start = place(input.getInt32(line[0], true), input.getInt32(line[0] + 4, true));
+		var way = line[1] ? direction(input.getInt32(line[0] + 9, true), input.getInt32(line[0] + 13, true)) : direction(10000, 0);
+		output.setInt32(at, start[0], true);
+		output.setInt32(at + 4, start[1], true);
+		output.setUint8(at + 8, 1);
+		output.setInt32(at + 9, way[0], true);
+		output.setInt32(at + 13, way[1], true);
+		result.set(data.subarray(line[2], line[3]), at + 17);
+		at += 17 + line[3] - line[2];
+	});
+	return result;
+}
+
 // ---------------------------------------------------------------------------------
 // A canvas for annotations and form fields (CPDFGraphics draws on a browser canvas): paths are
 // collected in canvas pixels and drawn on the engine's graphics in millimeters
@@ -526,11 +561,13 @@ function pdfEngine(api) {
 	var searchMatch = [];
 	viewer.ToSearchResult = function () {
 		searchMatch = (viewer.CurrentSearchNavi || []).map(function (navi) {
-			var points = [];
-			[[navi.X, navi.Y], [navi.X + navi.W, navi.Y], [navi.X + navi.W, navi.Y + navi.H], [navi.X, navi.Y + navi.H]].forEach(function (corner) {
-				var transform = navi.Transform;
-				points.push(transform ? transform.TransformPointX(corner[0], corner[1]) : corner[0],
-					transform ? transform.TransformPointY(corner[0], corner[1]) : corner[1]);
+			// Its line may go in another direction (Ex, Ey), and its page be turned
+			var points = [], turned = rotation(navi.PageNum, false) !== 0, transform = navi.Transform;
+			var ex = navi.Ex === undefined ? 1 : navi.Ex, ey = navi.Ey || 0;
+			[[0, 0], [navi.W, 0], [navi.W, navi.H], [0, navi.H]].forEach(function (corner) {
+				var left = navi.X + corner[0] * ex - corner[1] * ey, top = navi.Y + corner[0] * ey + corner[1] * ex;
+				var x = transform ? transform.TransformPointX(left, top) : left, y = transform ? transform.TransformPointY(left, top) : top;
+				points = points.concat(turned ? fromPage(navi.PageNum, x / PT_TO_MM, y / PT_TO_MM) : [x, y]);
 			});
 			return { "page": navi.PageNum, "points": points };
 		});
@@ -974,6 +1011,11 @@ function pdfEngine(api) {
 	// ---------------------------------------------------------------------------------
 	// Input, as CHtmlPage's mouse handlers pass it on (without the browser parts)
 
+	var readText = viewer.file.getText;
+	viewer.file.getText = function (originIndex) {
+		var info = this.pages.filter(function (page) { return page.originIndex === originIndex; })[0];
+		return textAsInFile(info, readText.call(this, originIndex));
+	};
 	// The text of a page, which the viewer reads for the pages it paints
 	function loadText(page) {
 		var info = viewer.file.pages[page];
