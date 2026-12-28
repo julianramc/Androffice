@@ -31,6 +31,10 @@ sleep 1
 tap_text "Create the vault"
 wait_for 'text="Contract.docx"' 30
 expect 'text="The document is still where it was too. Delete it there?"'
+U=$(adb shell stat -c %u /data/data/$PACKAGE | tr -d '\r'); P=/storage/emulated/0/Documents
+adb shell appops get $PACKAGE MANAGE_EXTERNAL_STORAGE
+adb shell "su $U sh -c 'id; ls -la $P; test -r $P/Contract.docx && echo reads; test -w $P/Contract.docx && echo writes; test -w $P && echo writes-folder; echo >> $P/x.txt && echo makes; rm $P/x.txt && echo deletes; cat $P/Contract.docx | wc -c'"
+adb logcat -d | grep -i -E "vault|MediaProvider|$PACKAGE" | tail -30 | cut -c1-240
 tap_text "Delete"
 sleep 3
 adb shell ls "$OUTSIDE" 2> /dev/null | grep -q Contract && fail "the document is still outside"
