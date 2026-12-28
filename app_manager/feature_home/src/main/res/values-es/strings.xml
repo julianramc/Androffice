@@ -65,4 +65,9 @@
     <string name="home_template_pitch">Presentar un proyecto</string>
     <string name="home_template_lesson">Exposición</string>
     <string name="home_template_results">Resultados</string>
+    <string name="home_more">Más</string>
+    <string name="home_document_pinned">Fijado</string>
+    <string name="home_document_pin">Fijar aquí</string>
+    <string name="home_document_unpin">Quitar de fijados</string>
+    <string name="home_document_icon">Poner en la pantalla del celular</string>
 </resources>

@@ -1268,4 +1268,6 @@ In online mode, use real-time co-editing features of Euro-Office to work on docu
     <string name="incoming_discard">Don\'t save</string>
     <string name="incoming_saved">Saved</string>
     <string name="incoming_save_failed">It couldn\'t be saved there. Choose another folder.</string>
+    <string name="widget_description">Scan, start a document or go on with the ones you left</string>
+    <string name="widget_sheet">Sheet</string>
 </resources>

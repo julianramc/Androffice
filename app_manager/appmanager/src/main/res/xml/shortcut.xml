@@ -1,6 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--suppress AndroidDomInspection -->
+<!-- The launcher shows the first four or five, the first one nearest to the icon -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutId="scan"
+        android:shortcutShortLabel="@string/home_scan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="lib.ocr.scan.ui.ScanActivity"
+            android:targetPackage="app.androffice.documents">
+            <extra
+                android:name="camera"
+                android:value="true" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
     <shortcut
         android:enabled="true"
         android:icon="@drawable/ic_type_document_row"
@@ -30,6 +47,18 @@
                 android:name="create_type"
                 android:value="xlsx" />
         </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_templates"
+        android:shortcutId="templates"
+        android:shortcutShortLabel="@string/home_templates">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="lib.home.ui.TemplatesActivity"
+            android:targetPackage="app.androffice.documents" />
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
 

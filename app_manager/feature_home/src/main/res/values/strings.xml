@@ -65,4 +65,9 @@
     <string name="home_template_pitch">Project pitch</string>
     <string name="home_template_lesson">Lesson</string>
     <string name="home_template_results">Results</string>
+    <string name="home_more">More</string>
+    <string name="home_document_pinned">Pinned</string>
+    <string name="home_document_pin">Pin here</string>
+    <string name="home_document_unpin">Unpin</string>
+    <string name="home_document_icon">Add to the phone\'s home screen</string>
 </resources>

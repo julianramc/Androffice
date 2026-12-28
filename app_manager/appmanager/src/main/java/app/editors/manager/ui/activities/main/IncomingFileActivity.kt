@@ -30,6 +30,7 @@ import app.editors.manager.managers.tools.RenamedDocument
 import app.editors.manager.managers.utils.EditorsUtils
 import app.editors.manager.ui.activities.base.BaseAppActivity
 import app.editors.manager.ui.fragments.main.CloudRecents
+import app.editors.manager.ui.widgets.HomeWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -305,6 +306,8 @@ class IncomingFileActivity : BaseAppActivity() {
         val renamed = RenamedDocument.of(result)
         lifecycleScope.launch {
             renamed?.follow(applicationContext, appComponent.recentDataSource)
+            // Its cover may be another one
+            HomeWidget.update(applicationContext)
             val target = original
             val isWritten = changed != null && target != null && write(changed, target)
             unsaved = ArrayList(listOfNotNull(changed.takeUnless { isWritten }) + copies)

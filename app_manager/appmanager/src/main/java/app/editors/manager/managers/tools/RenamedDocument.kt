@@ -10,6 +10,7 @@ import app.documents.core.model.cloud.Recent
 import app.editors.manager.ui.fragments.main.CloudRecents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import lib.home.engine.PinnedDocuments
 import lib.toolkit.base.managers.covers.DocumentCovers
 import lib.toolkit.base.managers.utils.EditorsContract
 import java.io.File
@@ -19,6 +20,7 @@ class RenamedDocument private constructor(private val from: String, private val 
 
     suspend fun follow(context: Context, recents: RecentDataSource) = withContext(Dispatchers.IO) {
         runCatching {
+            PinnedDocuments(context).follow(from, to.toString())
             val addresses = DocumentCovers.addresses(context)
             val file = addresses.path(to.toString())?.let(::File)
             val old = addresses.path(from)

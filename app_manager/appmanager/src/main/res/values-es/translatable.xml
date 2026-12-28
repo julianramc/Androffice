@@ -1060,4 +1060,6 @@
     <string name="incoming_discard">No guardar</string>
     <string name="incoming_saved">Guardado</string>
     <string name="incoming_save_failed">No se pudo guardar ahí. Elige otra carpeta.</string>
+    <string name="widget_description">Escanea, empieza un documento o sigue con los que dejaste</string>
+    <string name="widget_sheet">Hoja</string>
 </resources>

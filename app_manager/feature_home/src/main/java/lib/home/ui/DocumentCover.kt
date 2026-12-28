@@ -41,14 +41,18 @@ internal val DocumentKind.icon: Int
         else -> R.drawable.ic_home_docs
     }
 
+/** Null for what no editor of its own opens. */
+val DocumentKind.accent: Accent?
+    get() = when (this) {
+        DocumentKind.DOCS -> Accent.DOCS
+        DocumentKind.CELLS -> Accent.CELLS
+        DocumentKind.SLIDES -> Accent.SLIDES
+        DocumentKind.PDF -> Accent.PDF
+        DocumentKind.OTHER -> null
+    }
+
 @Composable
-internal fun DocumentKind.color(): Color = when (this) {
-    DocumentKind.DOCS -> Accent.DOCS
-    DocumentKind.CELLS -> Accent.CELLS
-    DocumentKind.SLIDES -> Accent.SLIDES
-    DocumentKind.PDF -> Accent.PDF
-    DocumentKind.OTHER -> null
-}?.color(MaterialTheme.colors.isLight) ?: MaterialTheme.colors.onSurface
+internal fun DocumentKind.color(): Color = accent?.color(MaterialTheme.colors.isLight) ?: MaterialTheme.colors.onSurface
 
 /**
  * The first page of a document, or its kind while there is no picture of it. [version]: when it

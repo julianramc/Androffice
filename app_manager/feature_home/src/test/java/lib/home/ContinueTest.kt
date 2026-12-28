@@ -25,4 +25,18 @@ class ContinueTest {
     fun `there are only a few`() {
         assertEquals(10, continueWith((1..50).map { opened("/$it.docx", it.toLong()) }) { it }.size)
     }
+
+    @Test
+    fun `the pinned ones are always there, and first`() {
+        val many = (1..50).map { opened("/$it.docx", it.toLong()) }
+        val documents = continueWith(many, pinned = setOf("/3.docx", "/50.docx", "/gone.docx")) { it }
+        assertEquals(listOf("/50.docx", "/3.docx", "/49.docx"), documents.take(3).map { it.address })
+        assertEquals(10, documents.size)
+    }
+
+    @Test
+    fun `more pinned than there are places are all there`() {
+        val many = (1..15).map { opened("/$it.docx", it.toLong()) }
+        assertEquals(15, continueWith(many, pinned = many.map { it.address }.toSet()) { it }.size)
+    }
 }

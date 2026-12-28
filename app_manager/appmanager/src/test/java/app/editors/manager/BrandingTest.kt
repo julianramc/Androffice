@@ -20,7 +20,7 @@ class BrandingTest {
     @Test
     fun `launcher shortcuts open this app`() {
         val packages = values("src/main/res/xml/shortcut.xml", "targetPackage=\"([^\"]+)\"")
-        assertEquals(List(3) { BuildConfig.APPLICATION_ID }, packages)
+        assertEquals(List(5) { BuildConfig.APPLICATION_ID }, packages)
     }
 
     @Test

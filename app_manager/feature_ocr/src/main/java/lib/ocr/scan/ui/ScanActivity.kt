@@ -112,7 +112,7 @@ class ScanActivity : AppCompatActivity() {
 
     companion object {
         private const val PDF = "application/pdf"
-        private const val EXTRA_CAMERA = "camera"
+        const val EXTRA_CAMERA = "camera"
 
         /** With [camera], the camera opens at once. */
         fun show(context: Context, camera: Boolean = true) =

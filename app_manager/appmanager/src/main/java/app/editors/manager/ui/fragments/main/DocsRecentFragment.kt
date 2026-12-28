@@ -16,6 +16,7 @@ import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
 import app.documents.core.model.cloud.Recent
@@ -41,17 +42,24 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.editors.manager.ui.widgets.HomeWidget
+import lib.compose.ui.theme.Accent
+import lib.home.DocumentKind
 import lib.home.PinnedFolders
 import lib.home.Template
+import lib.home.engine.CoverPictures
+import lib.home.engine.PinnedDocuments
 import lib.home.engine.PinnedFolderStore
 import lib.home.ui.FolderActivity
 import lib.home.ui.HomeAction
 import lib.home.ui.HomeListener
 import lib.home.ui.TemplatesActivity
 import lib.home.ui.WorkItem
+import lib.home.ui.accent
 import lib.ocr.scan.ui.ScanActivity
 import lib.pdftools.ui.PdfToolsActivity
 import lib.toolkit.base.managers.covers.DocumentCovers
+import lib.toolkit.base.managers.tools.DocumentShortcuts
 import lib.toolkit.base.managers.tools.LocalContentTools
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.FileUtils.toByteArray
@@ -218,6 +226,7 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
         loadingHome = viewLifecycleOwner.lifecycleScope.launch {
             val home = HomeDocuments(requireContext(), presenter.recentDataSource).read()
             header.show(home.copy(hasRecent = adapter?.isEmpty() == false))
+            HomeWidget.update(requireContext())
             if (hasNewCovers) adapter?.run { notifyItemRangeChanged(0, itemCount) }
         }
     }
@@ -229,6 +238,19 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
                 if (recent != null) presenter.openRecent(recent, EditType.Edit())
                 else IncomingFileActivity.show(requireContext(), Uri.parse(document.address))
             }
+        }
+    }
+
+    override fun onPin(document: WorkItem, pinned: Boolean) {
+        PinnedDocuments(requireContext()).set(document.address, pinned)
+        showHome()
+    }
+
+    override fun onIcon(document: WorkItem) {
+        val context = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val picture = CoverPictures.get(context).of(document.address, document.name)
+            DocumentShortcuts(context).pin(document.address, document.name, picture, (DocumentKind.of(document.name).accent ?: Accent.DOCS).color(isLight = true).toArgb())
         }
     }
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget of the phone's home screen -->
+<resources>
+    <color name="widget_background">#F7F8FA</color>
+    <color name="widget_button">#E8EDF5</color>
+    <color name="widget_accent">#1D5FBF</color>
+    <color name="widget_text">#1F2937</color>
+    <color name="widget_page">#FFFFFF</color>
+</resources>

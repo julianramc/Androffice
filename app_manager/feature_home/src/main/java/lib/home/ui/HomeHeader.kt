@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -55,7 +56,17 @@ import lib.home.R
 import lib.home.Template
 
 /** A document to go on with; [page] of [pages] is where it was left, 0 where that's not known. */
-data class WorkItem(val address: String, val name: String, val openedAt: Long, val page: Int = 0, val pages: Int = 0, val coverAt: Long = 0)
+data class WorkItem(
+    val address: String,
+    val name: String,
+    val openedAt: Long,
+    val page: Int = 0,
+    val pages: Int = 0,
+    val coverAt: Long = 0,
+    val isPinned: Boolean = false,
+    /** Whether the phone's home screen can have an icon of it. */
+    val canBeIcon: Boolean = false
+)
 
 data class HomeState(
     val documents: List<WorkItem> = emptyList(),
@@ -68,6 +79,8 @@ enum class HomeAction { DOCUMENT, SPREADSHEET, PRESENTATION, SCAN, PDF_TOOLS, OP
 
 interface HomeListener {
     fun onDocument(document: WorkItem)
+    fun onPin(document: WorkItem, pinned: Boolean)
+    fun onIcon(document: WorkItem)
     fun onAction(action: HomeAction)
     fun onTemplate(template: Template)
     fun onTemplates()
@@ -84,7 +97,7 @@ fun HomeHeader(state: HomeState, listener: HomeListener) {
         if (state.documents.isNotEmpty()) {
             Title(R.string.home_continue)
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(state.documents, key = { it.address }) { DocumentCard(it) { listener.onDocument(it) } }
+                items(state.documents, key = { it.address }) { DocumentCard(it, listener) }
             }
         } else {
             Text(
@@ -149,8 +162,10 @@ private fun Title(text: Int, action: Int? = null, onAction: () -> Unit = {}) = R
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DocumentCard(document: WorkItem, onOpen: () -> Unit) {
+private fun DocumentCard(document: WorkItem, listener: HomeListener) {
+    var isMenuShown by remember { mutableStateOf(false) }
     val kind = DocumentKind.of(document.name)
     val hasPlace = document.page > 0 && document.pages > 1
     val place = if (hasPlace) stringResource(R.string.home_page_of, document.page, document.pages) else ago(document.openedAt)
@@ -158,15 +173,26 @@ private fun DocumentCard(document: WorkItem, onOpen: () -> Unit) {
         modifier = Modifier
             .width(132.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onOpen)
+            .combinedClickable(
+                role = Role.Button, onLongClickLabel = stringResource(R.string.home_more), onLongClick = { isMenuShown = true }, onClick = { listener.onDocument(document) }
+            )
     ) {
-        DocumentCover(
-            address = document.address,
-            name = document.name,
-            kind = kind,
-            version = document.coverAt,
-            modifier = Modifier.width(132.dp).height(168.dp)
-        )
+        Box {
+            DocumentCover(
+                address = document.address,
+                name = document.name,
+                kind = kind,
+                version = document.coverAt,
+                modifier = Modifier.width(132.dp).height(168.dp)
+            )
+            if (document.isPinned) Icon(
+                painter = painterResource(R.drawable.ic_home_pin),
+                contentDescription = stringResource(R.string.home_document_pinned),
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(12.dp)).background(kind.color()).padding(4.dp).size(16.dp),
+                tint = Color.White
+            )
+        }
+        DocumentMenu(document, listener, isMenuShown) { isMenuShown = false }
         // Kept also where there is none, so that the cards' names are level
         LinearProgressIndicator(
             progress = if (hasPlace) document.page.toFloat() / document.pages else 0f,
@@ -190,6 +216,20 @@ private fun DocumentCard(document: WorkItem, onOpen: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colors.colorTextSecondary
         )
+    }
+}
+
+@Composable
+private fun DocumentMenu(document: WorkItem, listener: HomeListener, isShown: Boolean, onClose: () -> Unit) {
+    DropdownMenu(expanded = isShown, onDismissRequest = onClose) {
+        DropdownMenuItem(onClick = {
+            onClose()
+            listener.onPin(document, !document.isPinned)
+        }) { Text(stringResource(if (document.isPinned) R.string.home_document_unpin else R.string.home_document_pin)) }
+        if (document.canBeIcon) DropdownMenuItem(onClick = {
+            onClose()
+            listener.onIcon(document)
+        }) { Text(stringResource(R.string.home_document_icon)) }
     }
 }
 
