@@ -21,7 +21,7 @@ shot cells-tools-help
 adb shell input keyevent ESCAPE
 adb shell input keyevent ESCAPE
 sleep 1
-tap_tool "Sum"
+tap_tool "Sum and more"
 sleep 1
 tap_text "Functions"
 sleep 3
