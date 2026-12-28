@@ -769,7 +769,8 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
   (`SlideOutline.kt`, `eoEngine` en `slides.js`), y cada modelo dice si cabe en la memoria del celular (`PhoneMemory.kt`).
 - Dictar (`gbase/dictation/`, `ui/speech/`): solo con el reconocedor de Android que funciona sin internet; si el celular no lo tiene, lo
   dice y no dicta. Entiende signos y órdenes por su nombre ("punto y aparte", "borra eso"). Pide el permiso del micrófono la primera vez.
-  El ícono de la app tiene el acceso directo "Nota dictada".
+  El ícono de la app tiene el acceso directo "Nota dictada": crea un documento con la fecha y la hora en el nombre (`NoteName.kt`) y
+  empieza a dictar. La primera vez, Android puede ofrecer bajar el idioma para oírlo sin internet.
 - Firmar con certificado (`feature_pdf_tools/.../sign/`): PAdES básico con un archivo .p12 o .pfx, hecho en el celular con el PDFBox que ya
   estaba; ni el certificado ni su clave se guardan. No lleva sello de tiempo ni comprueba con la entidad que lo emitió: las dos cosas
   piden internet. En "Firmar un PDF", uno ya firmado dice quién lo firmó y si lo cambiaron después (`SignatureCheck.kt`).
