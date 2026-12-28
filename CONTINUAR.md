@@ -40,6 +40,8 @@ Actualiza la sección "Estado" al terminar cada paso.
     borra y los cambios a la vista antes de aplicarlos. Falta que la pruebe en el celular, sobre todo la GPU.
   - [ ] Subfase 7, PDF: el Bloque 3 de su plan (ver "Fase 7, PDF: cómo quedó"). El 27 dic 2026 pidió seguir "con lo que falta", o
     sea este bloque y después el 4 (Releases). Falta que lo pruebe en el celular.
+  - [ ] Subfase 11, Releases: el Bloque 4 de su plan (ver "Fase 7, Releases: cómo quedó"). Falta su sí para publicar el primero, y que
+    decida si `main` se pone al día.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -56,6 +58,8 @@ La IA (encima de la voz) está en las ramas `fase-7-ia` (raíz), `fase-7-ia-app`
 (`editors-android`); el motor sigue en `fase-7-voz-motor`.
 El PDF (encima de la IA) está en las ramas `fase-7-pdf` (raíz), `fase-7-pdf-app` (`documents-app-android`) y `fase-7-pdf-editores`
 (`editors-android`); el motor sigue en `fase-7-voz-motor`.
+Los Releases (encima del PDF) están en las ramas `fase-7-releases` (raíz) y `fase-7-releases-app` (`documents-app-android`); el editor
+sigue en `fase-7-pdf-editores` y el motor en `fase-7-voz-motor`.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -565,3 +569,27 @@ De paso, dos fallas de las hojas que ya venían de antes:
 `build/tests/ui/files`, todos hechos para la prueba: una foto acostada con una ubicación inventada, una cuenta y dos PDF cuya contraseña
 es "abc", uno de ellos con límites del autor. Desde aquí GitHub corre las pruebas de lógica de todos los módulos: antes solo corría las
 de los editores, y las demás se corrían en el PC.
+
+## Fase 7, Releases: cómo quedó
+
+El Bloque 4 del plan del usuario. Publicar lo ve cualquiera: ningún Release sale sin que él lo pida.
+
+1. **Versión final de la app** (`assembleRelease`): R8 quita el código que no se usa, pero no cambia los nombres (`proguard-rules.pro`):
+   el código es público y así los informes de fallas se entienden. Lleva la misma firma fija y el mismo identificador que los APK de
+   prueba, o sea que se instala encima sin perder nada. Sin la llave, el APK sale sin firmar y no se publica.
+2. **`.github/workflows/release.yml`**: con una etiqueta `v<VERSION>` o a mano. Revisa que esa versión no esté publicada, corre las
+   pruebas unitarias, arma la versión final, corre con ella todas las pruebas de pantalla y solo entonces publica. El APK que se
+   publica es el `arm64-v8a`, con su suma SHA-256; el `x86_64` se arma nada más para probar en el celular simulado.
+3. **`build/scripts/publish-release.sh`**: arma el Release (notas en español e inglés; alfa, beta y rc quedan como versión previa). Sus
+   pruebas (`build/tests/scripts/test_publish_release.py`) usan un `gh` de mentira y no publican nada.
+4. La invitación a calificar la app solo sale si se instaló desde Google Play; Androffice no está allá.
+
+**Cómo publicar:**
+1. Cambia el número en `VERSION` (la primera puede ser la `0.1.0-alpha.1` que ya dice). Una versión se publica una sola vez.
+2. En GitHub: Actions > Release > Run workflow, en la rama que se va a publicar. Con "Dejarlo en borrador" solo lo ve el dueño, hasta
+   que lo publique. GitHub muestra ese botón cuando `release.yml` ya está en `main`; mientras tanto solo sirve la etiqueta:
+   `git tag v0.1.0-alpha.1 && git push androffice v0.1.0-alpha.1`.
+3. Necesita el secreto `ANDROFFICE_SIGNING_PASSWORD`, el mismo de los APK de prueba. No va en el repositorio ni en los registros.
+
+**Pruebas:** los guiones, en `build/tests/scripts` (18 pruebas). La versión final se probó con la rama `pruebas/release`, que corre lo
+mismo que un Release sin publicarlo.
