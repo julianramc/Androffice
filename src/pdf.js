@@ -1402,12 +1402,19 @@ function pdfEngine(api) {
 	};
 	var SCAN_BINARY = 2;
 	// Why the last page wasn't made editable, "" if it was: "unreadable" (its file doesn't tell which
-	// letters its text has), "slow" (it takes longer than EDIT_PAGE_MS) or "failed"
-	var editPageProblem = "";
+	// letters its text has), "slow" (it takes longer than EDIT_PAGE_MS), "failed" or "changed" (leavePage)
+	var editPageProblem = "", leavePage = null;
 	engine["editPageProblem"] = function () { return editPageProblem; };
+	// Right after editPage: the page goes back to how it was, as if it hadn't been made editable
+	// (the app saw that it looks different, see PageLook)
+	engine["leavePage"] = function () {
+		if (leavePage)
+			leavePage();
+	};
 	engine["editPage"] = function (page, limitMs) {
 		finishComposing();
 		editPageProblem = "";
+		leavePage = null;
 		if (!engine["canEditPage"](page))
 			return;
 		viewer.currentPage = page;
@@ -1447,10 +1454,23 @@ function pdfEngine(api) {
 				ids.m_bTurnOff = records[2];
 			}
 		}
+		// Not by undoing: that goes back change by change, and a page can have too many
+		function leave() {
+			while (history.Index > step)
+				history.Remove_LastPoint();
+			var drawings = doc.GetPageInfo(page).drawings;
+			drawings.length = 0;
+			before.forEach(function (drawing) { drawings.push(drawing); });
+			viewer.file.pages[page].isRecognized = false;
+			api.embeddedFontsMap = fonts && JSON.parse(fonts);
+			doc.UpdateInterface();
+			state["dirtyPages"][page] = true;
+		}
 		try {
 			attempt(function () {
 				api.asc_EditPage();
 				scanned = (doc.GetPageInfo(page).drawings || []).filter(function (drawing) { return before.indexOf(drawing) < 0; });
+				turnAsInFile(page, scanned);
 				if (isUnreadable(scanned))
 					editPageProblem = "unreadable";
 				else
@@ -1466,27 +1486,46 @@ function pdfEngine(api) {
 			// Laid out now and not as the page is drawn: what takes too long or fails is known
 			// while the page can still be left as it was
 			attempt(function () { scanned.forEach(function (drawing) { drawing.Recalculate(); }); });
-			if (editPageProblem) {
-				// Not by undoing: that goes back change by change, and a page can have too many
-				while (history.Index > step)
-					history.Remove_LastPoint();
-				var drawings = doc.GetPageInfo(page).drawings;
-				drawings.length = 0;
-				before.forEach(function (drawing) { drawings.push(drawing); });
-				viewer.file.pages[page].isRecognized = false;
-				api.embeddedFontsMap = fonts && JSON.parse(fonts);
-				doc.UpdateInterface();
-			}
+			if (editPageProblem)
+				leave();
+			else
+				leavePage = function () {
+					leavePage = null;
+					// Not once something else was done
+					if (history.Index !== done || engine["canEditPage"](page))
+						return;
+					leave();
+					editPageProblem = "changed";
+				};
 		} finally {
 			delete api.pre_Paste;
 			viewer.thumbnails = null;
 			file["scanPage"] = scanPage;
 			pageRead = null;
 		}
+		var done = history.Index;
 		state["dirtyPages"][page] = true;
 		if (editPageProblem === "failed")
 			throw error;
 	};
+	// Core's reader here gives the objects of a turned page (/Rotate) as it is seen; the web editor's
+	// (WASM) as in the file, where sdkjs puts them and turns the page after (see layout)
+	function turnAsInFile(page, drawings) {
+		var turned = viewer.file.pages[page].eoRotate || 0, size = pageSize(page, true);
+		if (!turned)
+			return;
+		drawings.forEach(function (drawing) {
+			var xfrm = drawing.getXfrm();
+			if (!xfrm)
+				return;
+			var x = xfrm.offX + xfrm.extX / 2, y = xfrm.offY + xfrm.extY / 2;
+			var center = turned === 90 ? [y, size[1] - x] : turned === 180 ? [size[0] - x, size[1] - y] : [size[0] - y, x];
+			var full = 2 * Math.PI, rotation = (((xfrm.rot || 0) - turned * Math.PI / 180) % full + full) % full;
+			xfrm.setOffX(center[0] - xfrm.extX / 2);
+			xfrm.setOffY(center[1] - xfrm.extY / 2);
+			xfrm.setRot(rotation);
+		});
+	}
 	// Runs action, stopped (TOO_SLOW is thrown) if it goes on after end: checked as objects are
 	// read and their text is read and laid out, what a page with too much in it repeats. Nothing
 	// else can stop the engine's thread, and the whole app waits for it. A paragraph whose lines
