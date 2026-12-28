@@ -24,12 +24,16 @@ t.run("clears the marks", function () {
 });
 t.run("applies them", function () {
 	eoEngine.redactText(word, false, false);
-	eoEngine.redactArea(0, 20, 20, 80, 40);
+	// The title, as it's seen on the page (mm)
+	t.eq("the title is there", count("CERTIFICADO"), 1);
+	eoEngine.redactArea(0, 20, 17, 95, 28);
 	eoEngine.applyRedactions();
 	t.noError("applied");
 	t.eq("no marks left", t.state().pdf.redactions, 0);
 	t.eq("deleted", eoEngine.isRedacted(), true);
 	t.eq("the word is gone", count(word), 0);
+	t.eq("the title too", count("CERTIFICADO"), 0);
+	t.ok("and nothing else", count("Nombre") > 0);
 });
 t.run("undoes and does again", function () {
 	eoEngine.undo();
