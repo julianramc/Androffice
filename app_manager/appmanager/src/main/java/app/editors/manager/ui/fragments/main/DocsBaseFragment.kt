@@ -34,9 +34,11 @@ import app.documents.core.network.manager.models.explorer.Security
 import app.documents.core.providers.BaseFileProvider
 import app.editors.manager.R
 import app.editors.manager.app.accountOnline
+import app.editors.manager.app.appComponent
 import app.editors.manager.managers.tools.ActionMenuAdapter
 import app.editors.manager.managers.tools.ActionMenuItem
 import app.editors.manager.managers.tools.ActionMenuItemsFactory
+import app.editors.manager.managers.tools.RenamedDocument
 import app.editors.manager.mvp.models.states.OperationsState
 import app.editors.manager.mvp.presenters.main.DocsBasePresenter
 import app.editors.manager.mvp.presenters.main.PickerMode
@@ -164,12 +166,22 @@ abstract class DocsBaseFragment : ListFragment(), DocsBaseView, BaseAdapter.OnIt
                 if (data.getBooleanExtra(EXTRA_IS_MODIFIED, false)) {
                     presenter.updateDocument(uri = uri)
                 }
+                RenamedDocument.of(data)?.let { renamed ->
+                    lifecycleScope.launch {
+                        renamed.follow(requireContext().applicationContext, requireContext().appComponent.recentDataSource)
+                        onDocumentRenamed()
+                    }
+                }
             }
 
             EditorsContract.RESULT_FAILED_OPEN -> {
                 showSnackBar(R.string.errors_open_document)
             }
         }
+    }
+
+    protected open fun onDocumentRenamed() {
+        presenter.refresh()
     }
 
     @SuppressLint("MissingPermission")

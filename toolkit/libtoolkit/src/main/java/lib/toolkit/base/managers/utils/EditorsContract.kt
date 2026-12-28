@@ -81,6 +81,8 @@ object EditorsContract {
     const val SHARE_CLASSNAME = "app.editors.manager.ui.activities.main.ShareActivity"
 
     const val EXTRA_IS_MODIFIED = "EXTRA_IS_MODIFIED"
+    /** The address the document had before it was renamed in the editor (String); the result's data has the one of now. */
+    const val EXTRA_RENAMED_FROM = "EXTRA_RENAMED_FROM"
     /** Copies of the document the editor saved (ArrayList<Uri>), to add to the document's folder. */
     const val EXTRA_SAVED_FILES = "EXTRA_SAVED_FILES"
     const val EXTRA_IS_REFRESH = "EXTRA_IS_REFRESH"

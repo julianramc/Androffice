@@ -160,6 +160,14 @@ class CloudRecents(context: Context) {
         write(before, after)
     }
 
+    /** The document [from] is now [to], after renaming it in the editor. */
+    fun renamed(from: Uri, to: Uri, name: String) {
+        val before = read()
+        if (before.entries.none { it.uri == from.toString() }) return
+        keepAccess(to)
+        write(before, before.renamed(from.toString(), to.toString(), name))
+    }
+
     fun remove(uri: Uri) {
         val before = read()
         write(before, before.removed(uri.toString()))

@@ -54,6 +54,13 @@ class RecentCloudFiles(entries: List<Entry> = emptyList(), private val max: Int 
         return RecentCloudFiles(listOf(entry) + entries.filter { it.uri != uri }, max)
     }
 
+    /** The document [from] is now at [to] with another name; nothing changes if it isn't listed. */
+    fun renamed(from: String, to: String, name: String): RecentCloudFiles {
+        val place = entries.firstOrNull { it.uri == from } ?: return this
+        val kept = opened(to, name, place.time).entries.first()
+        return RecentCloudFiles(entries.filter { it.uri != to || it === place }.map { if (it === place) kept else it }, max)
+    }
+
     fun removed(uri: String) = RecentCloudFiles(entries.filter { it.uri != uri }, max)
 
     fun encode(): String = entries.joinToString("\n") { "${it.time}\t${it.uri}\t${it.name}" }

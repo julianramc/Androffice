@@ -200,6 +200,8 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
         if (header.isShown) presenter.getRecentFiles()
     }
 
+    override fun onDocumentRenamed() = presenter.getRecentFiles()
+
     override fun onPause() {
         covers.stopWatching()
         super.onPause()

@@ -95,4 +95,14 @@ class CloudDocumentsTest {
         val recents = RecentCloudFiles().opened("content://a/1\nx", "Uno.docx", 1)
         assertTrue(recents.entries.isEmpty())
     }
+
+    @Test
+    fun `a renamed document stays in its place with its time`() {
+        val files = RecentCloudFiles().opened("content://a/1", "Old.docx", 10).opened("content://a/2", "Other.docx", 20)
+        val renamed = files.renamed("content://a/1", "content://a/3", "New.docx")
+        assertEquals(listOf("Other.docx", "New.docx"), renamed.entries.map { it.name })
+        assertEquals(RecentCloudFiles.Entry("content://a/3", "New.docx", 10), renamed.entries.last())
+        // One that isn't listed doesn't get in
+        assertEquals(files.entries, files.renamed("content://a/9", "content://a/3", "New.docx").entries)
+    }
 }

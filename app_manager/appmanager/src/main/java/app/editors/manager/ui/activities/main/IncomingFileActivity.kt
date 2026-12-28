@@ -26,6 +26,7 @@ import app.documents.core.model.cloud.Recent
 import app.editors.manager.R
 import app.editors.manager.app.App
 import app.editors.manager.app.appComponent
+import app.editors.manager.managers.tools.RenamedDocument
 import app.editors.manager.managers.utils.EditorsUtils
 import app.editors.manager.ui.activities.base.BaseAppActivity
 import app.editors.manager.ui.fragments.main.CloudRecents
@@ -301,7 +302,9 @@ class IncomingFileActivity : BaseAppActivity() {
         val copies = result?.let {
             IntentCompat.getParcelableArrayListExtra(it, EditorsContract.EXTRA_SAVED_FILES, Uri::class.java)
         }.orEmpty()
+        val renamed = RenamedDocument.of(result)
         lifecycleScope.launch {
+            renamed?.follow(applicationContext, appComponent.recentDataSource)
             val target = original
             val isWritten = changed != null && target != null && write(changed, target)
             unsaved = ArrayList(listOfNotNull(changed.takeUnless { isWritten }) + copies)
