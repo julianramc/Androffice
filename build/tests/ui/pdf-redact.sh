@@ -16,13 +16,14 @@ adb shell input text "Nombre"
 tap_text "Mark"
 wait_for 'text="[0-9]+ marks. They can still be read' 20
 shot pdf-redact-marked
+[ -z "$(center 'content-desc="Edit text"')" ] || fail "the tools are over its bar"
 # Leaving asks what to do with what is only marked
 adb shell input keyevent BACK
-wait_for 'text="What is marked can still be read. Black it out now?"' 10
+wait_for 'text="What is marked can still be read. Black it out now."' 10
 tap_text "Cancel"
 sleep 1
 tap_text "Black out"
-wait_for 'text="Black out what is marked?"' 10
+wait_for 'text="Black out what is marked."' 10
 shot pdf-redact-question
 adb shell input tap $(screen | grep -F 'text="Black out"' | tail -1 | center_of)
 sleep 6
