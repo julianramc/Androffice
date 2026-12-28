@@ -2,7 +2,9 @@ package lib.editors.gbase.keyboard
 
 import android.view.KeyEvent.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeysTest {
@@ -154,5 +156,18 @@ class KeysTest {
     fun `F4 fixes the reference being typed`() {
         assertEquals(CellKey.FIX, cellKeyOf(KeyPress(KEYCODE_F4, null, ctrl = false, shift = false, alt = false), overCell = true))
         assertNull(cellKeyOf(KeyPress(KEYCODE_F4, null, ctrl = false, shift = false, alt = true), overCell = false))
+    }
+
+    @Test
+    fun `characters are for the document, whatever has the focus`() {
+        assertTrue(KeyPress(KEYCODE_A, 'a').writes())
+        assertTrue(KeyPress(KEYCODE_SEMICOLON, 'Ñ', shift = true).writes())
+        // A button's own keys, and shortcuts
+        assertFalse(KeyPress(KEYCODE_SPACE, ' ').writes())
+        assertFalse(KeyPress(KEYCODE_ENTER, '\n').writes())
+        assertFalse(KeyPress(KEYCODE_TAB, '\t').writes())
+        assertFalse(KeyPress(KEYCODE_DPAD_LEFT).writes())
+        assertFalse(KeyPress(KEYCODE_S, 's', ctrl = true).writes())
+        assertFalse(KeyPress(KEYCODE_Q, 'q', alt = true).writes())
     }
 }

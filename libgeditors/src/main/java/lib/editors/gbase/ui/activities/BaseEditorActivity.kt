@@ -111,6 +111,7 @@ import lib.editors.gbase.ink.PenFilter
 import lib.editors.gbase.keyboard.Shortcut
 import lib.editors.gbase.keyboard.press
 import lib.editors.gbase.keyboard.shortcutOf
+import lib.editors.gbase.keyboard.writes
 import lib.editors.gbase.menu.MenuPlace
 import lib.editors.gbase.menu.cellMenu
 import lib.editors.gbase.menu.textMenu
@@ -310,6 +311,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         setResult(EditorsContract.RESULT_FAILED_OPEN)
+
+        // The first key after touching the screen: with nothing in focus it would go to the first
+        // button, the one that leaves
+        window.decorView.viewTreeObserver.addOnTouchModeChangeListener { isTouched -> if (!isTouched && currentFocus == null) focusDocument() }
 
         watchEngine()
         sideLayout = sideStrips
@@ -1056,8 +1061,15 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // handled by the document and sheet views.
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN && shortcut(event)) return true
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (shortcut(event)) return true
+            if (editing && currentFocus !is EditText && event.press().writes()) focusDocument()
+        }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun focusDocument() {
+        if (document != null) (if (isSpreadsheet) sheetView else documentView).requestFocus()
     }
 
     private fun shortcut(event: KeyEvent): Boolean {
