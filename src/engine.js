@@ -2338,6 +2338,51 @@ window["eoStartEngine"] = function () {
 		logicDocument.OnMouseUp(e, endX, endY, endPage);
 	};
 
+	// Dragging text and pictures: where in the text they go at a point of a page (mm)
+	function nearestText(page, x, y) {
+		if (isPresentation && page !== logicDocument.CurPage)
+			api.WordControl.GoToPage(page);
+		var place = logicDocument.Get_NearestPos(page, x, y);
+		return place && place.Paragraph ? place : null;
+	}
+
+	// That place as a cursor line, as the state's: {page, x1, y1, x2, y2}; "" where there is no text
+	engine["dropPlace"] = function (page, x, y) {
+		if (isPresentation && page !== logicDocument.CurPage)
+			return "";
+		var place = nearestText(page, x, y);
+		if (!place)
+			return "";
+		var matrix = place.transform || place.Transform;
+		function point(left, top) {
+			return matrix ? [matrix.TransformPointX(left, top), matrix.TransformPointY(left, top)] : [left, top];
+		}
+		var top = point(place.X, place.Y);
+		var bottom = point(place.X, place.Y + place.Height);
+		return JSON.stringify({ "page": isPresentation ? page : place.PageNum, "x1": top[0], "y1": top[1], "x2": bottom[0], "y2": bottom[1] });
+	};
+
+	// The cursor to that place, with nothing selected: what is dropped there is pasted next
+	engine["dropAt"] = function (page, x, y) {
+		engine["finishComposingText"]();
+		var place = nearestText(page, x, y);
+		logicDocument.RemoveSelection();
+		if (!place)
+			return;
+		place.Paragraph.Cursor_MoveToNearPos(place);
+		place.Paragraph.Document_SetThisElementCurrent(false);
+		logicDocument.Document_UpdateSelectionState();
+		logicDocument.Document_UpdateInterfaceState();
+	};
+
+	// The selected text to that place, in one step of undo; dropped on itself it stays
+	engine["moveSelectionTo"] = function (page, x, y) {
+		engine["finishComposingText"]();
+		var place = nearestText(page, x, y);
+		if (place)
+			logicDocument.OnEndTextDrag(place, false);
+	};
+
 	// Keys with web key codes (8 backspace, 13 enter, 37-40 arrows, 46 delete, ...)
 	// A tap on a chart also selects the part of it under the finger (legend, title, ...), which
 	// Delete, Backspace, copy and cut would take instead: they take the chart, unless its text
