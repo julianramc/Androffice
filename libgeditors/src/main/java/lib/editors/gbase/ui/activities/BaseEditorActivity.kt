@@ -129,13 +129,15 @@ import lib.editors.gbase.ribbon.RibbonTab
 import lib.editors.gbase.ribbon.RibbonTool
 import lib.editors.gbase.window.EditorHandover
 import lib.editors.gbase.window.OpenEditor
+import lib.toolkit.base.managers.colors.AppColors
+import lib.toolkit.base.managers.colors.Role
+import lib.toolkit.base.managers.tools.DocumentShortcuts
+import lib.toolkit.base.managers.tools.renamed
 import lib.toolkit.base.managers.utils.CrashLog
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.EditorDictionaries
 import lib.toolkit.base.managers.utils.EditorWindow
 import lib.toolkit.base.managers.utils.EditorWindows
-import lib.toolkit.base.managers.tools.DocumentShortcuts
-import lib.toolkit.base.managers.tools.renamed
 import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.EditorsType
 import lib.toolkit.base.managers.utils.IncomingFile
@@ -268,6 +270,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The gray chosen for dark screens in the app's settings, in place of black
+        AppColors.apply(this, DARK_COLORS, onlyDark = true)
         theme.applyStyle(EditorAccent.of(editorsType, intent.data?.lastPathSegment).style, true)
         super.onCreate(savedInstanceState)
         wasEnded = savedInstanceState != null
@@ -3499,6 +3503,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private companion object {
         const val TAG = "EditorViewer"
+
+        val DARK_COLORS = mapOf(
+            Resources.color.editors_document_background to Role.BACKGROUND,
+            Resources.color.editors_bar to Role.SURFACE,
+            Resources.color.editors_sheet_header to Role.SHEET_HEADER
+        )
         const val VIEW_PREFERENCES = "editors_view"
         const val MOBILE_VIEW = "mobileView"
         const val PAGE_COLORS = "pageColors"
