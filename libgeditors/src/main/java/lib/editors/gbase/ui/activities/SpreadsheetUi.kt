@@ -61,7 +61,8 @@ internal class SpreadsheetUi(
 
     private val formulaBar = activity.findViewById<View>(R.id.formulaBar)
     private val cellName = activity.findViewById<TextView>(R.id.cellName)
-    private val cellText = activity.findViewById<CellText>(R.id.cellText)
+    private val cellField = activity.findViewById<CellText>(R.id.cellText)
+    private val cellText: EditText = cellField
     private val tabs = activity.findViewById<LinearLayout>(R.id.sheetTabs)
 
     private var sheet: SheetState? = null
@@ -404,7 +405,7 @@ internal class SpreadsheetUi(
         cellText.requestFocus()
         typedOver = typed != null
         if (typed != null) {
-            cellText.startTyping()
+            cellField.startTyping()
             cellText.setText(typed)
             bar.typed()
         }
