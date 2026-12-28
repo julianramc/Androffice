@@ -15,6 +15,15 @@ class LightTableTest {
     private fun LightTable.ids() = sheets.map { it.id }
 
     @Test
+    fun `the pages of a file opened later go in its place among the files`() {
+        // The second of three asked for its password
+        val table = LightTable().added(1, 2).added(3, 1)
+        assertEquals(listOf(1 to 1, 1 to 2, 2 to 1, 2 to 2, 3 to 1), table.added(2, 2, after = setOf(3)).sheets.map { it.item to it.page })
+        assertEquals(5, table.added(2, 2, after = setOf(3)).sheets.map { it.id }.toSet().size)
+        assertEquals(listOf(1, 1, 3, 4), table.added(4, 1, after = setOf(5)).sheets.map { it.item })
+    }
+
+    @Test
     fun `the pages of each file come after the ones there are`() {
         assertEquals(listOf(7 to 1, 7 to 2, 7 to 3, 7 to 4, 8 to 1, 8 to 2), table.sheets.map { it.item to it.page })
         assertEquals(listOf(1, 2, 3, 4, 5, 6), table.ids())

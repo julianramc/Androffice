@@ -164,7 +164,8 @@ private fun FileChip(item: PdfItem, color: Color, enabled: Boolean, viewModel: P
         }
         Column(modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 160.dp)) {
             Text(item.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.body2)
-            Text(
+            // How many a locked one has isn't known
+            if (item.lock == null) Text(
                 if (item.isPicture) stringResource(R.string.pdf_picture) else pluralStringResource(R.plurals.pdf_pages, item.pageCount, item.pageCount),
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.colorTextSecondary
