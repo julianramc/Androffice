@@ -1,0 +1,5 @@
+cd /src; P=.github/pesado; mkdir -p build/work/imagenes
+for f in $P/estr-firmado.pdf $P/estr-girada-90.pdf $P/estr-girada-180.pdf $P/estr-girada-270.pdf $P/estr-certificado-girado.pdf editors-engine/tests/documents/signature-stamp.pdf editors-engine/tests/documents/turned.pdf document-templates/sample/sample.pdf; do n=$(basename $f .pdf); D=build/work/e-$n; mkdir -p $D $D-0; echo "##### $n"
+  timeout 100 eo-render /package/bin $f $D-0 1 > build/work/x0.log 2>&1; echo "exit $?"; grep -i "imagedata\|rror" build/work/x0.log | grep -v "namespace\|open file" | head -4; timeout 100 eo-render /package/bin $f $D 1 $P/sonda4.js $D/salida.pdf > build/work/x.log 2>&1; echo "exit $?"; grep "== editPage\|letters\|THROWS\|imageData" build/work/x.log | cut -c1-300
+  mkdir -p $D-2; timeout 100 eo-render /package/bin $D/salida.pdf $D-2 1 > /dev/null 2>&1; echo "exit $?"
+  cp $D-0/page1-tiled.png build/work/imagenes/$n-0.png; cp $D/page1-tiled.png build/work/imagenes/$n-1.png; cp $D-2/page1-tiled.png build/work/imagenes/$n-2.png; done; true
