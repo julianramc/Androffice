@@ -35,6 +35,13 @@
             android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:process=":second" />
+        <!-- While a document whose engine doesn't end is opened again in a new process -->
+        <activity
+            android:name="lib.editors.gbase.ui.activities.ReopenActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":reopen" />
 
         <!-- Reading aloud, in the process of the document that is read -->
         <service

@@ -13,7 +13,7 @@ internal class NativeDrawingDocument(private var handle: Long) : PagedDocument {
     }
 
     override fun renderTile(page: Int, pageWidth: Int, pageHeight: Int, x: Int, y: Int, bitmap: Bitmap): Boolean =
-        NativeEngine.nativeRenderDrawingTile(handle, page, pageWidth, pageHeight, x, y, bitmap)
+        EngineSteps.engine.at("draw a page of the file") { NativeEngine.nativeRenderDrawingTile(handle, page, pageWidth, pageHeight, x, y, bitmap) }
 
     override fun pageText(page: Int): PageText? {
         val result = NativeEngine.nativeGetDrawingPageText(handle, page) ?: return null

@@ -15,12 +15,12 @@ internal class NativeEditorDocument(private var handle: Long) : EditorDocument {
     }
 
     override fun renderTile(page: Int, pageWidth: Int, pageHeight: Int, x: Int, y: Int, bitmap: Bitmap): Boolean =
-        NativeEngine.nativeRenderTile(handle, page, pageWidth, pageHeight, x, y, bitmap)
+        EngineSteps.engine.at("draw") { NativeEngine.nativeRenderTile(handle, page, pageWidth, pageHeight, x, y, bitmap) }
 
     // A closed document saves nothing (-1) and runs no scripts (IllegalStateException), instead
     // of the engine crashing on it
     override fun save(path: String, extension: String): Int =
-        if (handle == 0L) -1 else NativeEngine.nativeSave(handle, path, extension)
+        if (handle == 0L) -1 else EngineSteps.engine.at("save") { NativeEngine.nativeSave(handle, path, extension) }
 
     override fun setPassword(password: String) {
         if (handle != 0L) NativeEngine.nativeSetPassword(handle, password)
@@ -30,7 +30,7 @@ internal class NativeEditorDocument(private var handle: Long) : EditorDocument {
 
     override fun execute(script: String): String {
         check(handle != 0L) { "the document is closed" }
-        return String(NativeEngine.nativeExecute(handle, script), Charsets.UTF_8)
+        return EngineSteps.engine.at(EngineSteps.nameOf(script)) { String(NativeEngine.nativeExecute(handle, script), Charsets.UTF_8) }
     }
 
     override fun close() {
