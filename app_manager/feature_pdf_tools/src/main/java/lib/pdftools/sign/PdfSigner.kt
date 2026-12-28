@@ -9,20 +9,44 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.util.Matrix
 import lib.pdftools.ProtectedPdfException
 import java.io.File
+import java.util.Calendar
 
 /** A signature on a page (from 0). */
 data class SignedPage(val page: Int, val box: SignatureBox)
 
+/** What a PDF has before it's signed: its pages, its signatures with certificates, and whether they let it be signed again. */
+internal class SignablePdf(val frames: List<PageFrame>, val signatures: List<FoundSignature>, val isLocked: Boolean)
+
 /**
- * Puts a picture of the user's signature on pages of a PDF. It's a drawn signature, as on paper:
- * not a digital signature with a certificate.
+ * Signs a PDF: with a picture of the user's signature on its pages, as on paper, and with a
+ * certificate if they have one ([CertificateSigner]).
  */
 internal object PdfSigner {
 
-    fun frames(file: File, temporary: File): List<PageFrame> = open(file, temporary).use { document ->
-        document.pages.map { page ->
+    fun read(file: File, temporary: File): SignablePdf = open(file, temporary).use { document ->
+        val frames = document.pages.map { page ->
             val crop = page.cropBox
             PageFrame(crop.lowerLeftX, crop.lowerLeftY, crop.width, crop.height, page.rotation)
+        }
+        SignablePdf(frames, SignatureCheck.of(document, file), CertificateSigner.isLocked(document))
+    }
+
+    /**
+     * With the [certificate], which is seen in the last of the [pages] (nowhere, if there are none)
+     * as the drawn [signature], if there is one, and the [lines]. The others are only drawn.
+     */
+    fun certify(
+        source: File, target: File, signature: Bitmap?, pages: List<SignedPage>, certificate: SigningCertificate, lines: List<String>, date: Calendar, temporary: File
+    ) {
+        val drawn = pages.dropLast(1)
+        val start = if (drawn.isEmpty() || signature == null) source else File(temporary, "drawn.pdf").also { sign(source, it, signature, drawn, temporary) }
+        try {
+            open(start, temporary).use { document ->
+                val look = pages.lastOrNull()?.let { CertificateSigner.Look(it.page, it.box, signature, lines) }
+                CertificateSigner.sign(document, target, certificate, look, reason = null, date)
+            }
+        } finally {
+            if (start !== source) start.delete()
         }
     }
 

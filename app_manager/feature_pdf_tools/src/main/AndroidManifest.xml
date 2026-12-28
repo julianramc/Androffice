@@ -21,5 +21,10 @@
             android:name="lib.pdftools.ui.CleanPdfActivity"
             android:exported="false"
             android:theme="@style/DialogCommonTheme" />
+        <!-- For the editors, which are other processes: only this app reaches it -->
+        <provider
+            android:name="lib.pdftools.clean.ForgetProvider"
+            android:authorities="${applicationId}.pdftools.forget"
+            android:exported="false" />
     </application>
 </manifest>

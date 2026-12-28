@@ -41,7 +41,7 @@
     <string name="pdf_error_memory_any">No hay suficiente memoria para ese PDF.</string>
     <string name="pdf_sign_title">Firmar un PDF</string>
     <string name="pdf_sign_open">Firmar un PDF</string>
-    <string name="pdf_sign_description">Elige un PDF y pon tu firma en sus páginas. La dibujas una vez y queda guardada en la app, solo en este celular. Es una firma dibujada como en papel, no un certificado digital.</string>
+    <string name="pdf_sign_description">Elige un PDF y pon tu firma en sus páginas. La dibujas una vez y queda guardada en la app, solo en este celular. Si tienes un certificado digital, también puedes firmar con él.</string>
     <string name="pdf_sign_draw">Dibuja tu firma con el dedo. Queda guardada en la app, solo en este celular.</string>
     <string name="pdf_sign_clear">Borrar</string>
     <string name="pdf_sign_cancel">Cancelar</string>
@@ -110,4 +110,27 @@
     </plurals>
     <string name="pdf_clean_signed">Este PDF tiene una firma digital, y una copia limpia la perdería. No se compartió.</string>
     <string name="pdf_clean_failed">No se pudo hacer la copia limpia. No se compartió nada.</string>
+    <string name="pdf_sign_draw_one">Dibujar tu firma</string>
+    <string name="pdf_sign_undrawn">Solo con certificado</string>
+    <string name="pdf_certificate_choose">Firmar con certificado digital (.p12, .pfx)</string>
+    <string name="pdf_certificate_of">Certificado de %1$s</string>
+    <string name="pdf_certificate_by">Emitido por %2$s, válido hasta %1$s</string>
+    <string name="pdf_certificate_self">Creado por su dueño, válido hasta %1$s. Los demás verán que ninguna autoridad lo confirma.</string>
+    <string name="pdf_certificate_remove">Quitar</string>
+    <string name="pdf_certificate_save">Firmar y guardar</string>
+    <string name="pdf_certificate_unseen">La firma no se verá en las páginas. Para que se vea, toca “Ponerla aquí”.</string>
+    <string name="pdf_certificate_signed_by">Firmado digitalmente por %1$s</string>
+    <string name="pdf_certificate_password">Contraseña del certificado</string>
+    <string name="pdf_certificate_password_hint">Solo se usa ahora para abrir el archivo. No se guardan ni la contraseña ni el certificado.</string>
+    <string name="pdf_certificate_wrong">Esa no es la contraseña. Inténtalo de nuevo.</string>
+    <string name="pdf_certificate_use">Usar</string>
+    <string name="pdf_certificate_none">Este archivo no tiene un certificado para firmar.</string>
+    <string name="pdf_certificate_expired">Este certificado no está vigente en esta fecha: los demás verán la firma como no válida.</string>
+    <string name="pdf_certificate_locked">La primera firma de este PDF no permite agregar nada más.</string>
+    <string name="pdf_found_signed_by">Firmado digitalmente por %1$s</string>
+    <string name="pdf_found_unchanged">No ha cambiado desde entonces.</string>
+    <string name="pdf_found_added">Lo firmado sigue igual; después se agregó algo.</string>
+    <string name="pdf_found_broken">Lo cambiaron después de firmarlo: la firma no es válida.</string>
+    <string name="pdf_found_unknown">Este tipo de firma no se puede comprobar aquí.</string>
+    <string name="pdf_found_warning">Si pones una firma dibujada o cambias este PDF, esa firma deja de ser válida. Con un certificado sigue siendo válida.</string>
 </resources>

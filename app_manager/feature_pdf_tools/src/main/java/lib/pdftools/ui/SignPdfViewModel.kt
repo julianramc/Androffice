@@ -25,13 +25,20 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import lib.pdftools.ProtectedPdfException
 import lib.pdftools.R
+import lib.pdftools.sign.FoundSignature
 import lib.pdftools.sign.Ink
+import lib.pdftools.sign.NoCertificateException
 import lib.pdftools.sign.PageFrame
 import lib.pdftools.sign.PdfSigner
 import lib.pdftools.sign.SignatureBox
 import lib.pdftools.sign.SignedPage
+import lib.pdftools.sign.SigningCertificate
+import lib.pdftools.sign.WrongPasswordException
 import java.io.File
 import java.io.IOException
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
 import kotlin.math.roundToInt
 
 internal data class SignState(
@@ -46,6 +53,15 @@ internal data class SignState(
     /** Where the signature goes on the page shown. */
     val box: SignatureBox? = null,
     val signed: List<SignedPage> = emptyList(),
+    /** The signatures with certificates that the PDF already has. */
+    val found: List<FoundSignature> = emptyList(),
+    /** They let nothing be added. */
+    val isLocked: Boolean = false,
+    /** The one to sign with; its file is asked for each time, and nothing of it is kept. */
+    val certificate: SigningCertificate? = null,
+    /** The file of a certificate waits for its password; [wrongPassword]: the one given wasn't it. */
+    val asksPassword: Boolean = false,
+    val wrongPassword: Boolean = false,
     val working: Boolean = false,
     val error: Int? = null,
     val saved: Uri? = null
@@ -92,11 +108,11 @@ internal class SignPdfViewModel(application: Application) : AndroidViewModel(app
     fun choose(uri: Uri) = work {
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "PDF"
-        _state.update { it.copy(name = name, pages = emptyList(), picture = null, signed = emptyList(), saved = null, box = null) }
+        _state.update { it.copy(name = name, pages = emptyList(), picture = null, signed = emptyList(), found = emptyList(), isLocked = false, saved = null, box = null) }
         resolver.openInputStream(uri)?.use { input -> source.outputStream().use { input.copyTo(it) } } ?: throw IOException()
-        val pages = PdfSigner.frames(source, folder)
-        if (pages.isEmpty()) throw IOException()
-        _state.update { it.copy(pages = pages) }
+        val pdf = PdfSigner.read(source, folder)
+        if (pdf.frames.isEmpty()) throw IOException()
+        _state.update { it.copy(pages = pdf.frames, found = pdf.signatures, isLocked = pdf.isLocked) }
         show(0)
     }
 
@@ -121,7 +137,7 @@ internal class SignPdfViewModel(application: Application) : AndroidViewModel(app
         }
         _state.update { state ->
             val (width, height) = pages[index].shownSize
-            val box = state.box ?: state.signature?.let { SignatureBox.initial(it.width.toFloat() / it.height, width, height) }
+            val box = state.box ?: SignatureBox.initial(aspect(state), width, height)
             state.copy(page = index, picture = picture, box = box)
         }
     }
@@ -130,7 +146,59 @@ internal class SignPdfViewModel(application: Application) : AndroidViewModel(app
 
     fun redraw() = _state.update { it.copy(drawing = true) }
 
-    fun cancelDrawing() = _state.update { it.copy(drawing = it.signature == null) }
+    fun cancelDrawing() = _state.update { it.copy(drawing = false) }
+
+    // ---------------------------------------------------------------------------------
+    // The certificate
+
+    private var certificateFile: ByteArray? = null
+
+    fun chooseCertificate(uri: Uri) = work {
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException()
+        certificateFile = bytes
+        // Some have none
+        if (!openCertificate("")) _state.update { it.copy(asksPassword = true, wrongPassword = false) }
+    }
+
+    fun givePassword(password: String) = work {
+        if (!openCertificate(password)) _state.update { it.copy(wrongPassword = true) }
+    }
+
+    private fun openCertificate(password: String): Boolean {
+        val bytes = certificateFile ?: return true
+        val letters = password.toCharArray()
+        val certificate = try {
+            SigningCertificate.open(bytes.inputStream(), letters)
+        } catch (_: WrongPasswordException) {
+            return false
+        } catch (_: NoCertificateException) {
+            forgetCertificate()
+            _state.update { it.copy(error = R.string.pdf_certificate_none) }
+            return true
+        } finally {
+            letters.fill(' ')
+        }
+        forgetCertificate()
+        _state.update { state ->
+            // Without a drawing it's as wide as its lines need
+            state.copy(certificate = certificate, saved = null, error = if (certificate.isValidOn(Date())) null else R.string.pdf_certificate_expired)
+        }
+        return true
+    }
+
+    fun forgetCertificate() {
+        certificateFile?.fill(0)
+        certificateFile = null
+        _state.update { it.copy(asksPassword = false, wrongPassword = false, certificate = null, saved = null) }
+    }
+
+    /** What is read below the signature. */
+    fun lines(certificate: SigningCertificate, date: Date = Date()): List<String> = listOf(
+        getApplication<Application>().getString(R.string.pdf_certificate_signed_by, certificate.name),
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(date)
+    )
+
+    private fun aspect(state: SignState) = state.signature?.let { it.width.toFloat() / it.height } ?: LINES_ASPECT
 
     /** The signature drawn on a [width] x [height] pad, as [strokes] of points: kept for next time. */
     fun saveSignature(strokes: List<List<Pair<Float, Float>>>, width: Int, height: Int, ink: Int) = work {
@@ -169,17 +237,26 @@ internal class SignPdfViewModel(application: Application) : AndroidViewModel(app
     /** The signature where the box is, on the page shown. */
     fun place() = _state.update { state ->
         val box = state.box ?: return@update state
-        state.copy(signed = state.signed + SignedPage(state.page, box), saved = null)
+        // On paper as often as wanted; beside other certificates' signatures only the own one, which leaves them valid
+        val others = if (state.found.isEmpty() || state.certificate == null) state.signed else emptyList()
+        state.copy(signed = others + SignedPage(state.page, box), saved = null)
     }
 
     fun removeLast() = _state.update { it.copy(signed = it.signed.dropLast(1), saved = null) }
 
     fun save(target: Uri) {
         val state = _state.value
-        val signature = state.signature ?: return
+        val signature = state.signature
+        val certificate = state.certificate
+        if (signature == null && certificate == null) return
         work {
             val file = File(folder, "signed.pdf")
-            PdfSigner.sign(source, file, signature, state.signed, folder)
+            if (certificate == null) PdfSigner.sign(source, file, signature!!, state.signed, folder)
+            else {
+                val now = Calendar.getInstance()
+                val pages = if (state.found.isEmpty() && signature != null) state.signed else state.signed.takeLast(1)
+                PdfSigner.certify(source, file, signature, pages, certificate, lines(certificate, now.time), now, folder)
+            }
             resolver.openOutputStream(target, "wt")?.use { output -> file.inputStream().use { it.copyTo(output) } } ?: throw IOException()
             file.delete()
             _state.update { it.copy(saved = target) }
@@ -187,6 +264,7 @@ internal class SignPdfViewModel(application: Application) : AndroidViewModel(app
     }
 
     override fun onCleared() {
+        certificateFile?.fill(0)
         folder.deleteRecursively()
     }
 
@@ -194,5 +272,7 @@ internal class SignPdfViewModel(application: Application) : AndroidViewModel(app
         const val SHOWN_WIDTH = 1400
         const val PADDING = 8f
         const val STROKE = 8f
+        // Two lines of text
+        const val LINES_ASPECT = 5f
     }
 }

@@ -5,6 +5,7 @@ import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDDocumentInformation
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import java.io.File
 
@@ -47,6 +48,30 @@ internal object PdfCleaner {
             document.save(target)
             true
         }
+
+    /**
+     * Writes the PDF of [file] again with only what its pages use now. Saving after a change adds
+     * to a PDF, so the file still has what was there before: text that was redacted, for example.
+     * As the file is another one then, earlier signatures aren't valid any more.
+     */
+    fun forget(file: File, password: String, temporary: File) {
+        val written = File.createTempFile("forget", ".pdf", temporary)
+        try {
+            PDDocument.load(file, password, MemoryUsageSetting.setupTempFileOnly().setTempDir(temporary)).use { document ->
+                // With its password again
+                if (document.isEncrypted) document.protect(
+                    StandardProtectionPolicy(password, password, document.currentAccessPermission).apply {
+                        encryptionKeyLength = 256
+                        isPreferAES = true
+                    }
+                )
+                document.save(written)
+            }
+            written.inputStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+        } finally {
+            written.delete()
+        }
+    }
 
     private fun isComment(annotation: PDAnnotation) = annotation.subtype in COMMENTS || annotation.cosObject.containsKey(COSName.getPDFName("IRT"))
 

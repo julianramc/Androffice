@@ -5,6 +5,9 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDMetadata
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.PDStream
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationTextMarkup
@@ -14,6 +17,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,5 +86,41 @@ class PdfCleanerTest {
         }
         assertFalse(PdfCleaner.clean(signed, target, comments = true, temporary = folder.root))
         assertFalse(target.exists())
+    }
+
+    // A PDF whose text was deleted and saved after it, as the editors save
+    private fun redacted(password: String = ""): File = folder.newFile().also { file ->
+        fun content(document: PDDocument, text: String) = PDStream(document).apply { cosObject.createOutputStream().use { it.write(text.toByteArray()) } }
+        PDDocument().use { document ->
+            document.addPage(PDPage().apply { setContents(content(document, "% the secret 1234")) })
+            if (password.isNotEmpty()) document.protect(StandardProtectionPolicy(password, password, AccessPermission()).apply { encryptionKeyLength = 128 })
+            document.save(file)
+        }
+        if (password.isEmpty()) PDDocument.load(file).use { document ->
+            val page = document.getPage(0)
+            page.setContents(content(document, "% nothing here"))
+            listOf(document.documentCatalog.cosObject, document.pages.cosObject, page.cosObject).forEach { it.isNeedToBeUpdated = true }
+            val added = java.io.ByteArrayOutputStream().also(document::saveIncremental)
+            file.writeBytes(added.toByteArray())
+        }
+    }
+
+    @Test
+    fun `what was deleted before saving is out of the file`() {
+        val file = redacted()
+        assertTrue("saving only adds to it", file.readText(Charsets.ISO_8859_1).contains("the secret"))
+        PdfCleaner.forget(file, "", folder.root)
+        val text = file.readText(Charsets.ISO_8859_1)
+        assertFalse(text.contains("the secret"))
+        assertTrue(text.contains("nothing here"))
+        PDDocument.load(file).use { assertEquals(1, it.numberOfPages) }
+    }
+
+    @Test
+    fun `a PDF with a password keeps it`() {
+        val file = redacted(password = "abc")
+        PdfCleaner.forget(file, "abc", folder.root)
+        PDDocument.load(file, "abc").use { assertTrue(it.isEncrypted) }
+        assertThrows(com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException::class.java) { PDDocument.load(file, "") }
     }
 }

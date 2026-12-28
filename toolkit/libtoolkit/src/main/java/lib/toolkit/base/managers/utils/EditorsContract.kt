@@ -80,6 +80,14 @@ object EditorsContract {
     /** Sharing a copy of a PDF (the intent's data) without its author's data, and without its comments with [KEY_CLEAN_COMMENTS]. */
     const val CLEAN_CLASSNAME = "lib.pdftools.ui.CleanPdfActivity"
     const val KEY_CLEAN_COMMENTS = "KEY_CLEAN_COMMENTS"
+    /**
+     * Writing a PDF again without what was deleted from it (redacted), which saving leaves in the
+     * file: the provider of this authority (after the app's id), called with [FORGET_METHOD] and the
+     * file's path. [FORGET_DONE] in what it gives: whether the file has it no more.
+     */
+    const val FORGET_AUTHORITY_SUFFIX = ".pdftools.forget"
+    const val FORGET_METHOD = "forget"
+    const val FORGET_DONE = "FORGET_DONE"
 
     /**
      * Converting a file: the editor opens it (the intent's data), saves it in the format

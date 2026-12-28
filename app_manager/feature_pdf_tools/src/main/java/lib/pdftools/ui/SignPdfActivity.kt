@@ -16,14 +16,18 @@ import lib.compose.ui.views.AppTopBar
 import lib.pdftools.R
 
 /**
- * Puts the user's signature, drawn once and kept in the app, on pages of a PDF. It's a drawn
- * signature, as on paper: not a digital signature with a certificate.
+ * Signs a PDF: with the user's signature, drawn once and kept in the app, on its pages, as on paper;
+ * and with their certificate (.p12), which is asked for each time, for others to see whose it is and
+ * that nothing changed since.
  */
 class SignPdfActivity : AppCompatActivity() {
 
     private val viewModel by viewModels<SignPdfViewModel>()
 
     private val file = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::choose) }
+
+    // Files of certificates have no type of their own in most phones
+    private val certificate = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::chooseCertificate) }
 
     private val target = registerForActivityResult(ActivityResultContracts.CreateDocument(PDF)) { uri -> uri?.let(viewModel::save) }
 
@@ -39,6 +43,7 @@ class SignPdfActivity : AppCompatActivity() {
                         SignPdfScreen(
                             viewModel = viewModel,
                             onChoose = { file.launch(arrayOf(PDF)) },
+                            onChooseCertificate = { certificate.launch(arrayOf("*/*")) },
                             onSave = {
                                 val name = viewModel.state.value.name.orEmpty().removeSuffix(".pdf")
                                 target.launch(getString(R.string.pdf_sign_new_name, name) + ".pdf")

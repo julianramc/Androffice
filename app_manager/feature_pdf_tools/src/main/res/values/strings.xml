@@ -40,7 +40,7 @@
     <string name="pdf_error_memory_any">There isn\'t enough memory for that PDF.</string>
     <string name="pdf_sign_title">Sign a PDF</string>
     <string name="pdf_sign_open">Sign a PDF</string>
-    <string name="pdf_sign_description">Choose a PDF and put your signature on its pages. You draw it once and it stays in the app, only on this phone. It\'s a signature drawn as on paper, not a digital certificate.</string>
+    <string name="pdf_sign_description">Choose a PDF and put your signature on its pages. You draw it once and it stays in the app, only on this phone. If you have a digital certificate, you can sign with it too.</string>
     <string name="pdf_sign_draw">Draw your signature with your finger. It stays in the app, only on this phone.</string>
     <string name="pdf_sign_clear">Clear</string>
     <string name="pdf_sign_cancel">Cancel</string>
@@ -109,4 +109,27 @@
     </plurals>
     <string name="pdf_clean_signed">This PDF has a digital signature, which a clean copy would lose. It wasn\'t shared.</string>
     <string name="pdf_clean_failed">The clean copy can\'t be made. Nothing was shared.</string>
+    <string name="pdf_sign_draw_one">Draw your signature</string>
+    <string name="pdf_sign_undrawn">Only with a certificate</string>
+    <string name="pdf_certificate_choose">Sign with a digital certificate (.p12, .pfx)</string>
+    <string name="pdf_certificate_of">Certificate of %1$s</string>
+    <string name="pdf_certificate_by">Given by %2$s, valid until %1$s</string>
+    <string name="pdf_certificate_self">Made by its owner, valid until %1$s. Others will see that no authority confirms it.</string>
+    <string name="pdf_certificate_remove">Remove</string>
+    <string name="pdf_certificate_save">Sign and save</string>
+    <string name="pdf_certificate_unseen">The signature won\'t be seen on the pages. To see it, tap “Put it here”.</string>
+    <string name="pdf_certificate_signed_by">Digitally signed by %1$s</string>
+    <string name="pdf_certificate_password">Password of the certificate</string>
+    <string name="pdf_certificate_password_hint">It\'s only used now to open the file. Neither the password nor the certificate is kept.</string>
+    <string name="pdf_certificate_wrong">That isn\'t the password. Try again.</string>
+    <string name="pdf_certificate_use">Use</string>
+    <string name="pdf_certificate_none">This file has no certificate to sign with.</string>
+    <string name="pdf_certificate_expired">This certificate isn\'t valid on this date: others will see the signature as not valid.</string>
+    <string name="pdf_certificate_locked">The first signature of this PDF doesn\'t let anything be added.</string>
+    <string name="pdf_found_signed_by">Digitally signed by %1$s</string>
+    <string name="pdf_found_unchanged">It hasn\'t changed since.</string>
+    <string name="pdf_found_added">What was signed is the same; something was added later.</string>
+    <string name="pdf_found_broken">It was changed after signing: the signature isn\'t valid.</string>
+    <string name="pdf_found_unknown">This kind of signature can\'t be checked here.</string>
+    <string name="pdf_found_warning">If you put a drawn signature or change this PDF, that signature stops being valid. With a certificate it stays valid.</string>
 </resources>
