@@ -122,7 +122,6 @@ import lib.editors.gbase.ui.views.EditorColumn
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.TopButtons
 import lib.editors.gbase.toolbar.toolContext
-import lib.editors.gbase.topbar.renamed
 import lib.editors.gbase.ribbon.Ribbon
 import lib.editors.gbase.ribbon.RibbonFormat
 import lib.editors.gbase.ribbon.RibbonKind
@@ -136,6 +135,7 @@ import lib.toolkit.base.managers.utils.EditorDictionaries
 import lib.toolkit.base.managers.utils.EditorWindow
 import lib.toolkit.base.managers.utils.EditorWindows
 import lib.toolkit.base.managers.tools.DocumentShortcuts
+import lib.toolkit.base.managers.tools.renamed
 import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.EditorsType
 import lib.toolkit.base.managers.utils.IncomingFile
