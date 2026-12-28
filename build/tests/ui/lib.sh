@@ -40,11 +40,12 @@ open_document() {
     return 1
 }
 
+# Any process of the app; uiautomator itself crashes now and then, while a screen changes
 crashed() {
-    adb logcat -d | grep -q -E "FATAL EXCEPTION|Fatal signal"
+    adb logcat -d | grep -q -E "(Process|Cmdline): $PACKAGE"
 }
 
-# The same of the app itself, not of its processes for the models, whose names go on after a colon
+# The app's own process, not the ones for the models, whose names go on after a colon
 app_crashed() {
     adb logcat -d | tr -d '\r' | grep -q -E "(Process|Cmdline): $PACKAGE(,|$)"
 }
