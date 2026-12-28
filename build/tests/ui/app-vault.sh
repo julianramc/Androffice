@@ -10,6 +10,8 @@ OUTSIDE=/sdcard/Documents/Contract.docx
 adb shell appops set $PACKAGE MANAGE_EXTERNAL_STORAGE allow
 adb shell mkdir -p /sdcard/Documents
 adb push /src/document-templates/new/en-US/new.docx "$OUTSIDE" > /dev/null 2>&1
+# adb is root here, and the phone's own files aren't root's
+adb shell "chown media_rw:media_rw /data/media/0/Documents /data/media/0/Documents/Contract.docx; chmod 770 /data/media/0/Documents; chmod 660 /data/media/0/Documents/Contract.docx; ls -la /data/media/0/Documents"
 adb logcat -c
 
 vault() { adb shell am start -n $PACKAGE/lib.home.vault.VaultActivity "$@" > /dev/null; }
