@@ -692,6 +692,11 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
   donde iba, con los cambios que tenía (el borrador se guarda antes de preparar la página, porque después el motor ya no responde). Queda un informe en el registro de fallas de la app (`CrashLog.report`) con el paso en
   que se quedó el motor (`EngineSteps`): nombres de funciones y tiempos, nada del documento. La app lo ofrece al volver a entrar.
 - De paso: los enlaces de un PDF ya no salen en la lista de comentarios (`getComments`).
+- Con la etapa 2 van dos arreglos más de "Editar texto". Las páginas giradas en el archivo (`/Rotate`) quedaban de lado o al revés: el lector
+  de `core` da sus objetos como se ven y sdkjs los giraba otra vez (`turnAsInFile`). Y la app compara cómo se ve la página antes y
+  después (`page/PageLook.kt`): si algo se movió, desapareció o cambió de color, la deja como estaba y lo dice
+  (`eoEngine.leavePage`). Pasa, por ejemplo, con máscaras de transparencia. Pruebas: `tests/pdf-editpage-turned.js`,
+  `tests/pdf-editpage-leave.js`, `PageLookTest` y `build/tests/ui/pdf-edit-look.sh`.
 - Pruebas: `tests/pdf-editpage-limits.js`, `tests/pdf-links.js` (motor), `EngineWaitTest`, `EngineStepsTest`, `EditorStateTest` y
   `build/tests/ui/pdf-edit-wait.sh`.
 
