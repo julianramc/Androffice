@@ -41,6 +41,7 @@ import app.editors.manager.ui.fragments.main.CloudRecents
 import java.util.Locale
 import lib.home.engine.DocumentChanges
 import lib.home.engine.PinnedDocuments
+import lib.home.vault.VaultActivity
 import lib.toolkit.base.managers.colors.AppColors
 import lib.toolkit.base.managers.covers.DocumentCovers
 import lib.toolkit.base.managers.utils.CrashLog
@@ -208,12 +209,15 @@ class App : Application(), MessengerServiceApp {
         }
         // Crash reports stay on the device until the user sends them
         CrashLog.install(this)
+        if (getProcess() == packageName) VaultActivity.clear(this)
         // Changes made in the pinned folders
         DocumentChanges.onRenamed = { context, from, to -> RenamedDocument(from, to).follow(context, appComponent.recentDataSource) }
         DocumentChanges.onDeleted = { context, address ->
             PinnedDocuments(context).set(address, pinned = false)
             DocumentCovers.store(context).remove(DocumentCovers.addresses(context).key(address))
             CloudRecents(context).remove(Uri.parse(address))
+            val recents = appComponent.recentDataSource
+            recents.getRecentList().filter { it.isLocal && it.path == address }.forEach { recents.deleteRecent(it) }
         }
         KeyStoreUtils.init()
     }

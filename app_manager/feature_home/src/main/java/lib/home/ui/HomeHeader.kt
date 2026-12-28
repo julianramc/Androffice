@@ -89,6 +89,8 @@ interface HomeListener {
     fun onFolder(folder: PinnedFolders.Folder)
     fun onPinFolder()
     fun onUnpin(folder: PinnedFolders.Folder)
+    fun onVault()
+    fun onPutInVault(document: WorkItem)
 }
 
 /** The first screen above its list: what to go on with, new documents and tools, and the pinned folders. */
@@ -126,6 +128,7 @@ fun HomeHeader(state: HomeState, listener: HomeListener) {
                 FolderChip(folder, onOpen = { listener.onFolder(folder) }, onUnpin = { listener.onUnpin(folder) })
             }
             item { PinChip(listener::onPinFolder) }
+            item { Chip(R.drawable.ic_home_lock, stringResource(R.string.vault_title), Modifier.clickable(role = Role.Button, onClick = listener::onVault)) }
         }
         if (state.folders.isEmpty()) {
             Text(
@@ -237,6 +240,10 @@ private fun DocumentMenu(document: WorkItem, listener: HomeListener, isShown: Bo
             onClose()
             listener.onIcon(document)
         }) { Text(stringResource(R.string.home_document_icon)) }
+        DropdownMenuItem(onClick = {
+            onClose()
+            listener.onPutInVault(document)
+        }) { Text(stringResource(R.string.vault_put_this)) }
     }
 }
 

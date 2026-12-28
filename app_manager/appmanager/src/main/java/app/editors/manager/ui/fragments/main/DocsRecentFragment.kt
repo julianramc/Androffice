@@ -56,6 +56,7 @@ import lib.home.ui.HomeListener
 import lib.home.ui.TemplatesActivity
 import lib.home.ui.WorkItem
 import lib.home.ui.accent
+import lib.home.vault.VaultActivity
 import lib.ocr.scan.ui.ScanActivity
 import lib.pdftools.ui.PdfToolsActivity
 import lib.toolkit.base.managers.covers.DocumentCovers
@@ -68,6 +69,7 @@ import lib.toolkit.base.managers.utils.TimeUtils
 import lib.toolkit.base.managers.utils.UiUtils
 import lib.toolkit.base.ui.dialogs.common.CommonDialog
 import moxy.presenter.InjectPresenter
+import java.io.File
 import java.util.Date
 
 /**
@@ -252,6 +254,13 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
             val picture = CoverPictures.get(context).of(document.address, document.name)
             DocumentShortcuts(context).pin(document.address, document.name, picture, (DocumentKind.of(document.name).accent ?: Accent.DOCS).color(isLight = true).toArgb())
         }
+    }
+
+    override fun onVault() = VaultActivity.show(requireContext())
+
+    override fun onPutInVault(document: WorkItem) {
+        val file = DocumentCovers.addresses(requireContext()).path(document.address)?.let(::File)
+        VaultActivity.show(requireContext(), if (file != null) Uri.fromFile(file) else Uri.parse(document.address))
     }
 
     override fun onAction(action: HomeAction) {

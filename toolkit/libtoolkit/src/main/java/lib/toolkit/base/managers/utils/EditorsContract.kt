@@ -30,6 +30,14 @@ object EditorsContract {
     const val KEY_EXTERNAL_FILE = "KEY_EXTERNAL_FILE"
 
     /**
+     * The document is of the vault: the editor keeps no picture nor draft of it, the screen can't be
+     * captured, and what it needs meanwhile is in the [PRIVATE_FOLDER] of the cache, which the vault
+     * deletes when the document is closed.
+     */
+    const val KEY_PRIVATE = "KEY_PRIVATE"
+    const val PRIVATE_FOLDER = "vault-open"
+
+    /**
      * The AI on the device: gets the text of a document, or of the selection, in a file, and puts
      * what to insert into the same file (RESULT_OK). RESULT_CANCELED: it crashed.
      */

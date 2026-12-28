@@ -44,6 +44,7 @@ import lib.home.NewName
 import lib.home.PinnedFolders
 import lib.home.R
 import lib.home.engine.PinnedDocuments
+import lib.home.vault.VaultActivity
 import lib.toolkit.base.managers.covers.DocumentCovers
 import lib.toolkit.base.managers.tools.DocumentShortcuts
 import lib.toolkit.base.managers.utils.EditorsContract
@@ -120,6 +121,7 @@ class FolderActivity : AppCompatActivity() {
             if (!entry.isFolder) {
                 item(R.string.home_share) { share(address, entry) }
                 item(if (isPinned) R.string.home_document_unpin else R.string.home_document_pin) { documents.set(address.toString(), !isPinned) }
+                item(R.string.vault_put_this) { VaultActivity.show(this@FolderActivity, address) }
                 if (shortcuts.canPin(address.toString())) item(R.string.home_document_icon) { putIcon(shortcuts, address, entry) }
             }
             if (entry.canBeRenamed) item(R.string.home_rename) { asked = R.string.home_rename to entry }

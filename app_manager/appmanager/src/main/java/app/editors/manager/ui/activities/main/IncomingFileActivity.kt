@@ -187,7 +187,15 @@ class IncomingFileActivity : BaseAppActivity() {
         }
     }
 
+    // A document of the vault, which this app opened (VaultActivity): it isn't listed, and goes back there
+    private val isOfVault get() = intent.getBooleanExtra(EditorsContract.KEY_PRIVATE, false) && callingActivity?.packageName == packageName
+
     private fun open(uri: Uri) {
+        if (isOfVault) {
+            // Its name was made safe there
+            showEditor(uri, FileExtensions.fromExtension(uri.lastPathSegment.orEmpty().substringAfterLast('.').lowercase()))
+            return
+        }
         lifecycleScope.launch {
             if (isPrivate(uri)) return@launch fail(R.string.incoming_private_file)
             val incoming = withContext(Dispatchers.IO) {
@@ -257,6 +265,7 @@ class IncomingFileActivity : BaseAppActivity() {
         ) ?: return fail(R.string.incoming_unsupported)
         editorIntent.putExtra(EditorsContract.KEY_KEEP_SCREEN_ON, appComponent.preference.keepScreenOn)
         editorIntent.putExtra(EditorsContract.KEY_EXTERNAL_FILE, true)
+        editorIntent.putExtra(EditorsContract.KEY_PRIVATE, isOfVault)
         EditorsUtils.chooseWindow(this, editorIntent)?.let { return fail(it) }
         editor.launch(editorIntent)
     }
@@ -299,6 +308,10 @@ class IncomingFileActivity : BaseAppActivity() {
     // Saving what the editor changed
 
     private fun onEditorClosed(result: Intent?) {
+        if (isOfVault) {
+            setResult(RESULT_OK, result)
+            return finish()
+        }
         val changed = copy?.takeIf { isNew || result?.getBooleanExtra(EditorsContract.EXTRA_IS_MODIFIED, false) == true }
         val copies = result?.let {
             IntentCompat.getParcelableArrayListExtra(it, EditorsContract.EXTRA_SAVED_FILES, Uri::class.java)
