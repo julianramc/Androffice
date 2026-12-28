@@ -74,6 +74,46 @@ function textAsInFile(info, data) {
 	return result;
 }
 
+// The text of a page (as textAsInFile gives it) without what is under the marks (a quad each, in points:
+// two corners of the top, the same two of the bottom), as core takes it out of the file: by the middle
+// of each letter on its line
+function textWithout(marks, data) {
+	if (!marks.length || !data || !data.length)
+		return data;
+	var UNITS = 254000 / 72, view = new DataView(data.buffer, data.byteOffset, data.length), pos = 0;
+	function isUnder(x, y) {
+		return marks.some(function (mark) {
+			var side = 0;
+			return [[0, 2], [2, 6], [6, 4], [4, 0]].every(function (edge) {
+				var x1 = mark[edge[0]] * UNITS, y1 = mark[edge[0] + 1] * UNITS, x2 = mark[edge[1]] * UNITS, y2 = mark[edge[1] + 1] * UNITS;
+				var turn = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1);
+				side = side || turn;
+				return turn * side >= 0;
+			}) && side !== 0;
+		});
+	}
+	while (pos + 33 <= data.length) {
+		var x = view.getInt32(pos, true), y = view.getInt32(pos + 4, true), ex = view.getInt32(pos + 9, true) / 10000, ey = view.getInt32(pos + 13, true) / 10000;
+		var width = view.getInt32(pos + 25, true), count = view.getInt32(pos + 29, true), at = pos + 33, starts = [], letters = [];
+		for (var i = 0, start = 0; i < count; ++i) {
+			if (i) {
+				start += view.getInt32(at, true);
+				at += 4;
+			}
+			starts.push(start);
+			letters.push(at);
+			at += 8;
+		}
+		letters.forEach(function (letter, index) {
+			var middle = (starts[index] + (index + 1 < count ? starts[index + 1] : Math.max(width, starts[index]))) / 2;
+			if (isUnder(x + middle * ex, y + middle * ey))
+				view.setInt32(letter, 32, true);
+		});
+		pos = at;
+	}
+	return data;
+}
+
 // ---------------------------------------------------------------------------------
 // A canvas for annotations and form fields (CPDFGraphics draws on a browser canvas): paths are
 // collected in canvas pixels and drawn on the engine's graphics in millimeters
@@ -731,6 +771,15 @@ function pdfEngine(api) {
 				}
 			});
 		}
+		each(blackedOut(file.pages[page]), function (mark) {
+			g.b_color1(mark.color[0], mark.color[1], mark.color[2], 255);
+			g._s();
+			[0, 2, 6, 4].forEach(function (corner) {
+				g[corner ? "_l" : "_m"](mark.quad[corner] * PT_TO_MM, mark.quad[corner + 1] * PT_TO_MM);
+			});
+			g._z();
+			g.df();
+		});
 		each(info.drawings, function (drawing) { drawing.Draw(g); });
 		// Annotations from their properties (in a browser the unchanged ones are pictures of
 		// their appearance streams; here only stamps are, see stampAreas)
@@ -1011,9 +1060,33 @@ function pdfEngine(api) {
 
 	var readText = viewer.file.getText;
 	viewer.file.getText = function (originIndex) {
-		var info = this.pages.filter(function (page) { return page.originIndex === originIndex; })[0];
-		return textAsInFile(info, readText.call(this, originIndex));
+		var info = pageOf(originIndex);
+		return textWithout(blackedOut(info).map(function (mark) { return mark.quad; }), textAsInFile(info, readText.call(this, originIndex)));
 	};
+	function pageOf(originIndex) {
+		return viewer.file.pages.filter(function (page) { return page.originIndex === originIndex; })[0];
+	}
+	// Pages turned in the file: core's reader takes the marks that were applied for places of the page
+	// as it's seen, and covers and leaves out others until the file is saved, which deletes what is
+	// under them. It doesn't get them: drawObjects covers them, and getText leaves their text out.
+	var reader = viewer.file.nativeFile, redactPage = reader["RedactPage"], undoRedact = reader["UndoRedact"], redacted = [];
+	reader["RedactPage"] = function (originIndex) {
+		redacted.push(!(pageOf(originIndex) || {}).eoRotate);
+		return redacted[redacted.length - 1] ? redactPage.apply(this, arguments) : true;
+	};
+	reader["UndoRedact"] = function () { return redacted.pop() === false || undoRedact.call(this); };
+	// What was blacked out on one of those: [{quad, color}]
+	function blackedOut(info) {
+		var marks = [], page = info && info.eoRotate ? viewer.pagesInfo.pages[viewer.file.pages.indexOf(info)] : null;
+		if (page) doc.appliedRedactsData.forEach(function (applied) {
+			if (applied.pageId !== page.GetId())
+				return;
+			var colors = new DataView(applied.binary.buffer, applied.binary.byteOffset, applied.binary.byteLength);
+			for (var i = 0; i + 8 <= applied.quads.length; i += 8)
+				marks.push({ quad: applied.quads.slice(i, i + 8), color: [0, 4, 8].map(function (part) { return colors.getInt32(i / 8 * 12 + part, true); }) });
+		});
+		return marks;
+	}
 	// The text of a page, which the viewer reads for the pages it paints
 	function loadText(page) {
 		var info = viewer.file.pages[page];
