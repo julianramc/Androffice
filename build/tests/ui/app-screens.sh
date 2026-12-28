@@ -60,7 +60,7 @@ sleep 2
 
 tap_text "Settings"
 app_shown 'text="Passcode lock"' settings
-for page in "Fonts" "Spelling dictionaries" "Theme" "About"; do
+for page in "Fonts" "Spelling dictionaries" "Appearance" "About"; do
     tap_text "$page"
     sleep 2
     shot "app-$(echo "$page" | tr ' ' '-')"
