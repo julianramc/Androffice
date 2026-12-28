@@ -44,4 +44,6 @@ dependencies {
     implementation(libs.kotlin.coroutines.android)
 
     testImplementation(libs.junit)
+    // As in libeditors: Android's org.json is only a stub on the JVM
+    testImplementation("org.json:json:20260814")
 }
