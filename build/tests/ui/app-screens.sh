@@ -16,11 +16,11 @@ app_shown 'text="On Device"' home
 tap_node 'id/app_floating_action_button"'
 app_shown 'text="Text document"' add
 tap_text "Text document"
-app_shown 'text="CREATE"' name
+app_shown 'text="Create"' name
 adb shell input keycombination CTRL_LEFT A
 adb shell input text "Diary"
 adb logcat -c
-tap_text "CREATE"
+tap_text "Create"
 for _ in $(seq 1 40); do adb logcat -d -s EditorViewer | grep -q "render page" && break; sleep 2; done
 sleep 3
 expect 'text="Diary'
