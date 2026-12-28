@@ -187,4 +187,14 @@ class EditorStateTest {
         assertEquals(CellNote("Answer", "Choose"), sheet.prompt)
         assertNull(sheet.refusal)
     }
+
+    @Test
+    fun `why a page's text can't be made editable`() {
+        assertEquals(PageEditProblem.UNREADABLE, PageEditProblem.of("unreadable"))
+        assertEquals(PageEditProblem.SLOW, PageEditProblem.of("slow"))
+        assertEquals(PageEditProblem.FAILED, PageEditProblem.of("failed"))
+        assertEquals("another one", PageEditProblem.FAILED, PageEditProblem.of("locked"))
+        assertNull(PageEditProblem.of(""))
+        assertNull(PageEditProblem.of(null))
+    }
 }

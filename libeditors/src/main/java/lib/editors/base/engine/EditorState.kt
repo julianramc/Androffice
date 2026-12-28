@@ -559,6 +559,20 @@ data class CellRange(val c1: Int, val r1: Int, val c2: Int, val r2: Int)
 enum class PdfMarkupKind(val value: String) { HIGHLIGHT("highlight"), UNDERLINE("underline"), STRIKEOUT("strikeout") }
 
 /**
+ * Why a page's text can't be made editable ([EditorDocument.editPage]): the PDF doesn't tell which
+ * letters it has ([UNREADABLE]), there is too much on the page ([SLOW]), or it didn't work ([FAILED]).
+ */
+enum class PageEditProblem {
+    UNREADABLE, SLOW, FAILED;
+
+    companion object {
+        /** From the engine's name; null for none. What isn't known didn't work. */
+        fun of(value: String?): PageEditProblem? =
+            if (value.isNullOrEmpty()) null else entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: FAILED
+    }
+}
+
+/**
  * The PDF editor's state: freehand drawing is on ([ink]); the selected annotation ([annotation]
  * its sdkjs type, null for none); text of the page is selected ([textSelected], to mark it up);
  * a text box or text in it is ([textBox], formatted as in presentations); the text of the current
