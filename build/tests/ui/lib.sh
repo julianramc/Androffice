@@ -129,6 +129,9 @@ wait_drawn() {
     fail "it wasn't drawn"
 }
 
+# The button of a dialog that has the same words as its title
+tap_last() { adb shell input tap $(screen | grep -F "text=\"$1\"" | tail -1 | center_of); }
+
 # Leaves the editor (back, maybe after closing the keyboard), saving the document; then
 # copies it to $OUT/<name>
 close_and_pull() {
