@@ -20,6 +20,19 @@ interface EditorDocument : PagedDocument {
     fun save(path: String, extension: String): Int
 
     /**
+     * As [save], for a copy (to share, to print, in another format, a draft): the document still
+     * counts as modified if it was.
+     */
+    fun saveCopy(path: String, extension: String): Int {
+        execute("eoEngine.savesCopy = true")
+        try {
+            return save(path, extension)
+        } finally {
+            execute("eoEngine.savesCopy = false")
+        }
+    }
+
+    /**
      * The password to save the document with from now on ("" for none): files of Office (docx,
      * xlsx, pptx, ...) and ODF formats are encrypted with it. The document counts as modified
      * until it is saved.

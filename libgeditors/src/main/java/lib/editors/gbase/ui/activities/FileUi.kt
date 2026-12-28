@@ -155,7 +155,7 @@ internal class FileUi(
             val error = if (original != null) {
                 withContext(Dispatchers.IO) { runCatching { original.copyTo(file) }.fold({ 0 }, { -1 }) }
             } else {
-                withContext(EditorEngine.dispatcher) { runCatching { document!!.save(file.path, format) }.getOrDefault(-1) }
+                withContext(EditorEngine.dispatcher) { runCatching { document!!.saveCopy(file.path, format) }.getOrDefault(-1) }
             }
             if (error != 0 || !file.exists()) {
                 toast(activity.getString(Resources.string.editors_save_failed, error))
