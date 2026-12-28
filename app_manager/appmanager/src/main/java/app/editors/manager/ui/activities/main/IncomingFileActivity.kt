@@ -31,6 +31,8 @@ import app.editors.manager.ui.fragments.main.CloudRecents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import lib.pdftools.ui.PdfToolsActivity
+import lib.pdftools.ui.UnlockPdfActivity
 import lib.toolkit.base.managers.tools.FileExtensions
 import lib.toolkit.base.managers.tools.LocalContentTools
 import lib.toolkit.base.managers.utils.ActivitiesUtils
@@ -141,7 +143,9 @@ class IncomingFileActivity : BaseAppActivity() {
             else -> listOfNotNull(intent.data)
         }
         val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+        val tool = pdfTool()
         when {
+            tool != null && uris.isNotEmpty() -> openTool(uris, tool)
             uris.size > 1 -> chooseDocument(uris)
             uris.size == 1 -> open(uris.first())
             !text.isNullOrBlank() -> openText(text.toString())
@@ -160,6 +164,24 @@ class IncomingFileActivity : BaseAppActivity() {
 
     // ---------------------------------------------------------------------------------
     // Opening
+
+    // The tool chosen in Share of the other app, instead of the app itself: aliases of this activity
+    private fun pdfTool(): ((List<Uri>) -> Unit)? = when (intent.component?.shortClassName?.substringAfterLast('.')) {
+        SHARE_TO_UNLOCK -> { uris -> UnlockPdfActivity.show(this, uris.first()) }
+        SHARE_TO_MERGE -> { uris -> PdfToolsActivity.show(this, uris) }
+        else -> null
+    }
+
+    private fun openTool(uris: List<Uri>, tool: (List<Uri>) -> Unit) {
+        lifecycleScope.launch {
+            if (uris.any(::isPrivate)) return@launch fail(R.string.incoming_private_file)
+            val files = withContext(Dispatchers.IO) {
+                runCatching { uris.map { receive(it).file } }.onFailure { Log.e(TAG, "can't read the files", it) }.getOrNull()
+            } ?: return@launch fail(R.string.errors_open_document)
+            tool(files.map(Uri::fromFile))
+            finish()
+        }
+    }
 
     private fun open(uri: Uri) {
         lifecycleScope.launch {
@@ -395,6 +417,8 @@ class IncomingFileActivity : BaseAppActivity() {
 
     companion object {
         private val TAG = IncomingFileActivity::class.java.simpleName
+        private const val SHARE_TO_UNLOCK = "UnlockPdfShareActivity"
+        private const val SHARE_TO_MERGE = "MergePdfShareActivity"
         private const val STATE_STARTED = "started"
         private const val STATE_PASSCODE = "passcode"
         private const val STATE_NEW = "new"

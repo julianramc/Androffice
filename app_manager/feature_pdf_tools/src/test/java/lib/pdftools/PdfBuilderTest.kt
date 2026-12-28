@@ -114,9 +114,11 @@ class PdfBuilderTest {
     @Test
     fun `what its author doesn't allow needs the author's password`() {
         val file = locked(assemble = false)
-        assertEquals(Lock.AUTHOR, PdfBuilder.unlock(file, "abc", folder.root))
-        // The file is still the one of before
+        val apart = File(folder.root, "apart.pdf")
+        assertEquals(Lock.AUTHOR, PdfBuilder.unlock(file, "abc", folder.root, apart))
+        // The file is still the one of before, and the copy opens without a password
         assertEquals(Lock.PASSWORD, PdfBuilder.lock(file, folder.root))
+        assertEquals(Lock.AUTHOR, PdfBuilder.lock(apart, folder.root))
         assertEquals(null, PdfBuilder.unlock(file, "author", folder.root))
         assertEquals(2, PdfBuilder.pageCount(file, folder.root))
     }

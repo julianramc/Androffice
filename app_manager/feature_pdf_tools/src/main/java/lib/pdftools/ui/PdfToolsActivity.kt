@@ -8,8 +8,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.content.IntentCompat
 import lib.compose.ui.theme.ManagerTheme
 import lib.compose.ui.views.AppScaffold
 import lib.compose.ui.views.AppTopBar
@@ -28,6 +32,7 @@ class PdfToolsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (viewModel.isNew) addGiven(intent)
         setContentView(ComposeView(this).apply {
             setContent {
                 ManagerTheme {
@@ -35,11 +40,18 @@ class PdfToolsActivity : AppCompatActivity() {
                         modifier = Modifier.safeDrawingPadding(),
                         topBar = { AppTopBar(title = R.string.pdf_tools_title, backListener = ::finish) }
                     ) {
+                        val state by viewModel.state.collectAsState()
+                        LaunchedEffect(state.toShare) {
+                            state.toShare?.let {
+                                viewModel.shared()
+                                sharePdfs(it)
+                            }
+                        }
                         PdfToolsScreen(
                             viewModel = viewModel,
                             onAdd = { files.launch(arrayOf(PDF, "image/*")) },
                             onCreate = { target.launch(getString(R.string.pdf_new_name) + ".pdf") },
-                            onOpen = ::open,
+                            onOpen = ::openPdf,
                             onSign = { SignPdfActivity.show(this@PdfToolsActivity) },
                             onUnlock = { UnlockPdfActivity.show(this@PdfToolsActivity) }
                         )
@@ -49,18 +61,23 @@ class PdfToolsActivity : AppCompatActivity() {
         })
     }
 
-    // In this app, like a file of another one (IncomingFileActivity)
-    private fun open(uri: Uri) {
-        startActivity(
-            Intent(Intent.ACTION_VIEW).setDataAndType(uri, PDF).setPackage(packageName)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        )
-        finish()
+    // "Put it together with others" of a PDF that was unlocked, with this screen open already
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        addGiven(intent)
+    }
+
+    private fun addGiven(intent: Intent) {
+        val uris = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        if (uris.isNotEmpty()) viewModel.add(uris)
     }
 
     companion object {
-        private const val PDF = "application/pdf"
-
-        fun show(context: Context) = context.startActivity(Intent(context, PdfToolsActivity::class.java))
+        /** [uris]: files to begin with, or to add to the ones that are there. */
+        fun show(context: Context, uris: List<Uri> = emptyList()) = context.startActivity(
+            Intent(context, PdfToolsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        )
     }
 }

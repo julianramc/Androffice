@@ -43,7 +43,7 @@ class SignPdfActivity : AppCompatActivity() {
                                 val name = viewModel.state.value.name.orEmpty().removeSuffix(".pdf")
                                 target.launch(getString(R.string.pdf_sign_new_name, name) + ".pdf")
                             },
-                            onOpen = ::open
+                            onOpen = ::openPdf
                         )
                     }
                 }
@@ -51,18 +51,7 @@ class SignPdfActivity : AppCompatActivity() {
         })
     }
 
-    // In this app, like a file of another one (IncomingFileActivity)
-    private fun open(uri: Uri) {
-        startActivity(
-            Intent(Intent.ACTION_VIEW).setDataAndType(uri, PDF).setPackage(packageName)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        )
-        finish()
-    }
-
     companion object {
-        private const val PDF = "application/pdf"
-
         fun show(context: Context) = context.startActivity(Intent(context, SignPdfActivity::class.java))
     }
 }

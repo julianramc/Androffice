@@ -1,8 +1,8 @@
 package lib.pdftools.ui
 
 import android.app.Application
+import android.graphics.BitmapFactory
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -15,17 +15,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import lib.pdftools.Lock
 import lib.pdftools.PdfBuilder
 import lib.pdftools.PdfItem
 import lib.pdftools.Quality
 import lib.pdftools.R
+import lib.pdftools.SharedFiles
+import lib.pdftools.WorkFolder
+import lib.pdftools.delivery
+import lib.pdftools.isPdf
 import lib.pdftools.moved
 import java.io.File
 import java.io.IOException
 
 /**
  * [error]: a message and the name of the file it's about. [saved]: where the new PDF is, and
- * [savedSize] its bytes. [asking]: the id of the PDF whose password is asked for.
+ * [savedSize] its bytes. [asking]: the id of the PDF whose password is asked for. [toShare]: what is
+ * ready to go to another app.
  */
 internal data class PdfToolsState(
     val items: List<PdfItem> = emptyList(),
@@ -34,7 +40,8 @@ internal data class PdfToolsState(
     val error: Pair<Int, String>? = null,
     val saved: Uri? = null,
     val savedSize: Long = 0,
-    val asking: Int? = null
+    val asking: Int? = null,
+    val toShare: List<File>? = null
 )
 
 internal class PdfToolsViewModel(application: Application) : AndroidViewModel(application) {
@@ -42,15 +49,20 @@ internal class PdfToolsViewModel(application: Application) : AndroidViewModel(ap
     private val _state = MutableStateFlow(PdfToolsState())
     val state = _state.asStateFlow()
 
-    private val folder = File(application.cacheDir, "pdf-tools").apply { deleteRecursively(); mkdirs() }
+    private val work = WorkFolder(application.cacheDir, "pdf-tools")
+    private val folder = work.folder
     private val resolver = application.contentResolver
     private var lastId = 0
     private val mutex = Mutex()
 
     val thumbnails = Thumbnails()
 
+    /** No file was added yet, since it was opened. */
+    val isNew get() = lastId == 0
+
     init {
         PDFBoxResourceLoader.init(application)
+        SharedFiles.forget(application.cacheDir)
     }
 
     private fun work(block: suspend () -> Unit) {
@@ -78,31 +90,44 @@ internal class PdfToolsViewModel(application: Application) : AndroidViewModel(ap
     fun add(uris: List<Uri>) = work {
         for (uri in uris) {
             val id = ++lastId
-            val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "PDF $id"
+            val name = resolver.nameOf(uri) ?: "PDF $id"
             attempt(name, R.string.pdf_error_open) {
                 val file = File(folder, id.toString())
-                resolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } } ?: throw IOException()
-                val isPicture = resolver.getType(uri)?.startsWith("image/") == true
+                resolver.copy(uri, file)
+                val isPicture = !file.isPdf()
+                if (isPicture && !isReadable(file)) throw IOException()
                 val lock = if (isPicture) null else PdfBuilder.lock(file, folder)
                 val pageCount = if (isPicture) 1 else if (lock != null) 0 else PdfBuilder.pageCount(file, folder)
-                val item = PdfItem(id, name, file, pageCount, isPicture, lock = lock)
-                _state.update { it.copy(items = it.items + item, asking = it.asking ?: item.id.takeIf { lock != null }) }
+                // With its author's limits, but it opens
+                val apart = file.takeIf { lock == Lock.AUTHOR }
+                val item = PdfItem(id, name, file, pageCount, isPicture, lock = lock, apart = apart)
+                _state.update { it.copy(items = it.items + item, asking = it.asking ?: id.takeIf { lock == Lock.PASSWORD }) }
             }
         }
+    }
+
+    private fun isReadable(picture: File): Boolean {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(picture.path, options)
+        return options.outWidth > 0
     }
 
     fun askPassword(item: PdfItem) = _state.update { it.copy(asking = item.id) }
 
     fun dismissPassword() = _state.update { it.copy(asking = null) }
 
-    /** The [password] isn't kept: from here on a copy that opens without it is used. */
+    /**
+     * The [password] isn't kept: from here on a copy that opens without it is used. It asks again
+     * if it's wrong; the author's isn't asked for unless the user wants to write it.
+     */
     fun unlock(item: PdfItem, password: String) = work {
         attempt(item.name, R.string.pdf_error_open) {
-            val lock = PdfBuilder.unlock(item.file, password, folder)
+            val apart = item.apart ?: File(folder, "${item.id}-apart")
+            val lock = PdfBuilder.unlock(item.file, password, folder, apart)
             val pageCount = if (lock == null) PdfBuilder.pageCount(item.file, folder) else 0
-            edit(item) { it.copy(lock = lock, pageCount = pageCount) }
-            if (lock == null) _state.update { state -> state.copy(asking = state.items.firstOrNull { it.lock != null }?.id) }
+            val after = item.tried(lock).let { it.copy(pageCount = pageCount, apart = apart.takeIf { _ -> it.lock?.isAuthors == true }) }
+            edit(item) { after }
+            if (after.lock?.isWrong != true) _state.update { state -> state.copy(asking = state.items.firstOrNull { it.lock == Lock.PASSWORD }?.id) }
         }
     }
 
@@ -122,6 +147,7 @@ internal class PdfToolsViewModel(application: Application) : AndroidViewModel(ap
 
     fun remove(item: PdfItem) {
         item.file.delete()
+        item.apart?.delete()
         _state.update { state -> state.copy(items = state.items.filter { it.id != item.id }) }
     }
 
@@ -139,7 +165,23 @@ internal class PdfToolsViewModel(application: Application) : AndroidViewModel(ap
         }
     }
 
-    override fun onCleared() {
-        folder.deleteRecursively()
+    /** Without keeping it: the new PDF, and the ones that can't be in it on their own. */
+    fun share() {
+        val (items, quality) = _state.value
+        val delivery = items.delivery() ?: return
+        work {
+            attempt("", R.string.pdf_error_save) {
+                val file = File(folder, "result.pdf")
+                if (delivery.together.isNotEmpty()) PdfBuilder.build(delivery.together.mapNotNull { it.source() }, file, folder, quality)
+                val made = if (delivery.together.isEmpty()) emptyList() else listOf(file to delivery.name)
+                val files = SharedFiles.put(getApplication<Application>().cacheDir, made + delivery.apart.map { it.apart!! to it.name })
+                file.delete()
+                _state.update { it.copy(toShare = files) }
+            }
+        }
     }
+
+    fun shared() = _state.update { it.copy(toShare = null) }
+
+    override fun onCleared() = work.close()
 }

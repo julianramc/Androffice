@@ -198,6 +198,31 @@
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
+        <!-- Tools of its own in Share of other apps, only for PDFs. The activity checks the file and
+             asks for the app's passcode before it opens the tool -->
+        <activity-alias
+            android:name="app.editors.manager.ui.activities.main.UnlockPdfShareActivity"
+            android:exported="true"
+            android:label="@string/incoming_unlock_pdf"
+            android:targetActivity="app.editors.manager.ui.activities.main.IncomingFileActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="app.editors.manager.ui.activities.main.MergePdfShareActivity"
+            android:exported="true"
+            android:label="@string/incoming_merge_pdf"
+            android:targetActivity="app.editors.manager.ui.activities.main.IncomingFileActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity-alias>
         <activity
             android:name="app.editors.manager.ui.activities.main.ShareActivity"
             android:configChanges="screenSize"

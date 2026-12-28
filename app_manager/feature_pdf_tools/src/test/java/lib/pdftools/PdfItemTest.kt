@@ -66,4 +66,38 @@ class PdfItemTest {
         assertEquals(90, (picture.turned().source() as PdfSource.Picture).turn)
         assertNull(pdf(1).copy(pages = "8").source())
     }
+
+    @Test
+    fun `a password that isn't the author's leaves its limits`() {
+        val opened = pdf(1, 0).copy(lock = Lock.PASSWORD).tried(Lock.AUTHOR)
+        assertEquals(Lock.AUTHOR, opened.lock)
+        // Neither the one that opens it nor another one is the author's
+        assertEquals(Lock.WRONG_AUTHOR, opened.tried(Lock.AUTHOR).lock)
+        assertEquals(Lock.WRONG_AUTHOR, opened.tried(Lock.WRONG).lock)
+        assertNull(opened.tried(null).lock)
+        assertEquals(Lock.WRONG, pdf(1, 0).copy(lock = Lock.PASSWORD).tried(Lock.WRONG).lock)
+    }
+
+    @Test
+    fun `the ones that can't be with others are shared on their own`() {
+        val limited = pdf(2, 0).copy(lock = Lock.AUTHOR, apart = File("2.open"))
+        val delivery = listOf(pdf(1), limited, picture).delivery()!!
+        assertEquals(listOf(1, 9), delivery.together.map { it.id })
+        assertEquals(listOf(2), delivery.apart.map { it.id })
+        assertEquals(emptyList<PdfItem>(), listOf(limited).delivery()!!.together)
+    }
+
+    @Test
+    fun `nothing is shared until every file can go`() {
+        assertNull(emptyList<PdfItem>().delivery())
+        assertNull(listOf(pdf(1), pdf(2, 0).copy(lock = Lock.PASSWORD)).delivery())
+        assertNull(listOf(pdf(1), pdf(2).copy(pages = "8")).delivery())
+    }
+
+    @Test
+    fun `the new one is called like the first of them`() {
+        assertEquals("Invoice.pdf", listOf(pdf(1).copy(name = "Invoice.PDF"), picture).delivery()!!.name)
+        assertEquals("photo.pdf", listOf(picture, pdf(1)).delivery()!!.name)
+        assertEquals("Certificate v1.2.pdf", listOf(pdf(1).copy(name = "Certificate v1.2")).delivery()!!.name)
+    }
 }
