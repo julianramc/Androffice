@@ -1375,4 +1375,5 @@
     <string name="editors_clean_changes">Tracked changes, as accepted</string>
     <string name="editors_clean_failed">The clean copy can’t be made. Nothing was shared.</string>
     <string name="editors_panel_width">Width of the panel</string>
+    <string name="editors_dragged">Picture</string>
 </resources>

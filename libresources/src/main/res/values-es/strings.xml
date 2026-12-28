@@ -1353,4 +1353,5 @@
     <string name="editors_clean_changes">Control de cambios, como aceptados</string>
     <string name="editors_clean_failed">No se pudo hacer la copia limpia. No se compartió nada.</string>
     <string name="editors_panel_width">Ancho del panel</string>
+    <string name="editors_dragged">Imagen</string>
 </resources>

@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.PointF
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.util.LruCache
@@ -288,6 +289,11 @@ class SheetView @JvmOverloads constructor(
     }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val foreignPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * density }
+    private val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = ContextCompat.getColor(context, Resources.color.editors_accent)
+        strokeWidth = 3 * density
+    }
     private val referencePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * density }
     private val foreignNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -412,6 +418,8 @@ class SheetView @JvmOverloads constructor(
             // In the selection: the menu for it; elsewhere: select the cell and extend by dragging
             if (current != null && col in current.c1..current.c2 && row in current.r1..current.r2) {
                 showActionMenu()
+                // Dragged, they go to another window
+                if (onDragSelection != null) dragFrom = PointF(e.x, e.y)
             } else {
                 listener.onSelectCells(col, row, col, row)
                 dragging = true
@@ -677,7 +685,42 @@ class SheetView @JvmOverloads constructor(
     // ---------------------------------------------------------------------------------
     // Touch
 
+    /** The selected cells were pressed and move: they are dragged from here on, to another window. */
+    var onDragSelection: (() -> Unit)? = null
+
+    // Where the selected cells were pressed, until the finger moves
+    private var dragFrom: PointF? = null
+
+    /** The cell (column, row) that something dragged over the sheet would go in. */
+    var dropCell: Pair<Int, Int>? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /** The cell (column, row) at a point of this view. */
+    fun placeAt(x: Float, y: Float): Pair<Int, Int>? = cellAt(x, y)
+
+    /** Something dragged near an edge scrolls the sheet. */
+    fun scrollForDrag(x: Float, y: Float) = scrollNear(x, y)
+
+    private fun handleDragOut(event: MotionEvent) {
+        val from = dragFrom ?: return
+        val moved = event.actionMasked == MotionEvent.ACTION_MOVE
+        if (moved && hypot(event.x - from.x, event.y - from.y) <= touchSlop) return
+        dragFrom = null
+        if (moved) {
+            hideActionMenu()
+            onDragSelection?.invoke()
+        }
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (dragFrom != null) {
+            handleDragOut(event)
+            return true
+        }
         if (ink.active && !isMouse(event)) {
             if (!ink.onTouch(event)) handleScrolling(event)
             return true
@@ -936,10 +979,12 @@ class SheetView @JvmOverloads constructor(
     }
 
     // Dragging a selection past the edges scrolls on
-    private fun scrollAtEdges(event: MotionEvent) {
+    private fun scrollAtEdges(event: MotionEvent) = scrollNear(event.x, event.y)
+
+    private fun scrollNear(x: Float, y: Float) {
         val edge = 32 * density
-        val dx = when { event.x > width - edge -> 16 * density; event.x < headerWidth + edge && mouseHeading != false -> -16 * density; else -> 0f }
-        val dy = when { event.y > height - edge -> 16 * density; event.y < headerHeight + edge && mouseHeading != true -> -16 * density; else -> 0f }
+        val dx = when { x > width - edge -> 16 * density; x < headerWidth + edge && mouseHeading != false -> -16 * density; else -> 0f }
+        val dy = when { y > height - edge -> 16 * density; y < headerHeight + edge && mouseHeading != true -> -16 * density; else -> 0f }
         if (dx != 0f || dy != 0f) scrollTo(scrollPosX + dx, scrollPosY + dy)
     }
 
@@ -1367,6 +1412,7 @@ class SheetView @JvmOverloads constructor(
             drawingHandles.draw(canvas, drawings, toScreen)
         }
         formulaReferences.forEach { drawFormulaReference(canvas, it) }
+        dropCell?.let { (col, row) -> cellsRect(col, row, col, row) }?.let { canvas.drawRect(it, dropPaint) }
         ink.draw(canvas)
         drawEditingText(canvas)
         drawTextCursor(canvas)

@@ -3,7 +3,13 @@ package lib.editors.base.engine
 import org.json.JSONObject
 
 /** Cursor line on a page, in millimeters (slanted for rotated text). */
-data class Cursor(val page: Int, val x1: Double, val y1: Double, val x2: Double, val y2: Double)
+data class Cursor(val page: Int, val x1: Double, val y1: Double, val x2: Double, val y2: Double) {
+    companion object {
+        /** {page, x1, y1, x2, y2} */
+        fun parse(json: JSONObject) =
+            Cursor(json.getInt("page"), json.getDouble("x1"), json.getDouble("y1"), json.getDouble("x2"), json.getDouble("y2"))
+    }
+}
 
 /** Selected area on a page: four corners (x1, y1 ... x4, y4) in millimeters. */
 class SelectionArea(val page: Int, val points: DoubleArray) {
@@ -591,7 +597,7 @@ class EditorState(
         fun parse(json: String): EditorState {
             val root = JSONObject(json)
             val cursor = root.optJSONObject("cursor")?.let {
-                Cursor(it.getInt("page"), it.getDouble("x1"), it.getDouble("y1"), it.getDouble("x2"), it.getDouble("y2"))
+                Cursor.parse(it)
             }
             fun areas(name: String): List<SelectionArea> {
                 val json = root.getJSONArray(name)

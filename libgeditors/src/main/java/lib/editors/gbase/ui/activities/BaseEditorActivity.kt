@@ -652,6 +652,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             documentView.editListener = editListener
             documentView.readOnly = true
         }
+        // PDFs have their own ways with what is selected
+        if (!isPdfEditor) drag.run { if (isSpreadsheet) listenTo(sheetView) else listenTo(documentView) }
         showToolbar(editable = false)
         showFileTools()
         offerRenaming()
@@ -1434,9 +1436,21 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         override fun onSelectAll() = edit { selectAll() }
     }
 
+    // What is selected taken to another window, and what comes from there
+    private val drag by lazy {
+        DragUi(this, lifecycleScope, { document }, isPrivate, object : DragUi.Host {
+            override val canEdit get() = editing
+            override fun edit(command: EditorDocument.() -> EditorState) = this@BaseEditorActivity.edit(command = command)
+            override fun paste(content: EditorClipboard.Content) = this@BaseEditorActivity.paste(content, textOnly = false)
+        })
+    }
+
     // textOnly: it takes the format of the text or cells it goes to
     private fun paste(textOnly: Boolean) {
-        val content = EditorClipboard.get(this) ?: return
+        EditorClipboard.get(this)?.let { paste(it, textOnly) }
+    }
+
+    private fun paste(content: EditorClipboard.Content, textOnly: Boolean) {
         val copy = content.copy
         when {
             textOnly -> if (content.text.isNotEmpty()) edit { paste(content.text) }
@@ -1464,7 +1478,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun copy(cut: Boolean) = edit {
         val content = copy()
         if (content.text.isNotEmpty() || content.internal.isNotEmpty()) {
-            val whole = EditorClipboard.put(this@BaseEditorActivity, this, content)
+            val whole = EditorClipboard.put(this@BaseEditorActivity, this, content, isPrivate)
             if (!whole) runOnUiThread { toast(getString(Resources.string.editors_copy_too_long)) }
         }
         if (cut) cut() else state()

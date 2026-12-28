@@ -72,6 +72,19 @@ interface EditorDocument : PagedDocument {
     fun touchDrawing(action: TouchAction, xMm: Double, yMm: Double, clickCount: Int = 1, addToSelection: Boolean = false): EditorState =
         command("eoEngine.mouseDrawing(${action.value}, $xMm, $yMm, $clickCount, $addToSelection)")
 
+    /**
+     * Documents and presentations: the place in the text nearest to a point of a page, where
+     * something dragged there would go, as a cursor; null where there is no text.
+     */
+    fun dropPlace(page: Int, xMm: Double, yMm: Double): Cursor? =
+        execute("eoEngine.dropPlace($page, $xMm, $yMm)").takeIf { it.isNotEmpty() }?.let { Cursor.parse(JSONObject(it)) }
+
+    /** The cursor to [dropPlace], with nothing selected. */
+    fun dropAt(page: Int, xMm: Double, yMm: Double): EditorState = command("eoEngine.dropAt($page, $xMm, $yMm)")
+
+    /** The selected text to [dropPlace], in one step of undo. */
+    fun moveSelectionTo(page: Int, xMm: Double, yMm: Double): EditorState = command("eoEngine.moveSelectionTo($page, $xMm, $yMm)")
+
     /** Directory that pictures to insert are copied into (see [insertImage]). */
     fun imagesDirectory(): String = execute("eoEngine.getImagesDirectory()")
 

@@ -42,6 +42,7 @@ import androidx.customview.widget.ExploreByTouchHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import lib.editors.base.engine.Cursor
 import lib.editors.base.engine.EditorState
 import lib.editors.base.engine.ForeignCursor
 import lib.editors.base.engine.PageSize
@@ -362,6 +363,10 @@ class DocumentView @JvmOverloads constructor(
         pathEffect = DashPathEffect(floatArrayOf(6 * resources.displayMetrics.density, 4 * resources.displayMetrics.density), 0f)
     }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, Resources.color.editors_accent)
+        strokeWidth = 3 * density
+    }
     private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK
         strokeWidth = 2 * density
@@ -491,6 +496,14 @@ class DocumentView @JvmOverloads constructor(
             ink.forgetPending()
             val listener = editListener ?: return
             val point = toPage(e.x, e.y) ?: return
+            // On what is selected: its menu, and dragging takes it elsewhere
+            if (onDragSelection != null && isSelected(point, e.x, e.y)) {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                drawingGrab = null
+                dragFrom = PointF(e.x, e.y)
+                showActionMenu(insertion = false)
+                return
+            }
             if (visibleDrawings().isNotEmpty()) {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 listener.onTouch(TouchAction.DOWN, point.page, point.xMm, point.yMm, 1, addToSelection = true)
@@ -853,6 +866,7 @@ class DocumentView @JvmOverloads constructor(
             usingMouse = isMouse(event)
             invalidate()
         }
+        if (dragFrom != null) return handleDragOut(event)
         if (usingMouse) return handleMouse(event)
         if (ink.active) {
             if (!ink.onTouch(event)) handleScrolling(event)
@@ -903,6 +917,56 @@ class DocumentView @JvmOverloads constructor(
         hideActionMenu()
     }
 
+    // ---------------------------------------------------------------------------------
+    // Dragging what is selected elsewhere, and what comes from there
+
+    /** What is selected was pressed and moves: it is dragged from here on, in this window or another. */
+    var onDragSelection: (() -> Unit)? = null
+
+    // Where what is selected was pressed, until the finger or the mouse moves
+    private var dragFrom: PointF? = null
+
+    /** Where something dragged over the document would go. */
+    var dropCursor: Cursor? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private fun isSelected(point: PagePoint, x: Float, y: Float) =
+        inSelection(point) || drawingHandles.hitTest(visibleDrawings(), x, y, toScreen)?.immediate == false
+
+    private fun inSelection(point: PagePoint) = editorState?.selection.orEmpty().any { area ->
+        val xs = area.points.filterIndexed { i, _ -> i % 2 == 0 }
+        val ys = area.points.filterIndexed { i, _ -> i % 2 == 1 }
+        area.page == point.page && point.xMm in xs.min()..xs.max() && point.yMm in ys.min()..ys.max()
+    }
+
+    private fun handleDragOut(event: MotionEvent): Boolean {
+        val from = dragFrom ?: return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> if (hypot(event.x - from.x, event.y - from.y) > touchSlop) {
+                dragFrom = null
+                hideActionMenu()
+                onDragSelection?.invoke()
+            }
+            MotionEvent.ACTION_UP -> {
+                dragFrom = null
+                // A click of the mouse on what is selected
+                if (usingMouse) click(from.x, from.y, 1)
+            }
+            MotionEvent.ACTION_CANCEL -> dragFrom = null
+        }
+        return true
+    }
+
+    /** The page and the millimeters there of a point of this view. */
+    fun placeAt(x: Float, y: Float): Triple<Int, Double, Double>? = toPage(x, y)?.let { Triple(it.page, it.xMm, it.yMm) }
+
+    /** Something dragged near the top or the bottom scrolls the document. */
+    fun scrollForDrag(y: Float) = scrollNear(y)
+
     private fun handleSelectionDrag(event: MotionEvent) {
         val listener = editListener ?: return
         val point = toPage(event.x, event.y) ?: return
@@ -940,6 +1004,12 @@ class DocumentView @JvmOverloads constructor(
                 }
                 if (!penSelects && event.buttonState != 0 && !event.isButtonPressed(MotionEvent.BUTTON_PRIMARY)) return true
                 hideActionMenu()
+                if (!penSelects && !event.isShiftDown && !event.isCtrlDown && onDragSelection != null && inSelection(point)
+                    && event.eventTime - lastClickTime > DOUBLE_CLICK_MS
+                ) {
+                    dragFrom = PointF(event.x, event.y)
+                    return true
+                }
                 val near = hypot(event.x - mouseDownX, event.y - mouseDownY) < touchSlop
                 clickCount = if (near && event.eventTime - lastClickTime < DOUBLE_CLICK_MS) clickCount % 3 + 1 else 1
                 lastClickTime = event.eventTime
@@ -996,13 +1066,8 @@ class DocumentView @JvmOverloads constructor(
 
     // The right button: the menu for the selection, or at the point clicked outside of it
     private fun showContextMenu(listener: EditListener, point: PagePoint, x: Float, y: Float) {
-        val inSelection = editorState?.selection.orEmpty().any { area ->
-            val xs = area.points.filterIndexed { i, _ -> i % 2 == 0 }
-            val ys = area.points.filterIndexed { i, _ -> i % 2 == 1 }
-            area.page == point.page && point.xMm in xs.min()..xs.max() && point.yMm in ys.min()..ys.max()
-        }
         val onDrawing = drawingHandles.hitTest(visibleDrawings(), x, y, toScreen) != null
-        if (inSelection || onDrawing) {
+        if (inSelection(point) || onDrawing) {
             openContextMenu(x, y, insertion = false)
         } else if (!readOnly) {
             hideActionMenu()
@@ -1036,11 +1101,13 @@ class DocumentView @JvmOverloads constructor(
     }
 
     // Dragging a selection past the top or bottom scrolls on
-    private fun scrollAtEdges(event: MotionEvent) {
+    private fun scrollAtEdges(event: MotionEvent) = scrollNear(event.y)
+
+    private fun scrollNear(y: Float) {
         val edge = 32 * density
         val dy = when {
-            event.y > seenHeight - edge -> 16 * density
-            event.y < edge -> -16 * density
+            y > seenHeight - edge -> 16 * density
+            y < edge -> -16 * density
             else -> 0f
         }
         if (dy != 0f) scrollTo(scrollPosX, scrollPosY + dy)
@@ -1890,6 +1957,9 @@ class DocumentView @JvmOverloads constructor(
                 // The corner pointing at the line
                 canvas.drawRect(min(x, centerX), bottom, max(x, centerX), bottom + handleRadius, handlePaint)
             }
+        }
+        dropCursor?.takeIf { it.page in pageSizes.indices }?.let { place ->
+            canvas.drawLine(screenX(place.page, place.x1), screenY(place.page, place.y1), screenX(place.page, place.x2), screenY(place.page, place.y2), dropPaint)
         }
         state.coEditing?.cursors?.forEach { drawForeignCursor(canvas, it) }
         drawCommentMarkers(canvas)

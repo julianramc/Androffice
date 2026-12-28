@@ -22,6 +22,7 @@ import lib.editors.gbase.clipboard.EmbeddedPicture
 import lib.editors.gbase.clipboard.clipForms
 import lib.editors.gbase.clipboard.embedPictures
 import lib.editors.gbase.clipboard.usefulHtml
+import lib.toolkit.base.managers.utils.EditorsContract
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
@@ -42,30 +43,55 @@ object EditorClipboard {
     private fun idOf(document: EditorDocument) =
         synchronized(documents) { documents.getOrPut(document) { UUID.randomUUID().toString() } }
 
-    // Of the app, not the window: BaseEditorActivity's own differs
-    private fun store(context: Context) = CopyStore(File(context.applicationContext.cacheDir, FOLDER))
+    // Of the app, not the window: BaseEditorActivity's own differs. What is copied in a document of
+    // the vault stays with its files, which go when it is closed
+    private fun store(context: Context, folder: String, private: Boolean): CopyStore {
+        val cache = context.applicationContext.cacheDir
+        return CopyStore(File(if (private) File(cache, EditorsContract.PRIVATE_FOLDER) else cache, folder))
+    }
 
-    /** On the engine's thread. False when other apps get only the beginning: it is too long for Android's clipboard. */
-    fun put(context: Context, document: EditorDocument, content: ClipboardContent): Boolean {
-        val manager = context.getSystemService(ClipboardManager::class.java) ?: return true
+    private fun kept(context: Context, id: String): CopyStore.Copy? =
+        listOf(FOLDER, DRAGGED).firstNotNullOfOrNull { folder ->
+            store(context, folder, private = false).get(id) ?: store(context, folder, private = true).get(id)
+        }
+
+    /** What was dragged or copied, as Android takes it: whole at first, and what fits if it can't. */
+    private class Clip(val data: ClipData, val cut: Boolean)
+
+    private fun clipsOf(context: Context, document: EditorDocument, content: ClipboardContent, folder: String, private: Boolean): Sequence<Clip> {
         val images = File(document.imagesDirectory())
-        val store = store(context)
+        val store = store(context, folder, private)
         val id = content.internal.takeIf { it.isNotEmpty() }?.let { store.put(it, idOf(document), images, content.pictures) }
         val html = embedPictures(content.html, CLIP_ROOM - content.text.length) { name, bytes -> readPicture(File(images, name), bytes) }
         // A picture by itself: many apps take it as a file only
         val picture = content.pictures.singleOrNull().takeIf { content.text.isBlank() }?.let { name ->
             id?.let { store.get(it) }?.pictures?.get(name)
         }
-        for (form in clipForms(content.text, html)) {
+        return clipForms(content.text, html).asSequence().map { form ->
             val clip = clipOf(context, form.text, form.html, picture)
             if (id != null) clip.description.extras = PersistableBundle().apply { putString(COPY_ID, id) }
+            Clip(clip, form.cut)
+        }
+    }
+
+    /**
+     * On the engine's thread. False when other apps get only the beginning: it is too long for
+     * Android's clipboard. [private]: of a document in the vault.
+     */
+    fun put(context: Context, document: EditorDocument, content: ClipboardContent, private: Boolean = false): Boolean {
+        val manager = context.getSystemService(ClipboardManager::class.java) ?: return true
+        for (clip in clipsOf(context, document, content, FOLDER, private)) {
             // Too big a transaction, or no clipboard for this app right now
-            if (runCatching { manager.setPrimaryClip(clip) }.onFailure { Log.w(TAG, "can't copy ${form.text.length} characters", it) }.isSuccess) {
-                return !form.cut
+            if (runCatching { manager.setPrimaryClip(clip.data) }.onFailure { Log.w(TAG, "can't copy ${content.text.length} characters", it) }.isSuccess) {
+                return !clip.cut
             }
         }
         return false
     }
+
+    /** What is dragged out of [document], the clipboard keeps what it has. On the engine's thread. */
+    fun dragged(context: Context, document: EditorDocument, content: ClipboardContent, private: Boolean): List<ClipData> =
+        clipsOf(context, document, content, DRAGGED, private).map { it.data }.toList()
 
     private fun clipOf(context: Context, text: String, html: String?, picture: File?): ClipData {
         val uri = picture?.takeIf { it.extension.lowercase() in PICTURES }?.let {
@@ -77,10 +103,14 @@ object EditorClipboard {
     }
 
     fun get(context: Context): Content? {
-        val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
+        return read(context, context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null)
+    }
+
+    /** What is in [clip], the clipboard's or something dragged. */
+    fun read(context: Context, clip: ClipData): Content? {
         if (clip.itemCount == 0) return null
         val item = clip.getItemAt(0)
-        val copy = clip.description?.extras?.getString(COPY_ID)?.let { store(context).get(it) }
+        val copy = clip.description?.extras?.getString(COPY_ID)?.let { kept(context, it) }
         val styled = item.htmlText ?: (item.text as? Spanned)?.let { Html.toHtml(it, Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE) }
         val html = usefulHtml(styled).orEmpty()
         val picture = item.uri?.takeIf { copy == null && html.isEmpty() && item.text.isNullOrBlank() && isPicture(context, clip.description, it) }
@@ -132,6 +162,7 @@ object EditorClipboard {
     private val SIZES = listOf(1600, 1000, 600, 300)
     private const val LABEL = "document"
     private const val FOLDER = "clipboard"
+    private const val DRAGGED = "dragged"
     private const val COPY_ID = "androffice.copy"
     private const val TAG = "EditorClipboard"
 }
