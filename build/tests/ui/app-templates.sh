@@ -47,9 +47,7 @@ sleep 1
 tap_text "Monthly budget"
 wait_drawn
 shot templates-budget
-tap_desc "File"
-sleep 1
-tap_text "Save as a template"
+file_menu "Save as a template"
 sleep 1
 type_text "Mybudget"
 sleep 1

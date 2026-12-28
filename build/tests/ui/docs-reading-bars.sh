@@ -24,9 +24,7 @@ adb shell input swipe $((w / 2)) $((h / 2)) $((w / 2)) $((h * 3 / 5)) 200
 shot docs-reading-pill
 
 # The colours of the pages, as cards, change them with the panel open
-tap_desc "File"
-sleep 1
-tap_text "Page colours"
+file_menu "Page colours"
 sleep 2
 expect 'content-desc="Sepia"'
 tap_desc "Sepia"

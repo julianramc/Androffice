@@ -4,14 +4,7 @@ SHARED=/data/data/$PACKAGE/cache
 adb shell "rm -rf $SHARED/editor-share $SHARED/pdf-share"
 
 share_clean() {
-    tap_desc "File"
-    sleep 2
-    for _ in 1 2 3; do
-        [ -n "$(center 'text="Share a clean copy"')" ] && break
-        adb shell input swipe 800 1600 800 700 400
-        sleep 1
-    done
-    tap_text "Share a clean copy"
+    file_menu "Share a clean copy"
     wait_for 'text="Your document stays as it is' 30
 }
 # Android's list of apps to give it to, and back to the document

@@ -79,9 +79,7 @@ tap_text "Apply"
 sleep 3
 shot docs-pages-cropped
 # As Markdown, next to it
-tap_desc "File"
-sleep 1
-tap_text "Save a copy"
+file_menu "Save a copy"
 sleep 2
 shot docs-pages-copy
 tap_text "MD"
