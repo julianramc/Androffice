@@ -44,6 +44,7 @@ internal class DataUi(
     private val scope: CoroutineScope,
     private val document: () -> EditorDocument?,
     private val panels: PanelHost,
+    private val showFunctions: () -> Unit,
     /** Enters what is being typed first. */
     private val edit: (EditorDocument.() -> EditorState) -> Unit
 ) {
@@ -78,6 +79,7 @@ internal class DataUi(
         item(Resources.string.editors_sum_count) { edit { insertSum("COUNT") } }
         item(Resources.string.editors_sum_max) { edit { insertSum("MAX") } }
         item(Resources.string.editors_sum_min) { edit { insertSum("MIN") } }
+        item(Resources.string.editors_functions) { showFunctions() }
     }
 
     /** The rows around the active cell, by its column. */

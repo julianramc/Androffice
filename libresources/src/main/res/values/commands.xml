@@ -64,5 +64,10 @@
         <item>@string/editors_italic</item>
         <item>@string/editors_undo</item>
         <item>@string/editors_redo</item>
+        <item>@string/editors_rules</item>
+        <item>@string/editors_limits_menu</item>
+        <item>@string/editors_pivot</item>
+        <item>@string/editors_sparklines</item>
+        <item>@string/editors_functions</item>
     </array>
 </resources>

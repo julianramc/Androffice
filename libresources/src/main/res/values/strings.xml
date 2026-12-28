@@ -1355,6 +1355,11 @@
         <item>slanted</item>
         <item>back</item>
         <item>again</item>
+        <item>conditional formatting colors heat map data bars</item>
+        <item>data validation drop-down dropdown restrict</item>
+        <item>summary group report cross tab</item>
+        <item>sparklines trend mini charts</item>
+        <item>formula help fx vlookup if</item>
     </string-array>
     <string name="editors_command">Search for a function</string>
     <string name="editors_command_hint">What do you want to do?</string>
@@ -1522,4 +1527,7 @@
     <string name="editors_functions_group_text">Text</string>
     <string name="editors_formula_keys">Formula keys</string>
     <string name="editors_formula_fix">Fix the reference</string>
+    <string name="editors_function_true">TRUE</string>
+    <string name="editors_function_false">FALSE</string>
+    <string name="editors_functions_english">Function names in English</string>
 </resources>

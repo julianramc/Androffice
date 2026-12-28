@@ -87,6 +87,8 @@ class SheetView @JvmOverloads constructor(
         fun onHeadingMenu(isColumn: Boolean, index: Int)
         /** The arrow at a filter's heading was tapped. */
         fun onFilter(col: Int, row: Int)
+        /** The arrow of the active cell, which has a list to choose from. */
+        fun onChoices()
         fun onResizeColumn(col: Int, widthMm: Double)
         fun onResizeRow(row: Int, heightMm: Double)
         /** Keyboard: moves the active cell by the offset; [extend] extends the selection instead. */
@@ -382,6 +384,10 @@ class SheetView @JvmOverloads constructor(
             }
             filterArrowAt(e.x, e.y)?.let { (col, row) ->
                 listener.onFilter(col, row)
+                return true
+            }
+            if (isOnChoicesArrow(e.x, e.y)) {
+                listener.onChoices()
                 return true
             }
             val (col, row) = cellAt(e.x, e.y) ?: return true
@@ -1552,18 +1558,23 @@ class SheetView @JvmOverloads constructor(
         }
     }
 
-    private fun drawFilterArrows(canvas: Canvas) = forEachFilterArrow { _, _, box, filtered ->
+    private fun drawFilterArrows(canvas: Canvas) {
+        forEachFilterArrow { _, _, box, filtered -> drawArrow(canvas, box, filtered) }
+        choicesArrow()?.let { drawArrow(canvas, it, filled = true) }
+    }
+
+    private fun drawArrow(canvas: Canvas, box: RectF, filled: Boolean) {
         val inset = box.width() * 0.1f
         box.inset(inset, inset)
         val corner = box.width() * 0.2f
         filterPaint.style = Paint.Style.FILL
-        filterPaint.color = if (filtered) selectionBorder.color else cellBackground.color
+        filterPaint.color = if (filled) selectionBorder.color else cellBackground.color
         canvas.drawRoundRect(box, corner, corner, filterPaint)
         filterPaint.style = Paint.Style.STROKE
         filterPaint.color = selectionBorder.color
         canvas.drawRoundRect(box, corner, corner, filterPaint)
         filterPaint.style = Paint.Style.FILL
-        filterPaint.color = if (filtered) cellBackground.color else selectionBorder.color
+        filterPaint.color = if (filled) cellBackground.color else selectionBorder.color
         val arrow = Path().apply {
             moveTo(box.left + box.width() * 0.25f, box.top + box.height() * 0.38f)
             lineTo(box.left + box.width() * 0.75f, box.top + box.height() * 0.38f)
@@ -1571,6 +1582,22 @@ class SheetView @JvmOverloads constructor(
             close()
         }
         canvas.drawPath(arrow, filterPaint)
+    }
+
+    // A cell with a list to choose from has one beside it while it is the active one
+    private fun choicesArrow(): RectF? {
+        val current = state?.takeIf { it.hasChoices && listener != null } ?: return null
+        if (current.col >= geometry.colCount || current.row >= geometry.rowCount) return null
+        val right = columnRight(current.col)
+        val bottom = rowBottom(current.row)
+        val size = filterArrowSize
+        return RectF(right + 2 * density, bottom - size, right + 2 * density + size, bottom)
+    }
+
+    private fun isOnChoicesArrow(x: Float, y: Float): Boolean {
+        val box = choicesArrow() ?: return false
+        val room = 10 * density
+        return x > headerWidth && y > headerHeight && x in box.left..box.right + room && y in box.top - room..box.bottom + room
     }
 
     // With room for the finger, but not over the whole of a narrow heading

@@ -1,15 +1,18 @@
 package lib.editors.gbase.ui.activities
 
-import android.text.style.ForegroundColorSpan
-import android.text.Spanned
-import android.graphics.Typeface
 import android.content.res.Configuration
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.text.Editable
 import android.text.InputType
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
@@ -21,13 +24,17 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import lib.editors.base.engine.CellNote
 import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorState
+import lib.editors.base.engine.SheetRegion
 import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.ToolbarState
 import lib.editors.base.engine.TouchAction
 import lib.editors.gbase.R
+import lib.editors.gbase.formula.FunctionCatalog
 import lib.editors.gbase.formula.ReferenceColors
 import lib.editors.gbase.formula.cycleFixed
 import lib.editors.gbase.formula.formulaReferences
@@ -55,8 +62,8 @@ internal class SpreadsheetUi(
     private val showFormat: () -> Unit,
     /** The arrow of a filter's heading, which is the active cell then: its values. */
     private val showFilter: () -> Unit,
-    /** Function names for suggestions, from the engine (on its thread). */
-    private val loadFunctions: (onLoaded: (List<String>) -> Unit) -> Unit,
+    private val data: Data,
+    private val panels: PanelHost,
     /** What the selected cells add up to; it waits while something is typed. */
     private val stats: CellStatsUi
 ) {
@@ -65,6 +72,18 @@ internal class SpreadsheetUi(
         fun cut()
         fun copy()
         fun paste()
+    }
+
+    /** What the engine is asked on its thread, and panels about the data. */
+    interface Data {
+        /** The functions, for suggestions and help, and how formulas are written. */
+        fun loadFunctions(onLoaded: (FunctionCatalog, SheetRegion) -> Unit)
+        /** The list of the active cell. */
+        fun showChoices()
+        /** Whether functions have their English names; null where they have no others. */
+        val englishFunctions: Boolean?
+        fun setEnglishFunctions(english: Boolean)
+        fun chooseTabColor(index: Int, current: String?)
     }
 
     private val formulaBar = activity.findViewById<View>(R.id.formulaBar)
@@ -77,7 +96,12 @@ internal class SpreadsheetUi(
     private var toolbar = ToolbarState()
     private var shownTabs: List<String> = emptyList()
     private var shownActive = -1
-    private var functions: List<String> = emptyList()
+    private var region = SheetRegion()
+    private val formulaUi = FormulaUi(activity, cellText, ::typeSign, ::chooseFunction)
+    private val functionsPanel by lazy { FunctionsPanel(activity, panels) }
+
+    // What was entered last, with its cell: it can be corrected if the cell refuses it
+    private var entered: Triple<Int, Int, String>? = null
     private var suggestions: ListPopupWindow? = null
 
     // A reference inserted into a formula by tapping cells; the next tap replaces it
@@ -96,6 +120,8 @@ internal class SpreadsheetUi(
     fun disableEditing() {
         formulaBar.isVisible = false
         suggestions?.dismiss()
+        cellText.clearFocus()
+        formulaUi.update()
         sheetView.formulaReferences = emptyList()
         sheetView.listener = null
     }
@@ -103,7 +129,7 @@ internal class SpreadsheetUi(
     /** Shows the formula bar and takes input. Without it, the sheet is read-only. */
     fun enableEditing() {
         formulaBar.isVisible = true
-        loadFunctions { functions = it }
+        loadFunctions()
         sheetView.listener = object : SheetView.SheetListener {
             override fun onSelectCells(c1: Int, r1: Int, c2: Int, r2: Int) = select(c1, r1, c2, r2)
             override fun onEditCell() = editCell(null)
@@ -132,6 +158,10 @@ internal class SpreadsheetUi(
             override fun onFilter(col: Int, row: Int) {
                 select(col, row, col, row)
                 showFilter()
+            }
+            override fun onChoices() {
+                enterPending()
+                data.showChoices()
             }
             override fun onResizeColumn(col: Int, widthMm: Double) {
                 edit { selectColumns(col, col) }
@@ -193,14 +223,21 @@ internal class SpreadsheetUi(
                 drawTyped()
                 colorFormula()
                 // After the keyboard has moved the cursor too
-                cellText.post { suggest() }
+                cellText.post {
+                    suggest()
+                    formulaUi.update()
+                }
             }
         })
+        cellField.onCursor = { if (cellText.hasFocus()) formulaUi.update() }
         cellText.setOnClickListener { typedOver = false }
         cellText.setOnFocusChangeListener { _, hasFocus ->
             typedOver = false
             colorFormula()
             sheet?.let { stats.update(it, busy = hasFocus) }
+            formulaUi.update()
+            // Again once the keyboard is there
+            if (hasFocus) cellText.postDelayed(formulaUi::update, KEYBOARD_MS)
             if (!hasFocus) {
                 sheetView.editingText = null
                 suggestions?.dismiss()
@@ -236,10 +273,73 @@ internal class SpreadsheetUi(
         if (bar.showsCell) showText(newSheet.text)
         stats.update(newSheet, busy = cellText.hasFocus() || state.drawings.isNotEmpty())
         updateTabs(newSheet)
-        newSheet.warning?.let {
-            toast(if (it == SheetState.NO_NUMBERS) activity.getString(Resources.string.editors_sum_no_numbers) else activity.getString(Resources.string.editors_cells_refused, it))
+        formulaUi.setPrompt(newSheet.prompt?.let { note -> listOf(note.title, note.text).filter { it.isNotBlank() }.joinToString(": ") })
+        newSheet.warning?.let { toast(warningText(it)) }
+        newSheet.refusal?.let(::showRefusal)
+    }
+
+    private fun warningText(warning: Int) = when (warning) {
+        SheetState.NO_NUMBERS -> activity.getString(Resources.string.editors_sum_no_numbers)
+        SheetState.LIST_TOO_LONG -> activity.getString(Resources.string.editors_limits_too_long)
+        SheetState.NO_PLACE -> activity.getString(Resources.string.editors_sparklines_no_place)
+        SheetState.NO_HEADINGS -> activity.getString(Resources.string.editors_pivot_no_headings)
+        SheetState.OVER_CELLS -> activity.getString(Resources.string.editors_pivot_over_cells)
+        else -> activity.getString(Resources.string.editors_cells_refused, warning)
+    }
+
+    // The cell's limits didn't take what was typed: it can be corrected
+    private fun showRefusal(reason: CellNote) {
+        val (col, row, text) = entered ?: return toast(activity.getString(Resources.string.editors_limits_refused))
+        EditorDialog(activity)
+            .setTitle(reason.title.ifBlank { activity.getString(Resources.string.editors_limits_refused) })
+            .setMessage(reason.text.ifBlank { text })
+            .setPositiveButton(Resources.string.editors_limits_correct) { _, _ ->
+                goTo(col, row, col, row, takePending())
+                editCell(text)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Again after another region or other names of functions. */
+    fun loadFunctions() = data.loadFunctions { catalog, region ->
+        this.region = region
+        formulaUi.catalog = catalog
+        formulaUi.setRegion(region)
+    }
+
+    private fun typeSign(sign: String) {
+        typedOver = false
+        insertText(sign)
+    }
+
+    // A function from the panel, with its brackets, where the cursor was
+    private fun chooseFunction() {
+        val before = if (cellText.hasFocus()) cellText.text.toString() to cellText.selectionStart else null
+        fun goOn() {
+            editCell(null)
+            if (before != null && cellText.text.toString() != before.first) cellText.setText(before.first)
+            cellText.setSelection(before?.second?.coerceIn(0, cellText.length()) ?: cellText.length())
+        }
+        var chosen = false
+        functionsPanel.show(formulaUi.catalog, region.separator, data.englishFunctions, data::setEnglishFunctions, onDismiss = { cellText.post { if (!chosen && before != null) goOn() } }) { name ->
+            chosen = true
+            // Once the panel has given the focus back
+            cellText.post {
+                goOn()
+                if (!cellText.text.startsWith("=")) {
+                    // Instead of a value; what was typed is its first argument no more
+                    cellText.setText("=")
+                    cellText.setSelection(1)
+                }
+                insertText("$name()")
+                cellText.setSelection(cellText.selectionStart - 1)
+            }
         }
     }
+
+    /** The functions, to put one into the active cell. */
+    fun showFunctions() = chooseFunction()
 
     // Text typed into the bar for the active cell and not entered yet
     private fun pendingText(): String? {
@@ -248,7 +348,12 @@ internal class SpreadsheetUi(
     }
 
     // To be entered with the next command, once
-    private fun takePending(): String? = bar.take(cellText.text.toString(), sheet?.text.orEmpty()).takeIf { cellText.hasFocus() && sheet != null }
+    private fun takePending(): String? = bar.take(cellText.text.toString(), sheet?.text.orEmpty()).takeIf { cellText.hasFocus() && sheet != null }?.also { text ->
+        sheet?.let { current ->
+            val (col, row) = bar.cell(current.col, current.row)
+            entered = Triple(col, row, text)
+        }
+    }
 
     private fun showText(text: String) {
         if (cellText.text.toString() != text) {
@@ -480,14 +585,14 @@ internal class SpreadsheetUi(
     private fun suggest() {
         val text = cellText.text.toString()
         val cursor = cellText.selectionStart
-        if (!cellText.hasFocus() || !text.startsWith("=") || cursor <= 0 || functions.isEmpty()) {
+        if (!cellText.hasFocus() || !text.startsWith("=") || cursor <= 0 || formulaUi.catalog.groups.isEmpty()) {
             suggestions?.dismiss()
             return
         }
         var start = cursor
         while (start > 0 && (text[start - 1].isLetterOrDigit() || text[start - 1] == '.')) start--
         val prefix = text.substring(start, cursor).uppercase()
-        val matches = if (prefix.isEmpty() || prefix[0].isDigit()) emptyList() else functions.filter { it.startsWith(prefix) }.take(8)
+        val matches = if (prefix.isEmpty() || prefix[0].isDigit()) emptyList() else formulaUi.catalog.starting(prefix).map { it.name }.take(8)
         if (matches.isEmpty() || (matches.size == 1 && matches[0] == prefix)) {
             suggestions?.dismiss()
             return
@@ -497,7 +602,15 @@ internal class SpreadsheetUi(
             it.isModal = false
             suggestions = it
         }
-        popup.setAdapter(ArrayAdapter(activity, android.R.layout.simple_list_item_1, matches))
+        popup.setAdapter(object : ArrayAdapter<String>(activity, android.R.layout.simple_list_item_2, android.R.id.text1, matches) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = super.getView(position, convertView, parent).apply {
+                findViewById<TextView>(android.R.id.text2).apply {
+                    val help = formulaUi.catalog.of(matches[position])?.help?.text
+                    setText(help)
+                    isVisible = help != null
+                }
+            }
+        })
         popup.setOnItemClickListener { parent, _, position, _ ->
             // The name being typed at the time of the click
             val editable = cellText.text
@@ -559,24 +672,31 @@ internal class SpreadsheetUi(
     }
 
     private fun updateTabs(current: SheetState) {
-        val names = current.sheets.map { it.name + it.hidden }
+        val names = current.sheets.map { it.name + it.hidden + it.color }
         if (names == shownTabs && current.active == shownActive) return
         shownTabs = names
         shownActive = current.active
         tabs.removeAllViews()
         val density = activity.resources.displayMetrics.density
-        fun tab(text: String, selected: Boolean, onClick: () -> Unit) = TextView(activity).apply {
+        fun tab(text: String, selected: Boolean, color: String? = null, onClick: () -> Unit) = TextView(activity).apply {
             this.text = text
             gravity = Gravity.CENTER
             setPaddingRelative((16 * density).toInt(), 0, (16 * density).toInt(), 0)
-            setBackgroundResource(R.drawable.editor_tool_background)
+            val line = color?.toIntOrNull(16)?.let { ColorDrawable(it or (0xFF shl 24)) }
+            background = ContextCompat.getDrawable(activity, R.drawable.editor_tool_background).let { back ->
+                if (line == null) back else LayerDrawable(arrayOf(back, line)).apply {
+                    setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+                    setLayerHeight(1, (4 * density).toInt())
+                    setLayerInset(1, (8 * density).toInt(), 0, (8 * density).toInt(), 0)
+                }
+            }
             isSelected = selected
             setOnClickListener { onClick() }
         }.also { tabs.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)) }
 
         current.sheets.forEachIndexed { index, sheetInfo ->
             if (sheetInfo.hidden) return@forEachIndexed
-            tab(sheetInfo.name, index == current.active) {
+            tab(sheetInfo.name, index == current.active, sheetInfo.color) {
                 if (index != sheet?.active) {
                     val pending = takePending()
                     leave { setActiveSheet(index, enterText = pending) }
@@ -607,7 +727,8 @@ internal class SpreadsheetUi(
                 menu.add(0, 3, 3, Resources.string.editors_cells_hide_sheet)
                 menu.add(0, 4, 4, Resources.string.editors_cells_delete_sheet)
             }
-            if (current.sheets.any { it.hidden }) menu.add(0, 5, 5, Resources.string.editors_cells_show_sheets)
+            menu.add(0, 6, 5, Resources.string.editors_tab_color)
+            if (current.sheets.any { it.hidden }) menu.add(0, 5, 6, Resources.string.editors_cells_show_sheets)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     0 -> renameSheet(current.sheets[index].name)
@@ -621,6 +742,7 @@ internal class SpreadsheetUi(
                         .setNegativeButton(android.R.string.cancel, null)
                         .show()
                     5 -> showHiddenSheets(current)
+                    6 -> data.chooseTabColor(index, current.sheets[index].color)
                 }
                 true
             }
@@ -660,6 +782,7 @@ internal class SpreadsheetUi(
     private fun toast(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
 
     private companion object {
+        const val KEYBOARD_MS = 600L
         // Asc.c_oAscInsertOptions / c_oAscDeleteOptions
         const val INSERT_COLUMNS = 3
         const val INSERT_ROWS = 4

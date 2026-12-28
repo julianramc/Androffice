@@ -78,6 +78,7 @@ import lib.editors.base.engine.FillTarget
 import lib.editors.base.engine.ListKind
 import lib.editors.base.engine.Preview
 import lib.editors.base.engine.Misspelling
+import lib.editors.base.engine.SheetRegion
 import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.SpellService
 import lib.editors.base.engine.DocumentResult
@@ -96,6 +97,9 @@ import lib.editors.gbase.clipboard.CopyStore
 import lib.editors.gbase.clipboard.withoutPictures
 import lib.editors.gbase.command.Command
 import lib.editors.gbase.draft.DraftStore
+import lib.editors.gbase.formula.FunctionCatalog
+import lib.editors.gbase.formula.FunctionHelp
+import lib.editors.gbase.formula.functionNames
 import lib.editors.gbase.ink.PenFilter
 import lib.editors.gbase.keyboard.Shortcut
 import lib.editors.gbase.keyboard.press
@@ -588,7 +592,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     DocumentResult.Failed -> return@withContext null
                 }
                 openedDocument = document
-                document.setTranslations(EditorTranslations.sdkjs(this@BaseEditorActivity))
+                document.setTexts()
                 isPdfEditor = document.isPdf
                 openedText = document.textOptions
                 val pages = (0 until document.pageCount).map { document.pageSize(it) }
@@ -638,9 +642,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 override fun cut() = this@BaseEditorActivity.copy(cut = true)
                 override fun copy() = this@BaseEditorActivity.copy(cut = false)
                 override fun paste() = editListener.onPaste()
-            }, showFormat = ::showFormat, showFilter = { dataUi.showFilter() }, loadFunctions = { onLoaded ->
-                lifecycleScope.launch { onLoaded(withContext(EditorEngine.dispatcher) { opened.functions() }) }
-            }, stats = CellStatsUi(this, lifecycleScope, { document }, canEdit = { editing }) { command -> edit(command = command) })
+            }, showFormat = ::showFormat, showFilter = { dataUi.showFilter() }, data = sheetData, panels = panels, stats = CellStatsUi(this, lifecycleScope, { document }, canEdit = { editing }) { command -> edit(command = command) })
             sheetView.requestFocus()
         } else {
             documentView.setPages(pages, ::renderTile, lifecycleScope)
@@ -789,7 +791,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val state = command()
         coConnection?.handle(coTakeOutbox())
         if (coTakeReloaded()) {
-            setTranslations(EditorTranslations.sdkjs(this@BaseEditorActivity))
+            setTexts()
             val pages = (0 until pageCount).map { pageSize(it) }
             val languages = spellService?.let { EditorSpelling.dictionaries(this@BaseEditorActivity).installedLanguages() }
             // Spreadsheets: the state has the sheet's new geometry
@@ -1959,10 +1961,56 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // Spreadsheets: sums, sorting and filters
     private val dataUi by lazy {
-        DataUi(this, lifecycleScope, { document }, panels) { command ->
+        DataUi(this, lifecycleScope, { document }, panels, showFunctions = { spreadsheetUi?.showFunctions() }) { command ->
             spreadsheetUi?.enterPending()
             edit(command = command)
         }
+    }
+
+    // Spreadsheets: the functions with what they take, and the panels around the sheet
+    private val sheetData = object : SpreadsheetUi.Data {
+        override fun loadFunctions(onLoaded: (FunctionCatalog, SheetRegion) -> Unit) {
+            val document = document ?: return
+            lifecycleScope.launch {
+                val (catalog, region) = withContext(EditorEngine.dispatcher) {
+                    val help = resources.getStringArray(Resources.array.editors_function_help).toList()
+                    FunctionCatalog(document.functionGroups(), FunctionHelp.parse(help)) to document.region()
+                }
+                onLoaded(catalog, region)
+            }
+        }
+
+        override fun showChoices() = dataUi.showChoices()
+
+        override val englishFunctions: Boolean?
+            get() = if (getString(Resources.string.editors_function_names).isEmpty()) null else viewPreferences.getBoolean(ENGLISH_FUNCTIONS, false)
+
+        override fun setEnglishFunctions(english: Boolean) {
+            viewPreferences.edit().putBoolean(ENGLISH_FUNCTIONS, english).apply()
+            edit { setRegion() }
+            spreadsheetUi?.loadFunctions()
+        }
+
+        override fun chooseTabColor(index: Int, current: String?) = colorPicker.load {
+            colorPicker.choose(
+                getString(Resources.string.editors_tab_color), colorPicker.colors.hexOf(current).orEmpty(), Resources.string.editors_color_none, panels::dismiss
+            ) { color -> edit { setTabColor(index, colorPicker.colors.hexOf(color)) } }
+        }
+    }
+
+    // What the engine writes itself in the user's language; spreadsheets also numbers, dates and functions
+    private fun EditorDocument.setTexts() {
+        setTranslations(EditorTranslations.sdkjs(this@BaseEditorActivity))
+        if (isSpreadsheet) setRegion()
+    }
+
+    private fun EditorDocument.setRegion(): EditorState {
+        val locale = resources.configuration.locales[0]
+        val names = if (viewPreferences.getBoolean(ENGLISH_FUNCTIONS, false)) "" else getString(Resources.string.editors_function_names)
+        return setRegion(
+            listOf(locale.language, locale.country).filter { it.isNotEmpty() }.joinToString("-"), functionNames(names),
+            getString(Resources.string.editors_function_true), getString(Resources.string.editors_function_false)
+        )
     }
 
     private val drawingUi by lazy {
@@ -3539,6 +3587,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         const val VIEW_PREFERENCES = "editors_view"
         const val MOBILE_VIEW = "mobileView"
         const val PAGE_COLORS = "pageColors"
+        const val ENGLISH_FUNCTIONS = "englishFunctions"
 
         // PDF's number for highlights among its annotations (PdfMarkup)
         const val PDF_HIGHLIGHT = 8

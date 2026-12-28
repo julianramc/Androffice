@@ -18,6 +18,9 @@ class CellText @JvmOverloads constructor(
 
     private var startedAt = 0L
 
+    /** The cursor moved. */
+    var onCursor: (() -> Unit)? = null
+
     /**
      * The first letter was typed on the sheet, and the rest is typed here. The screen's keyboard,
      * which physical keys go through, takes a moment to change to this field and loses the letters
@@ -31,6 +34,11 @@ class CellText @JvmOverloads constructor(
         val isStarting = startedAt > 0 && event.eventTime < startedAt + KEYBOARD_CHANGES_MS && event.unicodeChar != 0 && !event.isCtrlPressed
         val isPhysical = event.flags and KeyEvent.FLAG_SOFT_KEYBOARD == 0
         return isPhysical && (keyCode == KeyEvent.KEYCODE_ESCAPE || isStarting) && dispatchKeyEvent(event) || super.onKeyPreIme(keyCode, event)
+    }
+
+    override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+        super.onSelectionChanged(selStart, selEnd)
+        onCursor?.invoke()
     }
 
     private companion object {

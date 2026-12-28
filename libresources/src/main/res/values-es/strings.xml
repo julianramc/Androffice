@@ -1333,6 +1333,11 @@
         <item>cursiva inclinada</item>
         <item>atrás</item>
         <item>adelante</item>
+        <item>formato condicional colores semáforo mapa de calor barras</item>
+        <item>validación de datos desplegable restringir</item>
+        <item>resumen agrupar informe cruzada</item>
+        <item>minigráficos tendencia</item>
+        <item>ayuda fórmula fx buscarv si</item>
     </string-array>
     <string name="editors_command">Buscar una función</string>
     <string name="editors_command_hint">¿Qué quieres hacer?</string>
@@ -1500,4 +1505,7 @@
     <string name="editors_functions_group_text">Texto</string>
     <string name="editors_formula_keys">Teclas para fórmulas</string>
     <string name="editors_formula_fix">Fijar la referencia</string>
+    <string name="editors_function_true">VERDADERO</string>
+    <string name="editors_function_false">FALSO</string>
+    <string name="editors_functions_english">Nombres de funciones en inglés</string>
 </resources>
