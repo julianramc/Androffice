@@ -1734,7 +1734,8 @@ function pdfEngine(api) {
 		return commands ? new Uint8Array(commands) : null;
 	};
 	engine["afterSave"] = function (success) {
-		if (success)
+		// savesCopy: what is written is a copy, the document itself still isn't saved
+		if (success && !engine["savesCopy"])
 			doc.History.Reset_SavedIndex();
 	};
 	engine["getImagesDirectory"] = function () { return native["GetImagesPath"](); };

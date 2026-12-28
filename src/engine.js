@@ -2498,7 +2498,8 @@ window["eoStartEngine"] = function () {
 			logicDocument.Document_UpdateInterfaceState();
 		}
 		savedState = null;
-		if (success) {
+		// savesCopy: what is written is a copy, the document itself still isn't saved
+		if (success && !engine["savesCopy"]) {
 			api.SetUnchangedDocument();
 			engine["passwordChanged"] = false;
 		}
@@ -6194,7 +6195,8 @@ function spreadsheetEngine(window, api) {
 	// Saving (Document::Save)
 	engine["beforeSave"] = function () {};
 	engine["afterSave"] = function (success) {
-		if (success) {
+		// savesCopy: see the text editors'
+		if (success && !engine["savesCopy"]) {
 			AscCommon.History.Reset_SavedIndex();
 			engine["passwordChanged"] = false;
 		}
