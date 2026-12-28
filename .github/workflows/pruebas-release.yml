@@ -13,6 +13,7 @@ jobs:
         with: { submodules: recursive }
       - run: EO_CORE_CHANNELS=main build/scripts/fetch-core.sh arm64-v8a x86_64
   build:
+    permissions: { contents: read, actions: write, packages: read }
     uses: ./.github/workflows/ci.yml
     with: { release: true }
     secrets: inherit
