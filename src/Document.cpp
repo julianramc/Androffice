@@ -4,6 +4,7 @@
 #include "cells_js.h"
 #include "markdown_js.h"
 #include "pages_js.h"
+#include "slides_js.h"
 #include "engine_js.h"
 #include "html_js.h"
 #include "pdf_js.h"
@@ -453,8 +454,9 @@ namespace eo
 		std::wstring cellsJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kCellsJs);
 		std::wstring pagesJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kPagesJs);
 		std::wstring markdownJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kMarkdownJs);
+		std::wstring slidesJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kSlidesJs);
 		if (!m_private->Run(htmlJs) || !m_private->Run(cellsJs) || !m_private->Run(pagesJs) ||
-			!m_private->Run(markdownJs) || !m_private->Run(engineJs))
+			!m_private->Run(markdownJs) || !m_private->Run(slidesJs) || !m_private->Run(engineJs))
 		{
 			Close();
 			return -1;

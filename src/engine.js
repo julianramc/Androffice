@@ -2066,6 +2066,8 @@ window["eoStartEngine"] = function () {
 	// Draws the area (x, y, width, height) of a page rendered at pageWidth x pageHeight pixels
 	var previewKinds = {};
 	var previews = previewCommands(engine, resources, previewKinds);
+	// Of a slide being shown (slides.js)
+	var slideLayers = null;
 
 	engine["drawTile"] = function (page, pageWidth, pageHeight, x, y, width, height) {
 		if (page < 0)
@@ -2081,6 +2083,13 @@ window["eoStartEngine"] = function () {
 		g.create(resources, width, height, width * mmPerPixelX, height * mmPerPixelY);
 		g.CoordTransformOffset(-x, -y);
 		g.transform(1, 0, 0, 1, 0, 0);
+
+		if (slideLayers && slideLayers.hasLayer()) {
+			slideLayers.drawLayer(g);
+			g.Native["Destroy"]();
+			engine["tile"] = null;
+			return;
+		}
 
 		// Paper
 		g.b_color1(255, 255, 255, 255);
@@ -2109,6 +2118,7 @@ window["eoStartEngine"] = function () {
 		"cursor": null,       // {page, x1, y1, x2, y2} of the cursor line, or null when hidden
 		"selection": [],      // [{page, points: [x1, y1, ... x4, y4]}]
 		"drawings": [],       // selected pictures and shapes: [{page, points: [x1, y1, ... x4, y4]}]
+		"guides": [],         // presentations: lines a shape being moved is in line with: [[0, x] or [1, y]] (mm)
 		"dirtyPages": {},     // pages to draw again
 		"layoutChanged": false,
 		"layoutPending": false, // pages still to lay out: call tick()
@@ -2310,6 +2320,7 @@ window["eoStartEngine"] = function () {
 	// extend: like Shift+click, extends the selection to the point
 	engine["mouse"] = function (type, page, x, y, clickCount, addToSelection, extend) {
 		engine["finishComposingText"]();
+		state["guides"] = [];
 		var e = mouseEvent(type, clickCount, addToSelection, extend);
 		if (type === 0)
 			logicDocument.OnMouseDown(e, x, y, page);
@@ -2317,7 +2328,14 @@ window["eoStartEngine"] = function () {
 			logicDocument.OnMouseMove(e, x, y, page);
 		else
 			logicDocument.OnMouseUp(e, x, y, page);
+		if (type === 2)
+			state["guides"] = [];
 	};
+	// The web editor draws them on its overlay
+	if (isPresentation) {
+		drawingDocument.DrawVerAnchor = function (page, x) { state["guides"].push([0, x]); };
+		drawingDocument.DrawHorAnchor = function (page, y) { state["guides"].push([1, y]); };
+	}
 
 	// Selects from the start to the end point (page coordinates, mm): selection handles.
 	// The old selection goes first, so pressing on it doesn't start dragging its text.
@@ -4057,12 +4075,16 @@ window["eoStartEngine"] = function () {
 
 	// The part of a picture that shows (pages.js)
 	window["eoPictures"](engine, api, {
+		isPresentation: isPresentation, changed: function () { allPagesChanged(); },
 		selected: function () { return editor.selectedDrawings().map(function (item) { return item.drawing; }); },
 		action: function (change) {
 			editor.drawingController().checkSelectedObjectsAndCallback(change, [], false, AscDFH.historydescription_Document_ApplyImagePr);
 		}
 	});
 	engine["setCrop"] = drawingCommand(engine["setCrop"]);
+	// The slides' animations (slides.js)
+	if (isPresentation)
+		slideLayers = window["eoSlides"](engine, api, logicDocument, { changed: function () { allPagesChanged(); } });
 
 	// Inserts a picture the app copied into the images directory as name; its size in pixels
 	// goes into sdkjs' image loader, which would load it in a browser
@@ -6207,6 +6229,7 @@ function spreadsheetEngine(window, api) {
 		}
 	});
 	engine["setCrop"] = edit(engine["setCrop"]);
+	engine["alignDrawings"] = edit(engine["alignDrawings"]);
 
 	engine["getImagesDirectory"] = function () { return native["GetImagesPath"](); };
 	engine["pdfCommands"] = function () { return pdfCommands(api); };

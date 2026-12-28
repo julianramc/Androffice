@@ -20,6 +20,35 @@ window["eoPictures"] = function (engine, api, shared) {
 			: { "left": 0, "top": 0, "right": 1, "bottom": 1 };
 	}
 
+	// how: "left", "center", "right", "top", "middle", "bottom", or "across" and "down" to leave the
+	// same space between them. Several go by each other, one by the slide or the page's margins
+	engine["alignDrawings"] = function (how) {
+		var count = shared.selected().length, target = Asc.c_oAscObjectsAlignType;
+		// sdkjs' c_oAscAlignShapeType
+		var sides = { "left": 0, "right": 1, "top": 2, "bottom": 3, "center": 4, "middle": 5 };
+		if (!count)
+			return;
+		if (api.asc_setSelectedDrawingObjectAlign) {
+			// A sheet has no edges to go by
+			if (how === "across" || how === "down") {
+				if (count > 2)
+					api[how === "across" ? "asc_DistributeSelectedDrawingObjectHor" : "asc_DistributeSelectedDrawingObjectVer"]();
+			} else if (count > 1) {
+				api.asc_setSelectedDrawingObjectAlign(sides[how]);
+			}
+			return;
+		}
+		var alone = shared.isPresentation ? target.Slide : target.Margin;
+		if (how === "across")
+			api.DistributeHorizontally(count > 2 ? target.Selected : alone);
+		else if (how === "down")
+			api.DistributeVertically(count > 2 ? target.Selected : alone);
+		else
+			api.put_ShapesAlign(sides[how], count > 1 ? target.Selected : alone);
+		if (shared.changed)
+			shared.changed();
+	};
+
 	// {image: its file in the images directory, left, top, right, bottom, width, height (mm, as shown)} or null
 	engine["getCrop"] = function () {
 		var picture = selectedPicture();

@@ -1,0 +1,4 @@
+#pragma once
+
+// Generated from slides.js by CMake
+static const char* const kSlidesJs = R"EOJS(@SLIDES_JS@)EOJS";
