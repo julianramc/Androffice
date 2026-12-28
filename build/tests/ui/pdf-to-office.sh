@@ -19,7 +19,7 @@ convert() {
     wait_for 'text="Choose a file"' 30
     tap_text "Choose a file"
     pick_file table.pdf
-    wait_for "text=\"$1" 30
+    wait_for 'text="Text (.TXT.)"' 30
     tap_node "text=\"$1"
     sleep 1
     shot "pdf-to-office-$2"
@@ -48,12 +48,18 @@ shot pdf-to-office-excel-opened
 editor_shown || fail "the workbook wasn't opened"
 adb shell am force-stop $PACKAGE
 
+# The picker shows photos without their names; there is only one
+pick_photo() {
+    wait_for 'documentsui:id/(thumbnail|icon_thumb)"' 20
+    set -- $(screen | grep -E 'documentsui:id/(thumbnail|icon_thumb)"' | head -1 | center_of)
+    adb shell input tap "${1:-207}" "${2:-410}"
+}
 # A photo of the same sheet
 scan() {
     adb shell am start -n $PACKAGE/lib.ocr.scan.ui.ScanActivity > /dev/null
     wait_for 'text="From the gallery"' 30
     tap_text "From the gallery"
-    pick_file table.jpg
+    pick_photo
     wait_for 'text="(Done|Page 1)"' 60
     [ -n "$(center 'text="Whole photo"')" ] && { tap_text "Whole photo"; sleep 1; tap_text "Done"; }
     wait_for 'text="Page 1"' 60
