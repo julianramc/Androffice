@@ -18,7 +18,7 @@ add locked.pdf
 wait_for 'text="Enter the password"' 10
 adb shell input keyevent BACK
 sleep 1
-expect 'text="It has a password"'
+expect 'text="locked.pdf: It has a password"'
 tap_text "Enter the password"
 sleep 1
 tap_text "Password"
@@ -29,8 +29,8 @@ shot pdf-tools-password
 adb shell input keyevent KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL
 adb shell input text "abc"
 tap_text "Open"
-wait_for 'text="2 pages"' 20
-screen | grep -q 'text="It has a password"' && fail "it's still locked"
+wait_for 'content-desc="Page 2 of locked.pdf"' 20
+screen | grep -q 'It has a password"' && fail "it's still locked"
 
 # Every page is on the table: the photo and the two of the PDF
 expect 'content-desc="Page 1 of photo.jpg"'
@@ -116,8 +116,7 @@ sleep 1
 tap_text "Remove password"
 create open
 [ "$(count open '/Encrypt')" -eq 0 ] || fail "it still has a password"
-# Split in two: each has its band
-tap_desc "Page 1 of photo.jpg"
+# Split in two at the photo, which is still chosen: each has its band
 tap_text "Split here"
 sleep 1
 expect 'text="Create 2 PDFs"'
