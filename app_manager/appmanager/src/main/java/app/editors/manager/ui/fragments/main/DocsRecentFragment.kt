@@ -42,10 +42,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.home.PinnedFolders
+import lib.home.Template
 import lib.home.engine.PinnedFolderStore
 import lib.home.ui.FolderActivity
 import lib.home.ui.HomeAction
 import lib.home.ui.HomeListener
+import lib.home.ui.TemplatesActivity
 import lib.home.ui.WorkItem
 import lib.ocr.scan.ui.ScanActivity
 import lib.pdftools.ui.PdfToolsActivity
@@ -240,6 +242,10 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
             HomeAction.OPEN -> cloudFiles.open()
         }
     }
+
+    override fun onTemplate(template: Template) = TemplatesActivity.begin(requireContext(), template)
+
+    override fun onTemplates() = TemplatesActivity.show(requireContext())
 
     override fun onFolder(folder: PinnedFolders.Folder) = FolderActivity.show(requireContext(), folder)
 

@@ -19,6 +19,8 @@ object EditorsContract {
      */
     const val KEY_DOC_SERVER = "KEY_DOC_SERVER"
     const val KEY_EDIT_TYPE = "KEY_EDIT_TYPE"
+    /** For IncomingFileActivity: a document just made, which is written at once instead of read. */
+    const val KEY_NEW_DOCUMENT = "KEY_NEW_DOCUMENT"
     const val KEY_EDIT_ACCESS = "KEY_EDIT_ACCESS"
     const val KEY_KEEP_SCREEN_ON = "KEY_KEEP_SCREEN_ON"
     /**

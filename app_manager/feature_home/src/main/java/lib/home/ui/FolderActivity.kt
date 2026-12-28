@@ -132,11 +132,18 @@ class FolderActivity : AppCompatActivity() {
                 ).forEach { (kind, text) ->
                     DropdownMenuItem(onClick = {
                         isMenuShown = false
-                        viewModel.create(kind) { uri, type -> if (uri != null) open(uri, type) else toast(R.string.home_new_failed) }
+                        viewModel.create(kind) { uri, type -> if (uri != null) openDocument(this@FolderActivity, uri, type, isNew = true) else toast(R.string.home_new_failed) }
                     }) {
                         Icon(painterResource(kind.icon), contentDescription = null, tint = kind.color())
                         Text(stringResource(text), modifier = Modifier.padding(start = 12.dp))
                     }
+                }
+                DropdownMenuItem(onClick = {
+                    isMenuShown = false
+                    TemplatesActivity.show(this@FolderActivity, viewModel.state.value.places.last().uri)
+                }) {
+                    Icon(painterResource(R.drawable.ic_home_templates), contentDescription = null, tint = MaterialTheme.colors.primary)
+                    Text(stringResource(R.string.home_templates), modifier = Modifier.padding(start = 12.dp))
                 }
             }
         }
@@ -164,8 +171,9 @@ class FolderActivity : AppCompatActivity() {
         )
 
         /** Opens a document in its place, like one of another app (IncomingFileActivity). */
-        fun openDocument(context: Context, uri: Uri, type: String?) = context.startActivity(
+        fun openDocument(context: Context, uri: Uri, type: String?, isNew: Boolean = false) = context.startActivity(
             Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).setClassName(context.packageName, EditorsContract.INCOMING_CLASSNAME)
+                .putExtra(EditorsContract.KEY_NEW_DOCUMENT, isNew)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         )
     }

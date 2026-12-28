@@ -247,17 +247,17 @@ class IncomingFileActivity : BaseAppActivity() {
     }
 
     private fun showEditor(uri: Uri, extension: FileExtensions) {
-        val intent = EditorsUtils.getLocalEditorIntent(
+        val editorIntent = EditorsUtils.getLocalEditorIntent(
             context = this,
             uri = uri,
             extension = extension.extension,
-            editType = EditType.Edit(initialView = !isNew),
+            editType = EditType.Edit(initialView = !isNew && !intent.getBooleanExtra(EditorsContract.KEY_NEW_DOCUMENT, false)),
             access = Access.None
         ) ?: return fail(R.string.incoming_unsupported)
-        intent.putExtra(EditorsContract.KEY_KEEP_SCREEN_ON, appComponent.preference.keepScreenOn)
-        intent.putExtra(EditorsContract.KEY_EXTERNAL_FILE, true)
-        EditorsUtils.chooseWindow(this, intent)?.let { return fail(it) }
-        editor.launch(intent)
+        editorIntent.putExtra(EditorsContract.KEY_KEEP_SCREEN_ON, appComponent.preference.keepScreenOn)
+        editorIntent.putExtra(EditorsContract.KEY_EXTERNAL_FILE, true)
+        EditorsUtils.chooseWindow(this, editorIntent)?.let { return fail(it) }
+        editor.launch(editorIntent)
     }
 
     // ---------------------------------------------------------------------------------

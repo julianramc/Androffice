@@ -52,6 +52,7 @@ import lib.compose.ui.theme.colorTextSecondary
 import lib.home.DocumentKind
 import lib.home.PinnedFolders
 import lib.home.R
+import lib.home.Template
 
 /** A document to go on with; [page] of [pages] is where it was left, 0 where that's not known. */
 data class WorkItem(val address: String, val name: String, val openedAt: Long, val page: Int = 0, val pages: Int = 0, val coverAt: Long = 0)
@@ -68,6 +69,8 @@ enum class HomeAction { DOCUMENT, SPREADSHEET, PRESENTATION, SCAN, PDF_TOOLS, OP
 interface HomeListener {
     fun onDocument(document: WorkItem)
     fun onAction(action: HomeAction)
+    fun onTemplate(template: Template)
+    fun onTemplates()
     fun onFolder(folder: PinnedFolders.Folder)
     fun onPinFolder()
     fun onUnpin(folder: PinnedFolders.Folder)
@@ -98,6 +101,10 @@ fun HomeHeader(state: HomeState, listener: HomeListener) {
         ) {
             HomeAction.entries.forEach { action -> ActionTile(action) { listener.onAction(action) } }
         }
+        Title(R.string.home_templates, R.string.home_templates_all, listener::onTemplates)
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(FIRST_TEMPLATES, key = { it.name }) { template -> TemplateCard(template, Modifier.width(116.dp)) { listener.onTemplate(template) } }
+        }
         Title(R.string.home_folders)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(state.folders, key = { it.uri }) { folder ->
@@ -117,14 +124,30 @@ fun HomeHeader(state: HomeState, listener: HomeListener) {
     }
 }
 
+// One of each kind and the most used
+private val FIRST_TEMPLATES =
+    listOf(Template.RESUME, Template.BUDGET, Template.PITCH, Template.INVOICE, Template.LETTER, Template.SCHEDULE, Template.REPORT, Template.LOADS)
+
 @Composable
-private fun Title(text: Int) = Text(
-    text = stringResource(text),
-    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp).semantics { heading() },
-    fontSize = 16.sp,
-    fontWeight = FontWeight.Medium,
-    color = MaterialTheme.colors.onBackground
-)
+private fun Title(text: Int, action: Int? = null, onAction: () -> Unit = {}) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(
+        text = stringResource(text),
+        modifier = Modifier.weight(1f).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp).semantics { heading() },
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colors.onBackground
+    )
+    if (action != null) Text(
+        text = stringResource(action),
+        modifier = Modifier
+            .padding(top = 10.dp, end = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onAction)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        fontSize = 14.sp,
+        color = MaterialTheme.colors.primary
+    )
+}
 
 @Composable
 private fun DocumentCard(document: WorkItem, onOpen: () -> Unit) {

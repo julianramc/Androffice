@@ -9,6 +9,7 @@ import lib.home.FolderEntry
 import lib.home.newName
 import lib.toolkit.base.managers.utils.FileUtils
 import java.io.IOException
+import java.io.InputStream
 import java.util.Locale
 
 /** What is in the folders pinned from Android's picker, in the phone or a cloud app. */
@@ -44,21 +45,27 @@ class FolderReader(context: Context) {
 
     fun uriOf(folder: Uri, entry: FolderEntry): Uri = DocumentsContract.buildDocumentUriUsingTree(folder, entry.id)
 
-    /** An empty document in the [folder], whose [others] have their names. */
-    fun create(folder: Uri, name: String, extension: String, type: String, others: List<String>): Uri {
+    /** An empty document in the [folder], whose [others] have their names; or one like the [template]. */
+    fun create(
+        folder: Uri, name: String, extension: String, type: String, others: List<String>, template: () -> InputStream = { empty(extension) }
+    ): Uri {
         val parent = DocumentsContract.buildDocumentUriUsingTree(folder, idOf(folder))
         val created = DocumentsContract.createDocument(resolver, parent, type, newName(name, extension, others)) ?: throw IOException("not created")
-        val template = FileUtils.getTemplates(context, Locale.getDefault().language, ".$extension")
-        runCatching {
-            val output = resolver.openOutputStream(created, "wt") ?: throw IOException("no output")
-            output.use { context.assets.open("templates/$template").use { input -> input.copyTo(it) } }
-        }.onFailure {
+        runCatching { write(created, template) }.onFailure {
             // Nothing half made stays in the folder
             runCatching { DocumentsContract.deleteDocument(resolver, created) }
             throw it
         }
         return created
     }
+
+    fun write(document: Uri, template: () -> InputStream) {
+        val output = resolver.openOutputStream(document, "wt") ?: throw IOException("no output")
+        output.use { template().use { input -> input.copyTo(it) } }
+    }
+
+    private fun empty(extension: String): InputStream =
+        context.assets.open("templates/" + FileUtils.getTemplates(context, Locale.getDefault().language, ".$extension"))
 
     private fun idOf(folder: Uri): String =
         if (DocumentsContract.isDocumentUri(context, folder)) DocumentsContract.getDocumentId(folder) else DocumentsContract.getTreeDocumentId(folder)
