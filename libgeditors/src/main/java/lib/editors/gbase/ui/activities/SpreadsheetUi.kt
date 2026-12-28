@@ -30,6 +30,7 @@ import lib.editors.gbase.keyboard.SheetAction
 import lib.editors.gbase.keyboard.cellKeyOf
 import lib.editors.gbase.keyboard.press
 import lib.editors.gbase.tools.CellBar
+import lib.editors.gbase.ui.views.CellText
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.cellReference
 import lib.editors.gbase.ui.views.columnName
@@ -60,7 +61,7 @@ internal class SpreadsheetUi(
 
     private val formulaBar = activity.findViewById<View>(R.id.formulaBar)
     private val cellName = activity.findViewById<TextView>(R.id.cellName)
-    private val cellText = activity.findViewById<EditText>(R.id.cellText)
+    private val cellText = activity.findViewById<CellText>(R.id.cellText)
     private val tabs = activity.findViewById<LinearLayout>(R.id.sheetTabs)
 
     private var sheet: SheetState? = null
@@ -403,6 +404,7 @@ internal class SpreadsheetUi(
         cellText.requestFocus()
         typedOver = typed != null
         if (typed != null) {
+            cellText.startTyping()
             cellText.setText(typed)
             bar.typed()
         }
