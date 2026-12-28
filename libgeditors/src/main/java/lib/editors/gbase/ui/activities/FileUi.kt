@@ -66,6 +66,8 @@ internal class FileUi(
     private val chooseDocumentLanguage: () -> Unit = {},
     /** Shares a copy of a PDF without its author's data (and comments), in the app's tool; null where it has none. */
     private val cleanPdf: ((file: File, comments: Boolean) -> Unit)? = null,
+    /** Where the copies to share or save are made. */
+    private val cache: File = activity.cacheDir,
     /** The document's first page for its lists, drawn on the engine's thread; null for one with a password. */
     private val cover: () -> (() -> Bitmap?)? = { null },
     /** Items first in the menu, which do their actions themselves: finding, saving, the document's settings. */
@@ -182,7 +184,7 @@ internal class FileUi(
         if (original == null && document == null) return@whenComplete
         if (original == null) toast(activity.getString(Resources.string.editors_file_exporting))
         scope.launch {
-            val dir = File(activity.cacheDir, "editor-export").apply { mkdirs() }
+            val dir = File(cache, "editor-export").apply { mkdirs() }
             val file = File(dir, "${baseName()}.$format")
             file.delete()
             val error = if (original != null) {
@@ -269,7 +271,7 @@ internal class FileUi(
 
     // To another app, under the document's name
     private fun hand(file: File, format: String) {
-        val dir = File(activity.cacheDir, "editor-share").apply {
+        val dir = File(cache, "editor-share").apply {
             deleteRecursively()
             mkdirs()
         }

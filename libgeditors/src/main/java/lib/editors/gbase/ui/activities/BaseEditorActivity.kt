@@ -226,7 +226,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private var discarded = false
     // Android ended the app with this document open, and starts it again on it
     private var wasEnded = false
-    private val drafts by lazy { DraftStore(File(filesDir, "editor-drafts")) }
+    // A document of the vault: nothing of it stays behind
+    private val isPrivate by lazy { intent.getBooleanExtra(EditorsContract.KEY_PRIVATE, false) }
+    private val workDir: File get() = if (isPrivate) File(cacheDir, EditorsContract.PRIVATE_FOLDER) else cacheDir
+    private val drafts by lazy { DraftStore(File(if (isPrivate) workDir else filesDir, "editor-drafts")) }
     private val covers by lazy { CoverKeeper(this) }
     private var leftPlace: LeftPlace? = null
     // Taken over from the activity before, with its place
@@ -276,6 +279,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         theme.applyStyle(EditorAccent.of(editorsType, intent.data?.lastPathSegment).style, true)
         super.onCreate(savedInstanceState)
         wasEnded = savedInstanceState != null
+        if (isPrivate) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (intent.getBooleanExtra(EditorsContract.KEY_KEEP_SCREEN_ON, false) || viewPreferences.getBoolean(KEEP_SCREEN_ON, false)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
@@ -467,7 +471,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     /** The first page as it is now and the page seen, for the app's lists (CoverKeeper). */
     private fun keepCover() {
         val uri = documentUri ?: return
-        if (document == null && drawingDocument == null || discarded || convertTo != null || coEditingUi != null) return
+        if (document == null && drawingDocument == null || discarded || isPrivate || convertTo != null || coEditingUi != null) return
         val (page, pages) = when {
             isSpreadsheet -> 0 to 0
             // Without pages, how far down
@@ -753,7 +757,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         coEditingUi = CoEditingUi(this, bar, findViewById(R.id.toolCoEditors)) { stopEditing() }
         lifecycleScope.launch {
             val imagesDir = File(withContext(EditorEngine.dispatcher) { document.imagesDirectory() })
-            coConnection = CoEditingConnection(server, key, File(cacheDir, "coediting"), imagesDir) { events.trySend(it) }
+            coConnection = CoEditingConnection(server, key, File(workDir, "coediting"), imagesDir) { events.trySend(it) }
             launch {
                 for (event in events) coEdit {
                     val image = event.image
@@ -1978,7 +1982,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
     }
 
-    private val photoFile by lazy { File(cacheDir, "editor-camera/photo.jpg") }
+    private val photoFile by lazy { File(workDir, "editor-camera/photo.jpg") }
 
     private val photo = registerForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         if (taken) insertPicture(Uri.fromFile(photoFile))
@@ -2619,7 +2623,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         drawingDocument = null
         val page = documentView.visiblePage()
         lifecycleScope.launch {
-            val target = File(cacheDir, "pdf-edit/edit-${System.currentTimeMillis()}.pdf").apply { parentFile?.mkdirs() }
+            val target = File(workDir, "pdf-edit/edit-${System.currentTimeMillis()}.pdf").apply { parentFile?.mkdirs() }
             val author = getSharedPreferences("lib.editors.comments", MODE_PRIVATE).getString("user_name", null).orEmpty()
             val error = withContext(EditorEngine.dispatcher) { document.saveWithChanges(target.path, markups, images, author) }
             if (error != 0) toast(getString(Resources.string.editors_save_failed, error))
@@ -2979,7 +2983,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun saveInto(document: EditorDocument, uri: Uri): Int {
         if (extension !in WRITABLE_FORMATS) {
             val format = modernFormat()
-            val dir = File(cacheDir, "editor-output").apply { mkdirs() }
+            val dir = File(workDir, "editor-output").apply { mkdirs() }
             val file = File(dir, "$baseName.$format")
             file.delete()
             val error = document.save(file.path, format)
@@ -2989,7 +2993,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             return 0
         }
         val start = SystemClock.elapsedRealtime()
-        val dir = File(cacheDir, "editor-output").apply { mkdirs() }
+        val dir = File(workDir, "editor-output").apply { mkdirs() }
         val file = File(dir, "document.$extension")
         file.delete()
         val error = document.save(file.path, extension)
@@ -3046,7 +3050,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 return getString(Resources.string.editors_file_saved_next_to, target.name)
             }
         }
-        val dir = File(cacheDir, "editor-copies").apply { mkdirs() }
+        val dir = File(workDir, "editor-copies").apply { mkdirs() }
         val target = File(dir, name)
         file.copyTo(target, overwrite = true)
         // The app's FileProvider (documents-app-android) shares the cache directory
@@ -3116,6 +3120,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             setSpellCheck = ::setSpellCheck,
             chooseDocumentLanguage = ::chooseDocumentLanguage,
             cleanPdf = cleaning(),
+            cache = workDir,
             cover = ::cover,
             moreItems = { menu ->
                 fun item(label: Int, icon: Int, action: () -> Unit) = menu.item(getString(label), icon, action = action)
@@ -3298,7 +3303,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         Intent().setClassName(packageName, EditorsContract.ASSISTANT_CLASSNAME).takeIf { it.resolveActivity(packageManager) != null }
     }
 
-    private val assistantFile get() = File(cacheDir, "assistant.txt")
+    private val assistantFile get() = File(workDir, "assistant.txt")
 
     private val assistant = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_CANCELED) toast(getString(Resources.string.editors_assistant_failed), long = true)
@@ -3348,7 +3353,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         Intent().setClassName(packageName, EditorsContract.OCR_CLASSNAME).takeIf { it.resolveActivity(packageManager) != null }
     }
 
-    private val ocrFile get() = File(cacheDir, "ocr.txt")
+    private val ocrFile get() = File(workDir, "ocr.txt")
 
     private val ocr = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val text = if (result.resultCode == RESULT_OK) runCatching { ocrFile.readText() }.getOrNull() else null
@@ -3451,7 +3456,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (cursor.moveToFirst()) cursor.getString(0) else null
         } ?: uri.lastPathSegment.orEmpty()
         // Its own folder: another document can be open meanwhile (opened from another app)
-        val dir = IncomingFile.newFolder(File(cacheDir, "editor-input"))
+        val dir = IncomingFile.newFolder(File(workDir, "editor-input"))
         inputFolder = dir
         // The name is the other app's: without folders, it can't lead elsewhere
         val file = File(dir, IncomingFile.safeName(name))
