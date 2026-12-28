@@ -1,8 +1,9 @@
 # The app's own screens, from its icon: a new document, the clouds and the settings
 app_shown() { sleep 2; expect "$1"; shot "app-$2"; }
 
-# Its access to the files of the phone, which Android asks for in its settings
+# What Android asks about: the files of the phone and the notifications
 adb shell appops set $PACKAGE MANAGE_EXTERNAL_STORAGE allow
+adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS
 adb shell am force-stop $PACKAGE
 adb logcat -c
 adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
