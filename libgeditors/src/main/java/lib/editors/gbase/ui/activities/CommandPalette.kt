@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.text.TextUtils
+import android.text.InputType
 import android.view.Gravity
 import android.view.Menu
 import android.view.View
@@ -65,6 +66,9 @@ internal class CommandPalette(private val activity: Activity, private val panels
         val field = EditText(activity).apply {
             setHint(Resources.string.editors_command_hint)
             setSingleLine()
+            // Nothing is corrected on the way: the finder understands mistakes, and a keyboard that
+            // is behind would move the letters
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_GO
             setCompoundDrawablesRelativeWithIntrinsicBounds(ContextCompat.getDrawable(context, Resources.drawable.ic_editor_bolt), null, null, null)
             compoundDrawablePadding = dp(8)
