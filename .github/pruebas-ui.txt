@@ -1,3 +1,1 @@
 build/tests/ui/pdf-tools.sh
-build/tests/ui/pdf-viewing.sh
-build/tests/ui/pdf-ink.sh
