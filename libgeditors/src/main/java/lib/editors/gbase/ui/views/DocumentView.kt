@@ -524,6 +524,8 @@ class DocumentView @JvmOverloads constructor(
     init {
         isFocusable = true
         isFocusableInTouchMode = true
+        // With a keyboard, Android darkens the whole view that has the focus: here the cursor tells
+        defaultFocusHighlightEnabled = false
     }
 
     fun setPages(sizes: List<PageSize>, renderer: Renderer, scope: CoroutineScope) {
