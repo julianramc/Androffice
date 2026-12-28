@@ -65,7 +65,7 @@ open_document /src/build/tests/ui/files/picture.docx || return
 adb shell input tap 540 700
 sleep 2
 shot docs-pages-picture
-tap_text "Format"
+tap_tool "Format"
 sleep 2
 tap_text "Crop"
 sleep 4
