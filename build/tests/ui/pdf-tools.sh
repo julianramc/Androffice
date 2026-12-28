@@ -111,11 +111,6 @@ expect 'text="With a password"'
 create protected
 [ "$(count protected '/Encrypt')" -ge 1 ] || fail "it has no password"
 [ "$(count protected '/AESV3')" -ge 1 ] || fail "it isn't AES-256: $(grep -a -o '/CFM[ /A-Za-z0-9]*' "$OUT/pdf-tools-protected.pdf")"
-tap_text "With a password"
-sleep 1
-tap_text "Remove password"
-create open
-[ "$(count open '/Encrypt')" -eq 0 ] || fail "it still has a password"
 # Split in two at the photo, which is still chosen: each has its band
 tap_text "Split here"
 sleep 1
@@ -123,6 +118,11 @@ expect 'text="Create 2 PDFs"'
 expect 'content-desc="Page 1 of photo.jpg. PDF 2"'
 shot pdf-tools-split
 tap_text "Undo"
+tap_text "With a password"
+sleep 1
+tap_text "Remove password"
+create open
+[ "$(count open '/Encrypt')" -eq 0 ] || fail "it still has a password"
 ls -l "$OUT"/pdf-tools-*.pdf
 tap_text "Open"
 sleep 8
