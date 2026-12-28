@@ -9,11 +9,19 @@ function count(word) {
 t.run("the title of the first page", function () {
 	var titles = count("Turned"), lines = count("reads");
 	t.ok("titles: " + titles, titles > 1);
-	eoEngine.redactArea(0, 20, 25, 130, 41);
+	eoEngine.redactArea(0, 15, 20, 130, 34);
 	t.eq("a mark", t.state().pdf.redactions, 1);
 	eoEngine.applyRedactions();
 	t.noError("applied");
 	t.eq("deleted, and no other", count("Turned"), titles - 1);
 	t.eq("the lines below stay", count("reads"), lines);
+});
+t.run("a text wherever it is", function () {
+	var titles = count("Turned");
+	t.eq("marks", eoEngine.redactText("reads", false, false), count("reads"));
+	eoEngine.applyRedactions();
+	t.noError("applied");
+	t.eq("deleted", count("reads"), 0);
+	t.eq("the titles stay", count("Turned"), titles);
 });
 t.done();
