@@ -1,0 +1,6 @@
+build/tests/ui/pdf-redact.sh
+build/tests/ui/docs-dictation.sh
+build/tests/ui/pdf-certificate.sh
+build/tests/ui/pdf-to-office.sh
+build/tests/ui/ai-more.sh
+build/tests/ui/pdf-edit-look.sh
