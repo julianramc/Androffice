@@ -1,4 +1,4 @@
-// document: document-templates/sample/sample.pdf
+// document: editors-engine/tests/documents/subset-fonts.pdf
 // save: pdf-redact.pdf
 // What is redacted isn't in the PDF any more: marked by selection, by area and by a word
 function count(word) {
@@ -7,7 +7,7 @@ function count(word) {
 	eoEngine.endFind();
 	return found;
 }
-var word = "form", before = 0;
+var word = "texto", before = 0;
 t.run("marks", function () {
 	before = count(word);
 	t.ok("the word is there: " + before, before > 0);
