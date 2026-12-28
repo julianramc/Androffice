@@ -63,3 +63,6 @@
 -keep class com.google.android.material.bottomsheet.BottomSheetBehavior { *; }
 
 -keep class lib.editors.resources.R$drawable { *; }
+
+# PDFBox reads JPEG 2000 pictures with a library that the app doesn't have: it does without them
+-dontwarn com.gemalto.jp2.**
