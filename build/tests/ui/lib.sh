@@ -20,8 +20,9 @@ open_document() {
     adb push "$1" "/data/local/tmp/$NAME" > /dev/null 2>&1
     APP_UID=$(adb shell stat -c %u "/data/data/$PACKAGE" | tr -d '\r')
     adb shell am force-stop $PACKAGE
-    # It opens at its beginning, not where a test before left one with this name
-    adb shell "rm -rf $FILES_DIR/covers"
+    # It opens at its beginning, not where a test before left one with this name, and without what
+    # one that failed didn't save
+    adb shell "rm -rf $FILES_DIR/covers $FILES_DIR/editor-drafts"
     # Nothing left over in front (dialogs of other apps)
     adb shell input keyevent HOME
     adb shell "mkdir -p $FILES_DIR && cp /data/local/tmp/$NAME $FILES_DIR/ && chown -R $APP_UID:$APP_UID $FILES_DIR && restorecon -R $FILES_DIR" > /dev/null 2>&1
@@ -117,6 +118,15 @@ shot() {
 # An editor is in front
 editor_shown() {
     adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | grep -q "lib.editors"
+}
+
+# After "adb logcat -c": the document was drawn, however long opening it takes
+wait_drawn() {
+    for _ in $(seq 1 60); do
+        adb logcat -d -s EditorViewer | grep -q "render page" && { sleep 3; return 0; }
+        sleep 1
+    done
+    fail "it wasn't drawn"
 }
 
 # Leaves the editor (back, maybe after closing the keyboard), saving the document; then

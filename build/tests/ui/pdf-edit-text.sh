@@ -29,14 +29,16 @@ adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" > /dev/n
 sleep 5
 expect 'text="Unsaved changes"'
 shot pdf-text-draft
+adb logcat -c
 tap_text "Recover changes"
-sleep 5
+wait_drawn
 shot pdf-text-recovered
 close_and_pull
 [ "$(drafts)" = 0 ] || fail "the draft stayed after saving"
 cmp -s "$OUT/$NAME" $SOURCE && fail "the changes weren't saved"
+adb logcat -c
 adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" > /dev/null
-sleep 5
+wait_drawn
 screen | grep -q 'text="Unsaved changes"' && fail "asked for changes that are saved"
 shot pdf-text-saved
 
