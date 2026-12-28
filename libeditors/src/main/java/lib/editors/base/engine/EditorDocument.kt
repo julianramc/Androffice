@@ -560,7 +560,7 @@ interface EditorDocument : PagedDocument {
     fun bookmarks(): List<String> = jsonStrings(execute("eoEngine.getBookmarks()"))
 
     /** Whether a new bookmark can be called [name]: letters, digits and _, beginning with a letter, and none has it yet. */
-    fun canNameBookmark(name: String): Boolean = execute("eoEngine.canNameBookmark(${JSONObject.quote(name)})") == "true"
+    fun canNameBookmark(name: String): Boolean = execute("String(eoEngine.canNameBookmark(${JSONObject.quote(name)}))") == "true"
 
     fun addBookmark(name: String): EditorState = command("eoEngine.addBookmark(${JSONObject.quote(name)})")
 
@@ -605,7 +605,7 @@ interface EditorDocument : PagedDocument {
 
     fun removeSparklines(): EditorState = command("eoEngine.removeSparklines()")
 
-    fun hasSparklines(): Boolean = execute("eoEngine.hasSparklines()") == "true"
+    fun hasSparklines(): Boolean = execute("String(eoEngine.hasSparklines())") == "true"
 
     /** The table around the active cell, for a new pivot table. */
     fun pivotSource(): PivotData = PivotData.parse(execute("eoEngine.pivotSource()"))!!
