@@ -525,6 +525,9 @@ interface EditorDocument : PagedDocument {
     /** The function [name] ("SUM", "AVERAGE", ...; English) of the numbers next to the active cell (else [SheetState.NO_NUMBERS]). */
     fun insertSum(name: String): EditorState = command("eoEngine.insertSum(${JSONObject.quote(name)})")
 
+    /** What the selected cells add up to. */
+    fun selectionStats(): SelectionStats = SelectionStats.parse(execute("eoEngine.selectionStats()"))
+
     // ---------------------------------------------------------------------------------
     // Forms (documents with form fields)
 
@@ -974,7 +977,7 @@ interface EditorDocument : PagedDocument {
         val json = org.json.JSONArray(execute("eoEngine.getOutline()"))
         return (0 until json.length()).map {
             val item = json.getJSONObject(it)
-            OutlineItem(item.getInt("index"), item.getString("text"), item.getInt("level"))
+            OutlineItem(item.getInt("index"), item.getString("text"), item.getInt("level"), item.optInt("page", -1), item.optDouble("y", 0.0).toFloat())
         }
     }
 

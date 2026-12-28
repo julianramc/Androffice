@@ -136,7 +136,7 @@ fun sheetActionOf(press: KeyPress): SheetAction? = when {
 }
 
 /** What a physical keyboard's keys do while a cell is typed into: they enter it and go on to the next one, or drop what was typed. */
-enum class CellKey { UP, DOWN, LEFT, RIGHT, NEW_LINE, CANCEL }
+enum class CellKey { UP, DOWN, LEFT, RIGHT, NEW_LINE, CANCEL, FIX }
 
 /** [overCell]: what is typed replaces the cell, so arrows go on to the next one; else they move in its text. */
 fun cellKeyOf(press: KeyPress, overCell: Boolean): CellKey? = when (press.keyCode) {
@@ -148,6 +148,8 @@ fun cellKeyOf(press: KeyPress, overCell: Boolean): CellKey? = when (press.keyCod
     }
     KeyEvent.KEYCODE_TAB -> if (press.shift) CellKey.LEFT else CellKey.RIGHT
     KeyEvent.KEYCODE_ESCAPE -> CellKey.CANCEL
+    // The reference at the cursor: A1, $A$1, A$1, $A1
+    KeyEvent.KEYCODE_F4 -> if (press.shift || press.ctrl || press.alt) null else CellKey.FIX
     else -> if (!overCell || press.shift || press.ctrl || press.alt) null else when (press.keyCode) {
         KeyEvent.KEYCODE_DPAD_UP -> CellKey.UP
         KeyEvent.KEYCODE_DPAD_DOWN -> CellKey.DOWN

@@ -250,6 +250,26 @@ class DocumentView @JvmOverloads constructor(
     var onVisiblePageChanged: ((Int) -> Unit)? = null
 
     /**
+     * Scrolled by hand (dragging, flinging, a wheel, keys): by how much, also where there is no
+     * room for it, to where and the last place there is, in pixels.
+     */
+    var onScrolledByHand: ((dy: Float, position: Float, end: Float) -> Unit)? = null
+
+    /** Reading: a tap on the pages. */
+    var onTapped: (() -> Unit)? = null
+
+    /** The actions for selected text; without it, the floating menu has them all. */
+    interface Pill {
+        val isShown: Boolean
+
+        /** Next to the selection ([selected] in pixels of this view). */
+        fun show(selected: Rect)
+        fun hide()
+    }
+
+    var pill: Pill? = null
+
+    /**
      * Presentations: pictures and shapes dropped on another slide go there. Gets that slide and
      * how far its top is below the top of the slide they were on, in that slide's millimeters.
      */
@@ -416,7 +436,7 @@ class DocumentView @JvmOverloads constructor(
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
             actionMode?.hide(ActionMode.DEFAULT_HIDE_DURATION.toLong())
-            scrollTo(scrollPosX + distanceX, scrollPosY + distanceY)
+            scrollByHand(scrollPosX + distanceX, scrollPosY + distanceY)
             return true
         }
 
@@ -435,6 +455,7 @@ class DocumentView @JvmOverloads constructor(
                 onCommentMarker?.invoke(marker.id)
                 return true
             }
+            if (editListener == null || readOnly) onTapped?.invoke()
             if (editListener == null) return false
             hideActionMenu()
             if (readOnly) {
@@ -557,6 +578,12 @@ class DocumentView @JvmOverloads constructor(
         invalidate()
     }
 
+    // It follows the selection, and goes with it
+    private fun placePill() {
+        val pill = pill?.takeIf { it.isShown } ?: return
+        if (selectedText().isEmpty()) pill.hide() else pill.show(selectionBounds())
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w != oldw) {
@@ -567,7 +594,7 @@ class DocumentView @JvmOverloads constructor(
         layoutPages()
         ink.excludeGestures()
         // Keep the cursor visible when the keyboard opens
-        if (h < oldh && editorState?.cursor != null) scrollToCursor()
+        if (h < oldh && !readOnly && editorState?.cursor != null) scrollToCursor()
     }
 
     override fun onDetachedFromWindow() {
@@ -859,8 +886,11 @@ class DocumentView @JvmOverloads constructor(
     }
 
     private fun handleScrolling(event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) touchShift = 0f
+        event.offsetLocation(0f, touchShift)
         scaleDetector.onTouchEvent(event)
         if (!scaleDetector.isInProgress) gestureDetector.onTouchEvent(event)
+        event.offsetLocation(0f, -touchShift)
         if (event.actionMasked == MotionEvent.ACTION_UP && scroller.isFinished) requestDetails()
     }
 
@@ -1029,7 +1059,7 @@ class DocumentView @JvmOverloads constructor(
             if (event.isShiftDown) {
                 scrollTo(scrollPosX - vertical * step, scrollPosY)
             } else {
-                scrollTo(scrollPosX + horizontal * step, scrollPosY - vertical * step)
+                scrollByHand(scrollPosX + horizontal * step, scrollPosY - vertical * step)
             }
         }
         actionMode?.hide(ActionMode.DEFAULT_HIDE_DURATION.toLong())
@@ -1259,6 +1289,23 @@ class DocumentView @JvmOverloads constructor(
     // Menu: cut, copy, paste, select all
 
     private fun showActionMenu(insertion: Boolean) {
+        val pill = pill
+        // A misspelled word's suggestions come first, which are only in the menu
+        val spelling = spellingActions.isNotEmpty() && !readOnly
+        if (!insertion && pill != null && !spelling && selectedText().isNotEmpty() && visibleDrawings().isEmpty()) {
+            insertionMenu = false
+            actionMode?.finish()
+            pill.show(selectionBounds())
+        } else {
+            showFloatingMenu(insertion)
+        }
+    }
+
+    /** Everything the menu of the selection has, from its [pill]. */
+    fun showWholeMenu() = showFloatingMenu(insertion = false)
+
+    private fun showFloatingMenu(insertion: Boolean) {
+        pill?.hide()
         insertionMenu = insertion
         val mode = actionMode
         if (mode != null) {
@@ -1271,6 +1318,17 @@ class DocumentView @JvmOverloads constructor(
 
     private fun hideActionMenu() {
         actionMode?.finish()
+        pill?.hide()
+    }
+
+    private fun selectedText() = editorState?.selection?.filter { it.page in pageSizes.indices }.orEmpty()
+
+    // Of the selected text on this view, with room for the handles below
+    private fun selectionBounds(): Rect {
+        val areas = selectedText()
+        val xs = areas.flatMap { area -> (0 until 4).map { screenX(area.page, area.points[2 * it]) } }
+        val ys = areas.flatMap { area -> (0 until 4).map { screenY(area.page, area.points[2 * it + 1]) } }
+        return Rect(xs.min().toInt(), ys.min().toInt(), xs.max().toInt(), (ys.max() + 2 * handleRadius).toInt())
     }
 
     private val actionModeCallback = object : ActionMode.Callback2() {
@@ -1344,18 +1402,14 @@ class DocumentView @JvmOverloads constructor(
         override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
             val state = editorState
             val bounds = RectF()
-            val areas = state?.selection?.filter { it.page in pageSizes.indices }.orEmpty()
+            val areas = selectedText()
             val frames = visibleDrawings()
             if (!insertionMenu && areas.isEmpty() && frames.isNotEmpty()) {
                 val xs = frames.flatMap { frame -> (0 until 4).map { screenX(frame.page, frame.points[2 * it]) } }
                 val ys = frames.flatMap { frame -> (0 until 4).map { screenY(frame.page, frame.points[2 * it + 1]) } }
                 bounds.set(xs.min(), ys.min(), xs.max(), ys.max())
             } else if (!insertionMenu && areas.isNotEmpty()) {
-                val xs = areas.flatMap { area -> (0 until 4).map { screenX(area.page, area.points[2 * it]) } }
-                val ys = areas.flatMap { area -> (0 until 4).map { screenY(area.page, area.points[2 * it + 1]) } }
-                bounds.set(xs.min(), ys.min(), xs.max(), ys.max())
-                // Room for the handles below
-                bounds.bottom += 2 * handleRadius
+                bounds.set(selectionBounds())
             } else {
                 val cursor = state?.cursor
                 if (cursor != null && cursor.page in pageSizes.indices) {
@@ -1370,7 +1424,7 @@ class DocumentView @JvmOverloads constructor(
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
-            scrollTo(scroller.currX.toFloat(), scroller.currY.toFloat())
+            scrollByHand(scroller.currX.toFloat(), scroller.currY.toFloat())
             if (scroller.isFinished) requestDetails() else postInvalidateOnAnimation()
         }
     }
@@ -1395,6 +1449,35 @@ class DocumentView @JvmOverloads constructor(
         }
         invalidate()
     }
+
+    private fun scrollByHand(x: Float, y: Float) {
+        val dy = y - scrollPosY
+        scrollTo(x, y)
+        if (dy != 0f) onScrolledByHand?.invoke(dy, scrollPosY, maxScrollY())
+    }
+
+    val pageCount: Int get() = pageSizes.size
+
+    /** How far down the document the view is, from 0 to 1. */
+    var scrollFraction: Float
+        get() = if (maxScrollY() > 0) min(1f, scrollPosY / maxScrollY()) else 0f
+        set(value) {
+            scroller.forceFinished(true)
+            scrollTo(scrollPosX, value * maxScrollY())
+            // Sharp pages once it rests
+            removeCallbacks(detailsAfterWheel)
+            postDelayed(detailsAfterWheel, WHEEL_DETAILS_DELAY_MS)
+        }
+
+    /** The view's top moved by [dy] pixels on the screen: what is read stays where it is. */
+    fun keepPlace(dy: Float) {
+        // A finger on the view is somewhere else in it, too
+        touchShift += dy
+        if (scrollPosY > 0f && scroller.isFinished) scrollTo(scrollPosX, scrollPosY + dy)
+    }
+
+    // How far the view moved since a finger touched it
+    private var touchShift = 0f
 
     /** Closer (more than 1) or farther, from the middle of the view. */
     fun zoomBy(factor: Float) {
@@ -1467,13 +1550,13 @@ class DocumentView @JvmOverloads constructor(
         val line = 48 * density
         val page = height - 2 * line
         when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> scrollTo(scrollPosX, scrollPosY - line)
-            KeyEvent.KEYCODE_DPAD_DOWN -> scrollTo(scrollPosX, scrollPosY + line)
+            KeyEvent.KEYCODE_DPAD_UP -> scrollByHand(scrollPosX, scrollPosY - line)
+            KeyEvent.KEYCODE_DPAD_DOWN -> scrollByHand(scrollPosX, scrollPosY + line)
             KeyEvent.KEYCODE_DPAD_LEFT -> scrollTo(scrollPosX - line, scrollPosY)
             KeyEvent.KEYCODE_DPAD_RIGHT -> scrollTo(scrollPosX + line, scrollPosY)
-            KeyEvent.KEYCODE_PAGE_UP -> scrollTo(scrollPosX, scrollPosY - page)
-            KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> scrollTo(scrollPosX, scrollPosY + if (event.isShiftPressed) -page else page)
-            KeyEvent.KEYCODE_MOVE_HOME -> scrollTo(scrollPosX, 0f)
+            KeyEvent.KEYCODE_PAGE_UP -> scrollByHand(scrollPosX, scrollPosY - page)
+            KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> scrollByHand(scrollPosX, scrollPosY + if (event.isShiftPressed) -page else page)
+            KeyEvent.KEYCODE_MOVE_HOME -> scrollByHand(scrollPosX, 0f)
             KeyEvent.KEYCODE_MOVE_END -> scrollTo(scrollPosX, maxScrollY())
             else -> return false
         }
@@ -1747,6 +1830,7 @@ class DocumentView @JvmOverloads constructor(
         pinchFactor?.let { drawTextScaleHint(canvas, pinchedTextScale(it)) }
         guide?.let { drawGuide(canvas, it) }
         onMoved?.invoke()
+        placePill()
     }
 
     // All at once: sdkjs may give the same line more than once, and it would show darker

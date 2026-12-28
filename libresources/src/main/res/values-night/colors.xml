@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="editors_accent">#00A2F5</color>
+    <color name="editors_accent_docs">#7DB2FF</color>
+    <color name="editors_accent_cells">#4FD39B</color>
+    <color name="editors_accent_slides">#FFB06A</color>
+    <color name="editors_accent_pdf">#FF8FA0</color>
     <color name="editors_on_accent">#000000</color>
     <color name="editors_icon">#DEFFFFFF</color>
     <!-- Opaque: white at 30% was drawn as full white, as what can be used -->
     <color name="editors_icon_disabled">#5C5C5C</color>
-    <color name="editors_tool_selected">#4D00A2F5</color>
     <color name="editors_tool_pressed">#33FFFFFF</color>
     <!-- Pure black around the pages (AMOLED), bars a little lighter -->
     <color name="editors_bar">#161616</color>
     <color name="editors_bar_divider">#33FFFFFF</color>
     <color name="editors_document_background">#000000</color>
-    <color name="editors_selection">#5000A2F5</color>
-    <color name="editors_selection_handle">#00A2F5</color>
     <!-- Read aloud: the sentence, and the word in it -->
     <color name="editors_spoken">#50FFB300</color>
     <color name="editors_spoken_word">#66FF9100</color>
     <color name="editors_sheet_header">#1A1A1A</color>
-    <color name="editors_sheet_header_selected">#1E3A4C</color>
+    <color name="editors_sheet_header_selected">#1B4030</color>
     <color name="editors_sheet_header_line">#4A4B4F</color>
     <!-- The corner mark of commented cells -->
     <color name="editors_comment_mark">#F28B82</color>

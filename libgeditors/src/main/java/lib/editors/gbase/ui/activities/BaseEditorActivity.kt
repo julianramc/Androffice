@@ -20,6 +20,7 @@ import android.view.KeyboardShortcutInfo
 import android.view.Menu
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.text.InputType
 import android.text.format.DateUtils
 import android.widget.Button
@@ -100,7 +101,9 @@ import lib.editors.gbase.menu.cellMenu
 import lib.editors.gbase.menu.textMenu
 import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.OcrSource
+import lib.editors.gbase.reader.Chapter
 import lib.editors.gbase.reader.PageColors
+import lib.editors.gbase.theme.EditorAccent
 import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.speech.DocumentSpeech
 import lib.editors.gbase.ui.speech.PagesSpeech
@@ -253,7 +256,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        theme.applyStyle(R.style.EditorAccent, true)
+        theme.applyStyle(EditorAccent.of(editorsType, intent.data?.lastPathSegment).style, true)
         super.onCreate(savedInstanceState)
         wasEnded = savedInstanceState != null
         if (intent.getBooleanExtra(EditorsContract.KEY_KEEP_SCREEN_ON, false) || viewPreferences.getBoolean(KEEP_SCREEN_ON, false)) {
@@ -393,6 +396,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             documentView = findViewById(R.id.documentView)
             documentView.addOnLayoutChangeListener(mobileViewResize)
             documentView.pageColors = PageColors.from(viewPreferences.getString(PAGE_COLORS, null))
+            documentView.pill = SelectionPill(documentView, ::highlightColors, ::highlight, ::pillActions)
+            reading = ReadingUi(this, lifecycleScope, documentView, ::isReading, ::chapters)
         }
 
         findViewById<View>(R.id.toolClose).setOnClickListener { onBack() }
@@ -412,6 +417,57 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
     }
+
+    // ---------------------------------------------------------------------------------
+    // Reading: the whole screen for the document, going through it, what one does with its text
+
+    private var reading: ReadingUi? = null
+    private var pageStrip: View? = null
+
+    // The bars stay while they are needed, and for screen readers
+    private fun isReading() = !editing && (document != null || drawingDocument != null) && searchBar?.isShown != true &&
+        pageStrip?.isVisible != true && !linkBar.isVisible && !readsScreen()
+
+    private fun readsScreen() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+
+    private suspend fun chapters(): List<Chapter> = withContext(EditorEngine.dispatcher) {
+        val document = document
+        when {
+            document != null && !isPdfEditor ->
+                if (editorsType == EditorsType.DOCS) document.outline().map { Chapter(it.text, it.page, it.yMm) } else emptyList()
+            else -> (document ?: drawingDocument)?.fileOutline().orEmpty().map { Chapter(it.title, it.page, it.yMm) }
+        }
+    }
+
+    // PDFs that are only viewed: marking their selected text up (enablePdfChanges)
+    private var markUpPdf: ((type: Int, color: String) -> Unit)? = null
+
+    private fun highlightColors(): List<String> = when {
+        isPdfEditor -> if (editing && !pdfTextBox) SelectionPill.PDF_COLORS else emptyList()
+        document != null -> if (editing && !fillsForms()) SelectionPill.DOCUMENT_COLORS else emptyList()
+        else -> if (markUpPdf != null) SelectionPill.PDF_COLORS else emptyList()
+    }
+
+    private fun highlight(color: String) {
+        when {
+            isPdfEditor -> edit { markup(PdfMarkupKind.HIGHLIGHT, color) }
+            // The same colour again takes it away
+            document != null -> {
+                val same = appliedState?.format?.highlight.equals(color, ignoreCase = true)
+                edit { setHighlight(if (same) null else color) }
+            }
+            else -> markUpPdf?.invoke(PDF_HIGHLIGHT, color)
+        }
+    }
+
+    private fun pillActions(): List<SelectionPill.Action> = listOfNotNull(
+        SelectionPill.Action(Resources.drawable.ic_editor_copy, android.R.string.copy) { documentView.editListener?.onCopy() },
+        SelectionPill.Action(Resources.drawable.ic_editor_assistant, Resources.string.editors_assistant) { showAssistant() }
+            .takeIf { assistantIntent != null },
+        commentAction()?.let { (_, add) -> SelectionPill.Action(Resources.drawable.ic_editor_comment, Resources.string.editors_comment, add) },
+        SelectionPill.Action(Resources.drawable.ic_editor_link, Resources.string.editors_link_insert) { editingTools.showLink() }
+            .takeIf { editing && !isPdfEditor && !fillsForms() }
+    )
 
     private fun showViewer(uri: Uri) {
         setUpViewer()
@@ -506,7 +562,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 override fun paste() = editListener.onPaste()
             }, showFormat = ::showFormat, showFilter = { dataUi.showFilter() }, loadFunctions = { onLoaded ->
                 lifecycleScope.launch { onLoaded(withContext(EditorEngine.dispatcher) { opened.functions() }) }
-            })
+            }, stats = CellStatsUi(this, lifecycleScope, { document }, canEdit = { editing }) { command -> edit(command = command) })
             sheetView.requestFocus()
         } else {
             documentView.setPages(pages, ::renderTile, lifecycleScope)
@@ -705,6 +761,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             return
         }
         editing = true
+        reading?.update()
         findViewById<View>(R.id.toolEdit).isVisible = false
         showToolbar(editable = true)
         if (isSpreadsheet) spreadsheetUi?.enableEditing() else documentView.readOnly = false
@@ -898,7 +955,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         // Keys for the text of the search or of a cell are that field's
         val inField = currentFocus is EditText
         when (shortcut) {
-            Shortcut.SEARCH, Shortcut.REPLACE -> searchBar?.show() ?: return false
+            Shortcut.SEARCH, Shortcut.REPLACE -> showSearch() ?: return false
             Shortcut.SAVE -> if (canSave()) saveNow() else return false
             Shortcut.SAVE_COPY -> if (document != null) fileUi.saveAs() else return false
             Shortcut.PRINT -> if (document != null) fileUi.print() else return false
@@ -2108,7 +2165,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     item(Resources.string.editors_document_language, Resources.drawable.ic_editor_language) { chooseDocumentLanguage() }
                 }
                 documentUi?.addStatistics(menu)
-                if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { searchBar?.show() }
+                if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { showSearch() }
                 if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
             }
@@ -2222,6 +2279,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private fun enablePdfEditing() {
         editing = true
+        reading?.update()
         findViewById<View>(R.id.toolEdit).isVisible = false
         showToolbar(editable = true)
         showHistoryTools(visible = false)
@@ -2424,8 +2482,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         fun markup(type: Int, color: FloatArray) = lifecycleScope.launch {
             applyPdfChanges(text.takeSelectionMarkups(type, color), emptyList())
         }
+        markUpPdf = { type, color -> markup(type, FloatArray(3) { color.substring(2 * it, 2 * it + 2).toInt(16) / 255f }) }
         documentView.selectionActions = listOf(
-            getString(Resources.string.editors_pdf_highlight) to { markup(8, floatArrayOf(1f, 0.92f, 0.23f)) },
+            getString(Resources.string.editors_pdf_highlight) to { markup(PDF_HIGHLIGHT, floatArrayOf(1f, 0.92f, 0.23f)) },
             getString(Resources.string.editors_pdf_underline) to { markup(9, floatArrayOf(0.2f, 0.4f, 0.85f)) },
             getString(Resources.string.editors_pdf_strikeout) to { markup(11, floatArrayOf(0.85f, 0.15f, 0.15f)) },
             readAloudAction()
@@ -2482,6 +2541,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private val sideStrips get() = resources.getBoolean(R.bool.editor_side_panels)
 
     private fun addStrip(strip: View) {
+        // Beside the pages it takes none of their room
+        if (!sideStrips) pageStrip = strip
         hasStrip = true
         if (sideStrips) {
             findViewById<ViewGroup>(R.id.editorStartPane).apply {
@@ -2568,6 +2629,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val root = findViewById<ViewGroup>(R.id.editorRoot)
         root.addView(bar.view, root.indexOfChild(findViewById(R.id.editorTopBar)) + 1)
         searchBar = bar
+    }
+
+    private fun showSearch() = searchBar?.apply {
+        show()
+        reading?.update()
     }
 
     private fun createLinkBar(): View = layoutInflater.inflate(R.layout.editor_link_bar, findViewById(R.id.editorRoot), false)
@@ -2901,26 +2967,13 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             viewPreferences.edit().putBoolean(KEEP_SCREEN_ON, value).apply()
         }
 
+    // The pages take each colour as it is touched, under the panel
     private fun choosePageColors() {
-        val labels = PageColors.entries.map {
-            getString(
-                when (it) {
-                    PageColors.ORIGINAL -> Resources.string.editors_page_colors_original
-                    PageColors.NIGHT -> Resources.string.editors_page_colors_night
-                    PageColors.AMOLED -> Resources.string.editors_page_colors_amoled
-                    PageColors.SEPIA -> Resources.string.editors_page_colors_sepia
-                }
-            )
+        val cards = PageColorCards(this, documentView.pageColors) { colors ->
+            documentView.pageColors = colors
+            viewPreferences.edit().putString(PAGE_COLORS, colors.name).apply()
         }
-        AlertDialog.Builder(this)
-            .setTitle(Resources.string.editors_page_colors)
-            .setSingleChoiceItems(labels.toTypedArray(), documentView.pageColors.ordinal) { dialog, position ->
-                documentView.pageColors = PageColors.entries[position]
-                viewPreferences.edit().putString(PAGE_COLORS, documentView.pageColors.name).apply()
-                dialog.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        panels.show(getString(Resources.string.editors_page_colors), cards, modal = false) {}
     }
 
     private val fileUi by lazy {
@@ -2933,7 +2986,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 fun item(label: Int, icon: Int, action: () -> Unit) =
                     menu.add(label).setIcon(icon).setOnMenuItemClickListener { action(); true }
                 addFoldedButtons(menu)
-                if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { searchBar?.show() }
+                if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { showSearch() }
                 if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
                 if (ocrIntent != null) {
@@ -3032,7 +3085,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun showAssistant() {
         val intent = assistantIntent ?: return
         lifecycleScope.launch {
-            val selection = withContext(EditorEngine.dispatcher) { document?.let { runCatching { it.copy().text }.getOrNull() } }.orEmpty()
+            val selection = pdfText?.selectedText()
+                ?: withContext(EditorEngine.dispatcher) { document?.let { runCatching { it.copy().text }.getOrNull() } }.orEmpty()
             assistantSelection = selection
             val text = selection.ifBlank { documentText() }.trim()
             if (text.isEmpty()) {
@@ -3211,6 +3265,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         const val VIEW_PREFERENCES = "editors_view"
         const val MOBILE_VIEW = "mobileView"
         const val PAGE_COLORS = "pageColors"
+
+        // PDF's number for highlights among its annotations (PdfMarkup)
+        const val PDF_HIGHLIGHT = 8
         const val KEEP_SCREEN_ON = "keepScreenOn"
         const val TEXT_SCALE = "mobileViewTextScale"
         const val MOBILE_VIEW_SETTLE_MS = 3000L

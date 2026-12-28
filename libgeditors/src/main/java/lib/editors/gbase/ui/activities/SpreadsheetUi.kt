@@ -1,5 +1,9 @@
 package lib.editors.gbase.ui.activities
 
+import android.text.style.ForegroundColorSpan
+import android.text.Spanned
+import android.graphics.Typeface
+import android.content.res.Configuration
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -25,6 +29,9 @@ import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.ToolbarState
 import lib.editors.base.engine.TouchAction
 import lib.editors.gbase.R
+import lib.editors.gbase.formula.ReferenceColors
+import lib.editors.gbase.formula.cycleFixed
+import lib.editors.gbase.formula.formulaReferences
 import lib.editors.gbase.keyboard.CellKey
 import lib.editors.gbase.keyboard.SheetAction
 import lib.editors.gbase.keyboard.cellKeyOf
@@ -50,7 +57,9 @@ internal class SpreadsheetUi(
     /** The arrow of a filter's heading, which is the active cell then: its values. */
     private val showFilter: () -> Unit,
     /** Function names for suggestions, from the engine (on its thread). */
-    private val loadFunctions: (onLoaded: (List<String>) -> Unit) -> Unit
+    private val loadFunctions: (onLoaded: (List<String>) -> Unit) -> Unit,
+    /** What the selected cells add up to; it waits while something is typed. */
+    private val stats: CellStatsUi
 ) {
 
     interface Clipboard {
@@ -74,6 +83,7 @@ internal class SpreadsheetUi(
 
     // A reference inserted into a formula by tapping cells; the next tap replaces it
     private var referenceStart = -1
+    private var expanded = false
     private var referenceEnd = -1
 
     // Whether the bar's text is typed, and for which cell
@@ -87,6 +97,7 @@ internal class SpreadsheetUi(
     fun disableEditing() {
         formulaBar.isVisible = false
         suggestions?.dismiss()
+        sheetView.formulaReferences = emptyList()
         sheetView.listener = null
     }
 
@@ -181,6 +192,7 @@ internal class SpreadsheetUi(
                 if (showing || !cellText.hasFocus()) return
                 bar.typed()
                 drawTyped()
+                colorFormula()
                 // After the keyboard has moved the cursor too
                 cellText.post { suggest() }
             }
@@ -188,11 +200,14 @@ internal class SpreadsheetUi(
         cellText.setOnClickListener { typedOver = false }
         cellText.setOnFocusChangeListener { _, hasFocus ->
             typedOver = false
+            colorFormula()
+            sheet?.let { stats.update(it, busy = hasFocus) }
             if (!hasFocus) {
                 sheetView.editingText = null
                 suggestions?.dismiss()
             }
         }
+        activity.findViewById<View>(R.id.cellExpand).setOnClickListener { expand(!expanded) }
         activity.findViewById<View>(R.id.cellConfirm).setOnClickListener { confirm() }
     }
 
@@ -220,6 +235,7 @@ internal class SpreadsheetUi(
         // Another cell than the user went to (undo, a search): what was typed isn't for it
         if ((cellChanged || !cellText.hasFocus()) && !bar.isMoving) bar.drop()
         if (bar.showsCell) showText(newSheet.text)
+        stats.update(newSheet, busy = cellText.hasFocus() || state.drawings.isNotEmpty())
         updateTabs(newSheet)
         newSheet.warning?.let {
             toast(if (it == SheetState.NO_NUMBERS) activity.getString(Resources.string.editors_sum_no_numbers) else activity.getString(Resources.string.editors_cells_refused, it))
@@ -240,11 +256,51 @@ internal class SpreadsheetUi(
             showing = true
             cellText.setText(text)
             showing = false
+            colorFormula()
             cellText.setSelection(cellText.length())
             referenceStart = -1
             suggestions?.dismiss()
         }
         sheetView.editingText = null
+    }
+
+    // The formula's references in colours, as the frames of their cells on the sheet while it is typed
+    private fun colorFormula() {
+        val editable = cellText.text
+        editable.getSpans(0, editable.length, ReferenceSpan::class.java).forEach { editable.removeSpan(it) }
+        val references = formulaReferences(editable.toString())
+        val night = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        references.forEach {
+            editable.setSpan(ReferenceSpan(ReferenceColors.of(it.color, night)), it.start, it.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        val name = sheet?.let { it.sheets.getOrNull(it.active)?.name }
+        sheetView.formulaReferences =
+            if (cellText.hasFocus()) references.filter { it.sheet == null || it.sheet.equals(name, ignoreCase = true) } else emptyList()
+    }
+
+    private class ReferenceSpan(color: Int) : ForegroundColorSpan(color)
+
+    // A long formula in several lines, its letters as wide as each other; Enter still enters it
+    private fun expand(expand: Boolean) {
+        expanded = expand
+        val start = cellText.selectionStart
+        val end = cellText.selectionEnd
+        cellText.isSingleLine = !expand
+        if (expand) {
+            cellText.setHorizontallyScrolling(false)
+            cellText.minLines = 3
+            cellText.maxLines = 8
+        }
+        // After the lines, which change it: with more of them the keyboard would have an Enter of its own
+        cellText.setRawInputType(InputType.TYPE_CLASS_TEXT)
+        cellText.imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        cellText.typeface = if (expand) Typeface.MONOSPACE else Typeface.DEFAULT
+        if (start >= 0) cellText.setSelection(minOf(start, cellText.length()), minOf(end, cellText.length()))
+        activity.findViewById<View>(R.id.cellExpand).apply {
+            rotation = if (expand) 180f else 0f
+            contentDescription = activity.getString(if (expand) Resources.string.editors_cell_collapse else Resources.string.editors_cell_expand)
+        }
+        if (cellText.hasFocus()) activity.getSystemService(InputMethodManager::class.java)?.restartInput(cellText)
     }
 
     // On the sheet too, once it has the cell
@@ -343,6 +399,13 @@ internal class SpreadsheetUi(
             CellKey.CANCEL -> {
                 bar.drop()
                 showText(if (bar.isMoving) "" else sheet?.text.orEmpty())
+            }
+            CellKey.FIX -> {
+                cycleFixed(cellText.text.toString(), cellText.selectionStart)?.let { (formula, cursor) ->
+                    cellText.text.replace(0, cellText.length(), formula)
+                    cellText.setSelection(cursor)
+                }
+                return
             }
             CellKey.NEW_LINE -> {
                 cellText.text.replace(minOf(cellText.selectionStart, cellText.selectionEnd), maxOf(cellText.selectionStart, cellText.selectionEnd), "\n")

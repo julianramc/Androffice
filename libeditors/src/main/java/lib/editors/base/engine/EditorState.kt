@@ -280,7 +280,7 @@ data class PageSetup(
 )
 
 /** A heading of the document outline, at [level] (0 for the top). */
-data class OutlineItem(val index: Int, val text: String, val level: Int)
+data class OutlineItem(val index: Int, val text: String, val level: Int, val page: Int = -1, val yMm: Float = 0f)
 
 /** A color scheme: its name and colors ("RRGGBB": dark 1, light 1, dark 2, light 2, accents 1 to 6, links). */
 data class ColorScheme(val name: String, val colors: List<String>)

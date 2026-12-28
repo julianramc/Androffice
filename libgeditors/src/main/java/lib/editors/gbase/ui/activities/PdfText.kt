@@ -152,9 +152,14 @@ internal class PdfText(
         select(minOf(a, b), maxOf(a, b))
     }
 
-    override fun onCopy() = run {
-        val start = selectionStart ?: return@run
-        val end = selectionEnd ?: return@run
+    override fun onCopy() = run { selected()?.let(onCopy) }
+
+    /** The text that is selected, or "". */
+    suspend fun selectedText(): String = mutex.withLock { selected() }.orEmpty()
+
+    private suspend fun selected(): String? {
+        val start = selectionStart ?: return null
+        val end = selectionEnd ?: return null
         val result = StringBuilder()
         for (page in start.page..end.page) {
             val text = text(page)?.text ?: continue
@@ -163,7 +168,7 @@ internal class PdfText(
             if (page != start.page) result.append('\n')
             if (from <= to && to < text.length) result.append(text, from, to + 1)
         }
-        onCopy(result.toString())
+        return result.toString()
     }
 
     override fun onKey(keyCode: Int, shift: Boolean, ctrl: Boolean, alt: Boolean) = Unit

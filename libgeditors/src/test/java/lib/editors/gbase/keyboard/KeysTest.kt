@@ -145,4 +145,10 @@ class KeysTest {
         assertNull(cell(KEYCODE_DPAD_LEFT, shift = true))
         assertNull(cell(KEYCODE_DPAD_LEFT, ctrl = true))
     }
+
+    @Test
+    fun `F4 fixes the reference being typed`() {
+        assertEquals(CellKey.FIX, cellKeyOf(KeyPress(KEYCODE_F4, null, ctrl = false, shift = false, alt = false), overCell = true))
+        assertNull(cellKeyOf(KeyPress(KEYCODE_F4, null, ctrl = false, shift = false, alt = true), overCell = false))
+    }
 }

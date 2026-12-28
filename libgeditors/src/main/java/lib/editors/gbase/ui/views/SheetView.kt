@@ -31,6 +31,8 @@ import lib.editors.base.engine.SelectionArea
 import lib.editors.base.engine.SheetGeometry
 import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.TouchAction
+import lib.editors.gbase.formula.FormulaReference
+import lib.editors.gbase.formula.ReferenceColors
 import lib.editors.gbase.ink.InkInput
 import lib.editors.gbase.keyboard.CLIPBOARD_KEYS
 import lib.editors.gbase.keyboard.DeadKeys
@@ -195,6 +197,14 @@ class SheetView @JvmOverloads constructor(
             invalidate()
         }
 
+    /** The cells of this sheet the formula being typed refers to, framed in their colours. */
+    var formulaReferences: List<FormulaReference> = emptyList()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     // The text of a shape taking the typing: its cursor or selection (sheet millimeters), and
     // whether the cursor blinks on; the word the keyboard composes
     private var textCursor: Cursor? = null
@@ -278,6 +288,7 @@ class SheetView @JvmOverloads constructor(
     }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val foreignPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * density }
+    private val referencePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * density }
     private val foreignNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textSize = 11 * resources.displayMetrics.scaledDensity
@@ -1355,6 +1366,7 @@ class SheetView @JvmOverloads constructor(
         } else if (listener != null) {
             drawingHandles.draw(canvas, drawings, toScreen)
         }
+        formulaReferences.forEach { drawFormulaReference(canvas, it) }
         ink.draw(canvas)
         drawEditingText(canvas)
         drawTextCursor(canvas)
@@ -1434,15 +1446,28 @@ class SheetView @JvmOverloads constructor(
         }
     }
 
-    private fun selectionRect(sheet: SheetState): RectF? {
-        if (sheet.c1 >= geometry.colCount || sheet.r1 >= geometry.rowCount) return null
+    private fun selectionRect(sheet: SheetState): RectF? = cellsRect(sheet.c1, sheet.r1, sheet.c2, sheet.r2)
+
+    private fun cellsRect(c1: Int, r1: Int, c2: Int, r2: Int): RectF? {
+        if (c1 >= geometry.colCount || r1 >= geometry.rowCount) return null
         // Whole rows and columns end at the last laid-out cell
-        val c2 = minOf(sheet.c2, geometry.colCount - 1)
-        val r2 = minOf(sheet.r2, geometry.rowCount - 1)
         return RectF(
-            viewX(geometry.cols[sheet.c1]), viewY(geometry.rows[sheet.r1]),
-            columnRight(c2), rowBottom(r2)
+            viewX(geometry.cols[c1]), viewY(geometry.rows[r1]),
+            columnRight(minOf(c2, geometry.colCount - 1)), rowBottom(minOf(r2, geometry.rowCount - 1))
         )
+    }
+
+    private fun drawFormulaReference(canvas: Canvas, reference: FormulaReference) {
+        val rect = cellsRect(reference.c1, reference.r1, reference.c2, reference.r2) ?: return
+        val color = ReferenceColors.of(reference.color)
+        referencePaint.style = Paint.Style.FILL
+        referencePaint.color = color and 0xFFFFFF or REFERENCE_FILL
+        canvas.drawRect(rect, referencePaint)
+        referencePaint.style = Paint.Style.STROKE
+        referencePaint.color = color
+        // Inside the cells: neighbours don't cover each other's
+        rect.inset(referencePaint.strokeWidth / 2, referencePaint.strokeWidth / 2)
+        canvas.drawRect(rect, referencePaint)
     }
 
     private fun drawSelection(canvas: Canvas, sheet: SheetState) {
@@ -1681,6 +1706,9 @@ class SheetView @JvmOverloads constructor(
     private fun cacheBytes(): Int = min(48L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 6).toInt()
 
     private companion object {
+        // How much of its colour is over a formula's cells (alpha)
+        const val REFERENCE_FILL = 0x24 shl 24
+
         const val LEVEL_STEP = 1.4142135623730951
         const val MOVE_INTERVAL_MS = 40L
         const val DOUBLE_CLICK_MS = 400L

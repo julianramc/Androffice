@@ -161,6 +161,7 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_sort.xml",
     "libresources/src/main/res/drawable/ic_editor_rotate.xml",
     "libresources/src/main/res/drawable/ic_editor_case.xml",
+    "libresources/src/main/res/drawable/ic_editor_copy.xml",
     "libresources/src/main/res/drawable/ic_editor_date.xml",
     "libresources/src/main/res/drawable/ic_editor_align_justify.xml",
     "libresources/src/main/res/drawable/ic_editor_paste.xml",

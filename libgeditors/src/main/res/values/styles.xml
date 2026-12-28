@@ -19,10 +19,22 @@
     </style>
     <!-- Switches, boxes and text fields in the editors' own color, over the app's theme -->
     <style name="EditorAccent">
-        <item name="colorAccent">@color/editors_accent</item>
-        <item name="colorSecondary">@color/editors_accent</item>
-        <item name="colorControlActivated">@color/editors_accent</item>
-        <item name="android:colorAccent">@color/editors_accent</item>
-        <item name="android:colorControlActivated">@color/editors_accent</item>
+        <item name="colorAccent">?attr/editorsAccent</item>
+        <item name="colorSecondary">?attr/editorsAccent</item>
+        <item name="colorControlActivated">?attr/editorsAccent</item>
+        <item name="android:colorAccent">?attr/editorsAccent</item>
+        <item name="android:colorControlActivated">?attr/editorsAccent</item>
+    </style>
+    <style name="EditorAccent.Docs">
+        <item name="editorsAccent">@color/editors_accent_docs</item>
+    </style>
+    <style name="EditorAccent.Cells">
+        <item name="editorsAccent">@color/editors_accent_cells</item>
+    </style>
+    <style name="EditorAccent.Slides">
+        <item name="editorsAccent">@color/editors_accent_slides</item>
+    </style>
+    <style name="EditorAccent.Pdf">
+        <item name="editorsAccent">@color/editors_accent_pdf</item>
     </style>
 </resources>

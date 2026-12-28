@@ -21,6 +21,11 @@
     <string name="editors_password_wrong">Wrong password. Try again.</string>
     <string name="editors_open">Open</string>
     <string name="editors_cell_hint">Value or =formula</string>
+    <string name="editors_cell_expand">Show the whole formula</string>
+    <string name="editors_cell_collapse">Show one line</string>
+    <string name="editors_stats_copy">Copy %1$s</string>
+    <string name="editors_stats_insert">Add a formula with it</string>
+    <string name="editors_stats_copied">Copied</string>
     <string name="editors_cell_confirm">Enter</string>
     <string name="editors_insert">Insert</string>
     <string name="editors_insert_picture">Picture</string>
@@ -1076,6 +1081,10 @@
     <string name="editors_smartart_group_other">Other</string>
     <!-- End of the insert pickers. SPDX-SnippetEnd -->
     <string name="editors_file_saved_on_close_external">You choose where to save %1$s when you close the document</string>
+    <string name="editors_page_of">%1$d / %2$d</string>
+    <string name="editors_selection_actions">Actions for the selected text</string>
+    <string name="editors_highlight_color">Highlight: %1$s</string>
+    <string name="editors_more">More</string>
     <string name="editors_page_colors">Page colours</string>
     <string name="editors_page_colors_original">Original</string>
     <string name="editors_page_colors_night">Night</string>
