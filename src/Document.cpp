@@ -364,6 +364,21 @@ namespace eo
 		return empty;
 	}
 
+	// A PDF that isn't one of the document editor's forms: those have their document in the first
+	// object, as core's COfficeFileFormatChecker::isPdfOformFormatFile looks for it
+	static bool IsPlainPdf(const std::wstring& path)
+	{
+		NSFile::CFileBinary file;
+		if (!file.OpenFile(path))
+			return false;
+		BYTE start[4096];
+		DWORD size = 0;
+		file.ReadFile(start, sizeof(start), size);
+		file.CloseFile();
+		std::string text(reinterpret_cast<const char*>(start), size);
+		return text.find("%PDF-") != std::string::npos && text.find("ONLYOFFICEFORM") == std::string::npos;
+	}
+
 	// x2t's options for plain text, which it can't open without (AVS_FILEUTILS_ERROR_CONVERT_NEED_PARAMS)
 	static std::wstring TextParams(const TextOptions& text)
 	{
@@ -419,10 +434,13 @@ namespace eo
 		}
 		if (TextFile::IsTextFormat(extension))
 			m_private->text = TextFile::Guess(openPath, extension, language, text);
-		int converted = m_private->builder->OpenFile(openPath.c_str(), TextParams(m_private->text).c_str());
+		// Other PDFs than forms of the document editor: sdkjs' PDF editor. Not found out by
+		// converting them, as docbuilder would: x2t reads all their pages for it, which takes
+		// minutes for some, and can't in the end
+		bool isPlainPdf = extension == L"pdf" && IsPlainPdf(openPath);
+		int converted = isPlainPdf ? -1 : m_private->builder->OpenFile(openPath.c_str(), TextParams(m_private->text).c_str());
 		if (openPath != path)
 			NSFile::CFileBinary::Remove(openPath);
-		// Other PDFs than forms of the document editor: sdkjs' PDF editor
 		if (converted != 0 && extension == L"pdf")
 			return OpenPdf(path, tempDir, password);
 		if (converted != 0)
