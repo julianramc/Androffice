@@ -122,7 +122,7 @@ FROM editors-sources AS apk-editors-build
 FROM scratch AS apk-editors
     COPY --from=apk-editors-build /out/ /
 
-#### UNIT TESTS AND LINT OF THE EDITORS ####
+#### UNIT TESTS OF THE APP AND THE EDITORS, AND LINT OF THE EDITORS ####
 FROM editors-sources AS editors-unit-tests-run
 
     RUN --mount=type=cache,target=/root/.gradle \
@@ -130,11 +130,16 @@ FROM editors-sources AS editors-unit-tests-run
         mkdir -p /out && \
         { ./gradlew --no-daemon -PwithNativeCore=true --continue \
             :libeditors:testDebugUnitTest :libgeditors:testDebugUnitTest \
+            :core:testDebugUnitTest :libtoolkit:testDebugUnitTest :appmanager:testDebugUnitTest \
+            :feature_local_ai:testDebugUnitTest :feature_pdf_tools:testDebugUnitTest :feature_ocr:testDebugUnitTest \
+            :feature_search:testDebugUnitTest :feature_convert:testDebugUnitTest \
             :libeditors:lintDebug :libgeditors:lintDebug > /out/gradle.log 2>&1; \
           echo $? > /out/result; } && \
-        for module in libeditors libgeditors; do \
-            cp -r /src/editors-android/$module/build/test-results /out/$module-results 2>/dev/null; \
-            cp -r /src/editors-android/$module/build/reports /out/$module-reports 2>/dev/null; \
+        for module in /src/editors-android/libeditors /src/editors-android/libgeditors \
+            /src/documents-app-android/toolkit/libtoolkit /src/documents-app-android/app_manager/core \
+            /src/documents-app-android/app_manager/appmanager /src/documents-app-android/app_manager/feature_*; do \
+            cp -r $module/build/test-results /out/$(basename $module)-results 2>/dev/null; \
+            cp -r $module/build/reports /out/$(basename $module)-reports 2>/dev/null; \
         done; \
         find /src/documents-app-android /src/editors-android /src/core/X2tConverter/build/Android/libx2t \
             -type d \( -name build -o -name .cxx -o -name .gradle \) -prune -exec rm -rf {} + 2>/dev/null; true
