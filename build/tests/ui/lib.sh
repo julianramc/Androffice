@@ -129,15 +129,16 @@ wait_drawn() {
     fail "it wasn't drawn"
 }
 
-# Writes in the field that has the focus: letters sent while the keyboard comes up can change places
+# Writes in the field that has the focus: letters sent while the keyboard comes up can change places.
+# type_text <text> [<what the field has then>]
 type_text() {
+    adb shell input text "$1"
     for _ in 1 2 3; do
-        adb shell input text "$1"
         sleep 1
-        [ -n "$(center "text=\"$(echo "$1" | sed 's/%s/ /g')\"")" ] && return 0
+        [ -n "$(center "text=\"$(echo "${2:-$1}" | sed 's/%s/ /g')\"")" ] && return 0
         key KEYCODE_CTRL_LEFT KEYCODE_A
         adb shell input keyevent KEYCODE_DEL
-        sleep 1
+        adb shell input text "${2:-$1}"
     done
 }
 
