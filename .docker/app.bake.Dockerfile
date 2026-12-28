@@ -135,6 +135,11 @@ FROM editors-sources AS editors-unit-tests-run
             :feature_search:testDebugUnitTest :feature_convert:testDebugUnitTest :feature_home:testDebugUnitTest \
             :libeditors:lintDebug :libgeditors:lintDebug > /out/gradle.log 2>&1; \
           echo $? > /out/result; } && \
+        # All of lint's errors: gradle's log has only the first one
+        for module in libeditors libgeditors; do \
+            grep -hA3 ' Error: ' /src/editors-android/$module/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt \
+                >> /out/gradle.log 2>/dev/null; \
+        done; \
         for module in /src/editors-android/libeditors /src/editors-android/libgeditors \
             /src/documents-app-android/toolkit/libtoolkit /src/documents-app-android/app_manager/core \
             /src/documents-app-android/app_manager/appmanager /src/documents-app-android/app_manager/feature_*; do \
