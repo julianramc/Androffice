@@ -47,8 +47,10 @@ t.run("places", function () {
 	eoEngine.keyDown(37, false, false);
 	t.ok("its place: " + JSON.stringify(target()), target().exists && target().anchor.length > 0 && target().text === "to the chapter");
 	eoEngine.setPlaceLink({ bookmark: "My_place" }, "to the words");
+	eoEngine.keyDown(37, false, false);
 	t.eq("to the bookmark instead", target().anchor + "|" + target().text, "My_place|to the words");
 	eoEngine.setPlaceLink({}, "to the words");
+	eoEngine.keyDown(37, false, false);
 	t.eq("to the beginning", target().anchor, "_top");
 	eoEngine.setPlaceLink({ bookmark: "My_place" }, null);
 	eoEngine.followLink();

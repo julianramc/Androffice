@@ -47,7 +47,7 @@ window["eoCells"] = function (engine, api, shared) {
 	// What was typed for a value of sdkjs: a number or a text in quotes without its "="
 	function shown(value) {
 		var text = String(value === undefined || value === null ? "" : value);
-		var plain = /^=?([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)$/.exec(text), quoted = /^="((?:[^"]|"")*)"$/.exec(text);
+		var plain = /^=?([-+]?\d*[.,]?\d+(?:[eE][-+]?\d+)?)$/.exec(text), quoted = /^="((?:[^"]|"")*)"$/.exec(text);
 		if (plain)
 			return plain[1].replace(".", decimalSign());
 		if (quoted)
@@ -102,6 +102,12 @@ window["eoCells"] = function (engine, api, shared) {
 		var parsed = AscCommon.g_oFormatParser.parse(String(text));
 		return parsed ? String(parsed.value) : String(text);
 	}
+	// sdkjs gives dates with the month first in all regions: the number the filter has instead
+	function dateNumbers(filter) {
+		var model = view().model, autoFilter = filter.id === null ? model.AutoFilter : model.TableParts[filter.id].AutoFilter;
+		var column = autoFilter.getFilterColumn(filter.colId, true), set = column && column.CustomFiltersObj;
+		return (set && set.CustomFilters || []).map(function (condition) { return condition.Val; });
+	}
 	function shownFilterValue(value, kind) {
 		if (kind === "date" && isFinite(value) && String(value) !== "") {
 			var date = AscCommon.oNumFormatCache.get(AscCommon.getShortDateFormat()).format(parseFloat(value));
@@ -115,10 +121,12 @@ window["eoCells"] = function (engine, api, shared) {
 			return JSON.stringify(null);
 		var object = shared.filterOptions(filter).asc_getFilterObj(), set = object.asc_getFilter();
 		var result = { "kind": columnKind(filter), "and": true, "first": null, "second": null, "top": null, "dynamic": null };
+		var numbers = result["kind"] === "date" ? dateNumbers(filter) : [];
 		switch (object.asc_getType()) {
 			case Asc.c_oAscAutoFilterTypes.CustomFilters:
-				var conditions = (set.asc_getCustomFilters() || []).map(function (item) {
-					return { "op": FILTER_NAMES[item.asc_getOperator()] || "equals", "value": shownFilterValue(item.asc_getVal(), result["kind"]) };
+				var conditions = (set.asc_getCustomFilters() || []).map(function (item, index) {
+					var number = numbers[index], isNumber = number !== undefined && number !== null && String(number) !== "" && isFinite(number);
+					return { "op": FILTER_NAMES[item.asc_getOperator()] || "equals", "value": shownFilterValue(isNumber ? number : item.asc_getVal(), result["kind"]) };
 				});
 				result["and"] = !!set.asc_getAnd();
 				result["first"] = conditions[0] || null;

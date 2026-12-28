@@ -137,7 +137,7 @@ window["eoPages"] = function (engine, api, logicDocument, shared) {
 			// As wide as the text
 			props.put_Scale(-1);
 		} else if (mark) {
-			var textPr = new Asc.asc_CTextProperty();
+			var textPr = new Asc.CTextProp();
 			textPr.put_FontFamily(new AscCommon.asc_CTextFontFamily({ Name: "Arial", Index: -1 }));
 			// As large as fits
 			textPr.put_FontSize(-1);

@@ -93,6 +93,8 @@ t.run("limits, formats and conditions in the region's way", function () {
 	var sheet = Asc.editor.wb.getWorksheet().model;
 	t.eq("those after it", [1, 2, 3].filter(function (row) { return !sheet.getRowHidden(row); }).join(), "2,3");
 	t.eq("the date read back", JSON.parse(eoEngine.getFilterCondition()).first.value, "31/12/2026");
+	eoEngine.setFilterCondition({ and: true, first: { op: "greaterEqual", value: "7/2/2027" } });
+	t.eq("the month second", JSON.parse(eoEngine.getFilterCondition()).first.value + "|" + [1, 2, 3].filter(function (row) { return !sheet.getRowHidden(row); }).join(), "7/02/2027|3");
 	eoEngine.toggleFilter();
 });
 t.run("one sdkjs doesn't know", function () {
