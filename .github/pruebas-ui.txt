@@ -1,0 +1,6 @@
+build/tests/ui/app-home.sh
+build/tests/ui/app-screens.sh
+build/tests/ui/ai-assistant.sh
+build/tests/ui/docs-reading.sh
+build/tests/ui/cells-formulas.sh
+build/tests/ui/docs-reading-bars.sh
