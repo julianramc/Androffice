@@ -123,6 +123,9 @@ class IncomingFileTest {
         assertTrue(IncomingFile.isPrivate("file", null, "${folder.root}/other/../data/a", listOf(data), "app.provider"))
         assertTrue(IncomingFile.isPrivate("content", "app.provider", "/files/accounts.xml", listOf(data), "app.provider"))
         assertTrue(IncomingFile.isPrivate("content", "0@app.provider", "/files/accounts.xml", listOf(data), "app.provider"))
+        listOf("Android/data/app/files/a.xml", "android/data/a", "./Android/data/a", "Docs/../Android/data/a", "/Android/data/a", "").forEach {
+            assertTrue(it, IncomingFile.isPrivate("content", "app.provider", "/external_files/$it", listOf(data), "app.provider"))
+        }
         assertTrue(IncomingFile.isPrivate("http", "example.com", "/a.pdf", listOf(data), "app.provider"))
     }
 
@@ -132,5 +135,6 @@ class IncomingFileTest {
         assertFalse(IncomingFile.isPrivate("file", null, File(folder.root, "database/a.pdf").path, listOf(data), "app.provider"))
         assertFalse(IncomingFile.isPrivate("content", "com.whatsapp.provider.media", "/item/1", listOf(data), "app.provider"))
         assertFalse(IncomingFile.isPrivate("content", "app.provider", "/cache/editor-share/a.pdf", listOf(data), "app.provider"))
+        assertFalse("a new document", IncomingFile.isPrivate("content", "app.provider", "/external_files/Androffice/a.xlsx", listOf(data), "app.provider"))
     }
 }

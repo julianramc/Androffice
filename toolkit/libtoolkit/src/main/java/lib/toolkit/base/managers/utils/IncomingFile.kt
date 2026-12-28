@@ -99,7 +99,8 @@ object IncomingFile {
     /**
      * Whether another app must not have this app open the address: it reads with this app's rights, so
      * files in its own folders ([dataDirs], or its provider's except the cache, where documents
-     * to share are) would be handed out. Only file and content addresses are opened at all.
+     * to share are, and the shared storage) would be handed out. Only file and content addresses are
+     * opened at all.
      */
     fun isPrivate(scheme: String?, authority: String?, path: String?, dataDirs: List<File>, ownAuthority: String): Boolean =
         when (scheme) {
@@ -108,7 +109,13 @@ object IncomingFile {
                 dataDirs.any { file.startsWith(it.canonicalFile) }
             }
             // An address may name a user before the authority ("0@...")
-            "content" -> authority.orEmpty().substringAfterLast('@') == ownAuthority && !path.orEmpty().startsWith("/cache/")
+            "content" -> authority.orEmpty().substringAfterLast('@') == ownAuthority && !path.orEmpty().startsWith("/cache/") && !isShared(path.orEmpty())
             else -> true
         }
+
+    // In the provider's folder of the shared storage (provider_paths.xml), but not in an app's own one there
+    private fun isShared(path: String): Boolean {
+        val parts = path.trimStart('/').split('/')
+        return parts.size > 1 && parts[0] == "external_files" && !parts[1].equals("Android", ignoreCase = true) && ".." !in parts && "." !in parts && "" !in parts
+    }
 }
