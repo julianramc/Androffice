@@ -1,0 +1,2 @@
+build/tests/ui/pdf-lento.sh
+build/tests/ui/pdf-edit-wait.sh
