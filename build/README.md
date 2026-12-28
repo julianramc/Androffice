@@ -10,7 +10,7 @@ As in DocumentServer and DesktopEditors, each repository says how it is built in
 | core | `core/.docker/core.bake.Dockerfile` | core for the host (desktop build), for the engine tests |
 | sdkjs | `sdkjs/.docker/sdkjs.bake.Dockerfile` (`sdkjs-native`) | the sdkjs files the editor engine loads (with sdkjs-forms) |
 | editors-engine | `editors-engine/.docker/editors-engine.bake.Dockerfile` | the engine on the host with `eo-render`, the engine tests |
-| documents-app-android | `documents-app-android/.docker/app.bake.Dockerfile` | the app's toolchain, the APKs with the editors, the editors' unit tests and Lint |
+| documents-app-android | `documents-app-android/.docker/app.bake.Dockerfile` | the app's toolchain, the APKs with the editors, the unit tests of the app and the editors, the editors' Lint |
 | MobileEditors | `build/android.Dockerfile` | the NDK image all native code builds with, the dictionaries, the emulator |
 
 ## Targets

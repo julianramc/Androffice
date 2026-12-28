@@ -191,3 +191,15 @@ wait_for() {
     fail "not on screen after $2 s: $1"
     return 1
 }
+
+# Picks a file of the Downloads folder in Android's own file picker, once it's in front
+pick_file() {
+    sleep 3
+    [ -n "$(center "text=\"$1\"")" ] || {
+        tap_desc "Show roots"
+        sleep 2
+        tap_text "Downloads"
+        sleep 3
+    }
+    tap_text "$1"
+}
