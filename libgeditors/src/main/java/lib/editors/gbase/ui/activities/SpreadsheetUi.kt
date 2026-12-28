@@ -272,11 +272,18 @@ internal class SpreadsheetUi(
     /** The text being typed, for another activity to go on with: it is not entered here any more. */
     fun handOver(): String? = takePending()
 
-    /** Enters the text being typed into its cell. */
-    fun enterPending() {
-        val pending = takePending() ?: return
-        edit { setCellText(pending) }
+    /**
+     * Enters the text being typed into its cell; false if there is none. [onDone] gets whether the
+     * cell took it: a formula with a mistake is refused.
+     */
+    fun enterPending(onDone: ((Boolean) -> Unit)? = null): Boolean {
+        val pending = takePending() ?: return false
+        send({ state -> onDone?.invoke(state?.sheet?.warning == null) }) { setCellText(pending) }
+        return true
     }
+
+    /** As [enterPending], but a formula stays in the bar: it may not be finished. */
+    fun enterPendingText(): Boolean = !isEditingFormula() && enterPending()
 
     /** Types [text] at the cursor of the formula bar, or after what the active cell has. */
     fun insertText(text: String) {

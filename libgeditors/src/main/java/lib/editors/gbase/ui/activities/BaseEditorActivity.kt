@@ -1071,7 +1071,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         when {
             searchBar?.isShown == true -> searchBar?.hide()
             inkUi?.isShown == true -> inkUi?.close()
-            else -> leave()
+            else -> withTypedText(::leave)
         }
     }
 
@@ -2146,8 +2146,16 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Saving from the file menu or with Ctrl+S; co-editing, the Document Server saves
     private fun canSave() = editing && coConnection == null
 
-    private fun saveNow() =
+    private fun saveNow() = withTypedText {
         save { error -> if (error == 0) toast(getString(Resources.string.editors_saved)) else toast(saveErrorMessage(error)) }
+    }
+
+    // What is being typed into a cell is the document's too: its cell has it before [action]. If
+    // the cell refuses it (which it tells), nothing else is done
+    private fun withTypedText(action: () -> Unit) {
+        val isEntering = spreadsheetUi?.enterPending { entered -> if (entered) action() }
+        if (isEntering != true) action()
+    }
 
     // ---------------------------------------------------------------------------------
     // PDFs in sdkjs' PDF editor: pages, contents and search; marking text up, drawing, notes
@@ -2573,7 +2581,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         super.onStop()
         // The app may be closed in the background: keep the edits (co-editing: the server keeps
         // them, once they are sent)
-        if ((modified || isInkOnItsWay) && !isChangingConfigurations && coEditingUi == null) save {}
+        val typed = !isChangingConfigurations && spreadsheetUi?.enterPendingText() == true
+        if ((modified || typed || isInkOnItsWay) && !isChangingConfigurations && coEditingUi == null) save {}
         if (coEditingUi != null) document?.let { lifecycleScope.launch(EditorEngine.dispatcher) { runCatching { it.coFlush() } } }
     }
 
@@ -2828,7 +2837,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private val fileUi by lazy {
         FileUi(
-            this, lifecycleScope, { document }, ::unchangedFile, copyFormats(), { baseName }, ::deliverCopy,
+            this, lifecycleScope, { document }, ::withTypedText, ::unchangedFile, copyFormats(), { baseName }, ::deliverCopy,
             spellCheck = { spellCheckOn.takeIf { editing && editorsType != EditorsType.CELLS } },
             setSpellCheck = ::setSpellCheck,
             chooseDocumentLanguage = ::chooseDocumentLanguage,

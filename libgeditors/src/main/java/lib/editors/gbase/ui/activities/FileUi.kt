@@ -43,6 +43,8 @@ internal class FileUi(
     private val activity: AppCompatActivity,
     private val scope: CoroutineScope,
     private val document: () -> EditorDocument?,
+    /** Does what it gets once the document has all that was typed. */
+    private val whenComplete: (() -> Unit) -> Unit,
     /** The file as it is, if the document is the same as in it: copies are made of it, without the engine. */
     private val unchangedFile: () -> File?,
     /** Formats a copy can be saved in, the document's own first. */
@@ -137,10 +139,10 @@ internal class FileUi(
     }
 
     // The document with its edits in the format, in the cache; then onFile on the main thread
-    private fun export(format: String, onFile: (File) -> Unit) {
+    private fun export(format: String, onFile: (File) -> Unit) = whenComplete {
         val original = unchangedFile()?.takeIf { it.extension.equals(format, ignoreCase = true) }
         val document = document()
-        if (original == null && document == null) return
+        if (original == null && document == null) return@whenComplete
         if (original == null) toast(activity.getString(Resources.string.editors_file_exporting))
         scope.launch {
             val dir = File(activity.cacheDir, "editor-export").apply { mkdirs() }
