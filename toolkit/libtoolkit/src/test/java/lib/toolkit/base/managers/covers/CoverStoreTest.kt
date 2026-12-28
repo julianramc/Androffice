@@ -55,6 +55,16 @@ class CoverStoreTest {
     }
 
     @Test
+    fun `in a view without pages it tells how far down it was left`() {
+        keep(a, Cover.shareOf(0.354f), 0)
+        val cover = store.find(a)!!
+        assertTrue(cover.hasPlace)
+        assertEquals(354, cover.page)
+        assertEquals(0.354f, cover.progress, 0.0001f)
+        assertEquals(1000, Cover.shareOf(1.2f))
+    }
+
+    @Test
     fun `a page after the last is the last`() {
         keep(a, 70, 64)
         assertEquals(64, store.find(a)!!.page)

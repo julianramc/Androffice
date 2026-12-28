@@ -33,4 +33,5 @@
     <string name="home_new_document_name">Documento</string>
     <string name="home_new_spreadsheet_name">Hoja de cálculo</string>
     <string name="home_new_presentation_name">Presentación</string>
+    <string name="home_read_part">%1$d %% leído</string>
 </resources>

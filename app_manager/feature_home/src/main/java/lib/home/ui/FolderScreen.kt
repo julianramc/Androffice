@@ -53,7 +53,7 @@ internal fun FolderScreen(state: FolderViewModel.State, address: (FolderEntry) -
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(state.entries, key = { it.id }) { entry -> Entry(entry, address(entry)) { onOpen(entry) } }
+                items(state.entries, key = { it.id }) { entry -> Entry(entry, address(entry), state.coversAt) { onOpen(entry) } }
                 if (state.others > 0) item(span = { GridItemSpan(maxLineSpan) }) { Others(state.others) }
             }
         }
@@ -62,7 +62,7 @@ internal fun FolderScreen(state: FolderViewModel.State, address: (FolderEntry) -
 }
 
 @Composable
-private fun Entry(entry: FolderEntry, address: String, onOpen: () -> Unit) {
+private fun Entry(entry: FolderEntry, address: String, coversAt: Int, onOpen: () -> Unit) {
     Column(
         modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpen),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -73,7 +73,7 @@ private fun Entry(entry: FolderEntry, address: String, onOpen: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_home_folder), contentDescription = null, modifier = Modifier.size(72.dp), tint = MaterialTheme.colors.primary)
             }
         } else {
-            DocumentCover(address, entry.name, entry.kind, version = entry.date, modifier = picture)
+            DocumentCover(address, entry.name, entry.kind, version = entry.date to coversAt, modifier = picture)
         }
         Text(
             text = entry.name,

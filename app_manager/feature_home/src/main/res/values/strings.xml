@@ -33,4 +33,5 @@
     <string name="home_new_document_name">Document</string>
     <string name="home_new_spreadsheet_name">Spreadsheet</string>
     <string name="home_new_presentation_name">Presentation</string>
+    <string name="home_read_part">%1$d%% read</string>
 </resources>
