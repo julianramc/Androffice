@@ -2837,7 +2837,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private val fileUi by lazy {
         FileUi(
-            this, lifecycleScope, { document }, ::withTypedText, ::unchangedFile, copyFormats(), { baseName }, ::deliverCopy,
+            this, lifecycleScope, { document }, ::withTypedText, ::unchangedFile, copyFormats(), { baseName }, ::unlocking, ::deliverCopy,
             spellCheck = { spellCheckOn.takeIf { editing && editorsType != EditorsType.CELLS } },
             setSpellCheck = ::setSpellCheck,
             chooseDocumentLanguage = ::chooseDocumentLanguage,
@@ -2987,6 +2987,14 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             intent.putExtra(EditorsContract.KEY_OCR_RESULT_FILE, ocrFile.path)
         }
         ocr.launch(intent)
+    }
+
+    // A PDF that was opened with a password: the app's tool makes a copy without it
+    private fun unlocking(): ((File) -> Unit)? {
+        val password = if (drawingDocument != null) pdfPassword else if (isPdfEditor) documentPassword else ""
+        if (password.isEmpty()) return null
+        val tool = Intent().setClassName(packageName, EditorsContract.UNLOCK_CLASSNAME).putExtra(EditorsContract.KEY_UNLOCK_PASSWORD, password)
+        return { file: File -> startActivity(tool.setData(Uri.fromFile(file))) }.takeIf { tool.resolveActivity(packageManager) != null }
     }
 
     private suspend fun openForItsText(): PagedDocument? = textFile?.let { file ->

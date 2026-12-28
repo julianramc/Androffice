@@ -51,6 +51,8 @@ internal class FileUi(
     private val formats: List<String>,
     /** The document's name without its extension. */
     private val baseName: () -> String,
+    /** Removes the password of a copy of the PDF, in the app's tool; null where it has none. */
+    private val unlock: () -> ((File) -> Unit)?,
     /** Puts a saved copy next to the document; returns a message for the user. */
     private val deliverCopy: (file: File, name: String) -> String,
     /** Whether spell checking is on; null where there is none (viewing, spreadsheets). */
@@ -68,10 +70,12 @@ internal class FileUi(
         val isPdf = formats.first() == "pdf"
         // XPS and DjVu files have no document that could be converted
         val converts = !isPdf && document() != null
+        val unlock = unlock()
         val actions = listOfNotNull<Triple<Int, Int, () -> Unit>>(
             Triple(Resources.string.editors_file_save_as, Resources.drawable.ic_editor_download) { saveAs() },
             Triple(Resources.string.editors_file_export_pdf, Resources.drawable.ic_editor_download) { saveCopy(baseName(), "pdf") }.takeIf { converts },
             Triple(Resources.string.editors_file_print, Resources.drawable.ic_editor_print) { print() }.takeIf { converts || isPdf },
+            unlock?.let { Triple(Resources.string.editors_password_remove, Resources.drawable.ic_editor_lock_open) { export("pdf", it) } },
             Triple(Resources.string.editors_file_share, Resources.drawable.ic_editor_export) { share() },
             Triple(Resources.string.editors_file_share_pdf, Resources.drawable.ic_editor_export) { share("pdf") }.takeIf { converts }
         )
@@ -166,8 +170,19 @@ internal class FileUi(
         printManager.print(baseName(), PdfPrintAdapter(file, baseName()), PrintAttributes.Builder().build())
     }
 
-    /** Shares the document in its own format, or another one. */
-    fun share(format: String = formats.first()) = export(format) { file ->
+    /** Shares the document in its own format, or another one. A PDF with a password may go without it. */
+    fun share(format: String = formats.first()) {
+        val unlock = unlock() ?: return send(format)
+        AlertDialog.Builder(activity)
+            .setTitle(Resources.string.editors_share_locked_title)
+            .setItems(
+                arrayOf(activity.getString(Resources.string.editors_share_without_password), activity.getString(Resources.string.editors_share_with_password))
+            ) { _, choice -> if (choice == 0) export("pdf", unlock) else send(format) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun send(format: String) = export(format) { file ->
         val dir = File(activity.cacheDir, "editor-share").apply {
             deleteRecursively()
             mkdirs()
