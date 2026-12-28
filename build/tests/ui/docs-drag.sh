@@ -23,7 +23,7 @@ shot docs-drag-selected
 from=$(word 'text="Moved word"')
 to=$(word 'text="Last"')
 echo "  from $from to $to"
-[ -n "$from" ] && [ -n "$to" ] || { fail "the paragraphs aren't on the screen"; return; }
+[ -n "$from" ] && [ -n "$to" ] || { fail "the paragraphs aren't on the screen"; screen | grep -E 'text="[^"]' | cut -c1-300 | sed 's/^/  /'; return; }
 # Held over the other paragraph, the cursor there shows where it would go
 adb shell "input motionevent DOWN $from; sleep 1; for i in 1 2 3 4 5; do input motionevent MOVE \$((${from% *} + (900 - ${from% *}) * i / 5)) \$((${from#* } + (${to#* } - ${from#* }) * i / 5)); done; sleep 2"
 shot docs-drag-held
