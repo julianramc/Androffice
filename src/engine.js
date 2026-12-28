@@ -2507,6 +2507,35 @@ window["eoStartEngine"] = function () {
 		}
 	};
 
+	// What was dictated: its lines, with Enter between them. Composed text isn't joined with what was
+	// typed before, so all of it can be taken back; undoDictated undoes only the last step if
+	// something else was done since.
+	var dictated = [];
+	engine["dictate"] = function (text) {
+		engine["finishComposingText"]();
+		leaveDrawingForText();
+		var from = AscCommon.History.Index;
+		text.split("\n").forEach(function (line, index) {
+			if (index > 0)
+				engine["keyDown"](13, false, false, false);
+			if (line) {
+				engine["setComposingText"](line);
+				engine["finishComposingText"]();
+			}
+		});
+		dictated.push({ from: from, to: AscCommon.History.Index });
+	};
+	engine["undoDictated"] = function () {
+		var last = dictated.pop();
+		if (!last || last.to !== AscCommon.History.Index || last.from >= last.to) {
+			dictated = [];
+			engine["undo"]();
+			return;
+		}
+		for (var steps = last.to - last.from; steps > 0; steps--)
+			engine["undo"]();
+	};
+
 	// Clipboard. Copy returns the selection as plain text, in sdkjs' internal format (for pasting
 	// into documents here) and as HTML (for other apps), as JSON: see eoHtml.copy.
 	var clipboardFormat = AscCommon.c_oAscClipboardDataFormat;
