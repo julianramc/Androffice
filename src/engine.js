@@ -5907,7 +5907,8 @@ function spreadsheetEngine(window, api) {
 		var fragment = new AscCommonExcel.Fragment();
 		fragment.setFragmentText(engine["localFormula"](text));
 		fragment.format = range.getFont().clone();
-		ws._saveCellValueAfterEdit(range, [fragment], undefined, false, false);
+		if (engine["takesText"]([fragment]))
+			ws._saveCellValueAfterEdit(range, [fragment], undefined, false, false);
 	});
 
 	engine["clearCells"] = edit(function () {

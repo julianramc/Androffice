@@ -6,6 +6,11 @@
 //   view(): the sheet shown (WorksheetView), edit(fn): fn as a command that changes the sheet,
 //   warn(id): tells the user, colorHex(color), ascColor(hex), filterAtCell(), filterOptions(filter)
 window["eoCells"] = function (engine, api, shared) {
+	// sdkjs draws the sheet on a canvas that isn't there after some commands; its gradients have to be
+	var canvas = document.createElement("canvas").getContext("2d"), gradient = { addColorStop: function () {} };
+	["createLinearGradient", "createRadialGradient"].forEach(function (name) {
+		Object.getPrototypeOf(canvas)[name] = function () { return gradient; };
+	});
 	var view = shared.view, edit = shared.edit, warn = shared.warn;
 	// Warnings of this file, as positive numbers (sdkjs' own ids are negative; 1 is engine.js')
 	var LIST_TOO_LONG = 2, NO_PLACE = 3, NO_HEADINGS = 4, OVER_CELLS = 5;
@@ -208,10 +213,40 @@ window["eoCells"] = function (engine, api, shared) {
 	});
 	// Why what was typed was refused by a cell's limits, once: {title, text} or null
 	var refusal = null;
-	api.asc_registerCallback("asc_onError", function (id, level, validation) {
-		if (id === Asc.c_oAscError.ID.DataValidate)
-			refusal = { "title": validation && validation.asc_getErrorTitle() || "", "text": validation && validation.asc_getError() || "" };
-	});
+	// Whether the active cell takes a text (as sdkjs' fragments). sdkjs asks this in its cell editor
+	// (saveValueCallback of WorksheetView.openCellEditor), which isn't open here.
+	engine["takesText"] = function (fragments) {
+		var place = activeCell(), sheet = model(), validation = validationAt(place), wrong = false, taken = true, cell;
+		var text = AscCommonExcel.getFragmentsText(fragments);
+		if (!validation || validation.asc_getErrorStyle() !== Asc.EDataValidationErrorStyle.Stop || validation.asc_getAllowBlank() && text === "")
+			return true;
+		AscFormat.ExecuteNoHistory(function () {
+			cell = sheet.getCellForValidation(place.row, place.col, fragments, view()._isFormula(fragments) ? text : null, function (ok) { wrong = !ok; });
+		}, null, []);
+		// A mistake in a formula is told when it is entered
+		if (wrong || !cell)
+			return true;
+		function check() {
+			taken = !!validation.checkValue(cell, sheet);
+		}
+		if (validation.asc_getType() === LIMITS.Custom) {
+			// Its formula reads the cell itself: it has the text meanwhile
+			sheet.getRange3(place.row, place.col, place.row, place.col)._foreach(function (real) {
+				var before = real.getValueData();
+				real._setValueData(cell.getValueData().value);
+				try {
+					check();
+				} finally {
+					real._setValueData(before.value);
+				}
+			});
+		} else {
+			check();
+		}
+		if (!taken)
+			refusal = { "title": validation.asc_getErrorTitle() || "", "text": validation.asc_getError() || "" };
+		return taken;
+	};
 	engine["takeRefusal"] = function () {
 		var result = refusal;
 		refusal = null;
