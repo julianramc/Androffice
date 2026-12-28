@@ -204,6 +204,10 @@ window["eoPages"] = function (engine, api, logicDocument, shared) {
 	engine["canNameBookmark"] = function (name) { return !!bookmarks().asc_CheckNewBookmarkName(name) && !bookmarks().asc_HaveBookmark(name); };
 	engine["addBookmark"] = function (name) {
 		engine["finishComposingText"]();
+		// sdkjs adds none for a selected picture or shape: it names the place it is at in the text
+		var drawings = logicDocument.DrawingObjects, drawing = drawings.selectedObjects.length && !drawings.getTargetDocContent() && drawings.getMajorParaDrawing();
+		if (drawing)
+			drawing.GoToText(true);
 		bookmarks().asc_AddBookmark(name);
 	};
 	engine["removeBookmark"] = function (name) { bookmarks().asc_RemoveBookmark(name); };
