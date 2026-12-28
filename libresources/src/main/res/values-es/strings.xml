@@ -1345,4 +1345,5 @@
     <string name="editors_file_template_name">Nombre de la plantilla</string>
     <string name="editors_file_template_saved">Guardada: está en Plantillas, en la pantalla de inicio</string>
     <string name="editors_file_template_failed">No se pudo guardar la plantilla</string>
+    <string name="editors_file_icon">Poner en la pantalla del celular</string>
 </resources>

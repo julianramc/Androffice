@@ -135,6 +135,7 @@ import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.EditorDictionaries
 import lib.toolkit.base.managers.utils.EditorWindow
 import lib.toolkit.base.managers.utils.EditorWindows
+import lib.toolkit.base.managers.tools.DocumentShortcuts
 import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.EditorsType
 import lib.toolkit.base.managers.utils.IncomingFile
@@ -3149,6 +3150,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     isCheckable = true
                     isChecked = keepsScreenOn
                 }
+                documentUri?.toString()?.takeIf { shortcuts.canPin(it) }?.let { address ->
+                    item(Resources.string.editors_file_icon, Resources.drawable.ic_editor_icon) { putIcon(address) }
+                }
                 // Presentations' and spreadsheets' page setup (documents': documentUi's)
                 if (editing && !isPdfEditor) {
                     when (editorsType) {
@@ -3159,6 +3163,18 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 }
             }
         )
+    }
+
+    // The document on the phone's home screen, with its first page
+    private val shortcuts by lazy { DocumentShortcuts(this) }
+
+    private fun putIcon(address: String) {
+        val cover = cover()
+        val color = EditorAccent.of(editorsType, "document.$extension").color(this)
+        lifecycleScope.launch {
+            val picture = withContext(EditorEngine.dispatcher) { runCatching { cover?.invoke() }.getOrNull() }
+            shortcuts.pin(address, findViewById<TextView>(R.id.editorTitle).text.toString(), picture, color)
+        }
     }
 
     // The top bar's buttons that have no room on a narrow screen (sharing is in the menu anyway)

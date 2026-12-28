@@ -1,6 +1,8 @@
 package lib.editors.gbase.theme
 
+import android.content.Context
 import lib.editors.gbase.R
+import lib.editors.resources.R as Resources
 import lib.toolkit.base.managers.utils.EditorsType
 
 /**
@@ -12,6 +14,15 @@ enum class EditorAccent(val style: Int) {
     CELLS(R.style.EditorAccent_Cells),
     SLIDES(R.style.EditorAccent_Slides),
     PDF(R.style.EditorAccent_Pdf);
+
+    fun color(context: Context): Int = context.getColor(
+        when (this) {
+            DOCS -> Resources.color.editors_accent_docs
+            CELLS -> Resources.color.editors_accent_cells
+            SLIDES -> Resources.color.editors_accent_slides
+            PDF -> Resources.color.editors_accent_pdf
+        }
+    )
 
     companion object {
         /** The one for a document called [name] in the editor of [type]; PDFs also open in the document editor. */
