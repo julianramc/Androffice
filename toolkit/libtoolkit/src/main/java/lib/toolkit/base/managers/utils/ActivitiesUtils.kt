@@ -45,6 +45,7 @@ object ActivitiesUtils {
     const val IMAGE_TYPE = "image/*"
 
     private const val PLAY_MARKET = "market://details?id="
+    private const val PLAY_MARKET_PACKAGE = "com.android.vending"
     private const val PLAY_STORE = "https://play.google.com/store/apps/details?id="
     const val PICKER_NO_FILTER = "*/*"
     private const val PICKER_PNG_FILTER = "image/png"
@@ -134,6 +135,16 @@ object ActivitiesUtils {
             data = url.toUri()
         }
     }
+
+    /** Whether the app was installed from Google Play, where it can be rated. */
+    fun isFromPlayMarket(context: Context): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getInstallerPackageName(context.packageName)
+        }
+    }.getOrNull() == PLAY_MARKET_PACKAGE
 
     @JvmStatic
     fun showPlayMarket(context: Context, packageId: String) {

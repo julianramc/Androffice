@@ -12,13 +12,10 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# What isn't used is left out, but nothing is renamed: the code is public, and the reports of
+# crashes (CrashLog) stay readable
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
 
 -keep class lib.editors.base.** { *; }
 -keep class lib.editors.slides.** { *; }

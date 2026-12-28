@@ -24,6 +24,10 @@ val appName: String = providers.gradleProperty("brandApkName").get()
 // The scheme of the links that open the app
 val appScheme: String = providers.gradleProperty("brandScheme").get()
 
+// The ABIs to build an APK for, and one for all of them unless they're given: -PappAbis=arm64-v8a
+val givenAbis: List<String>? = providers.gradleProperty("appAbis").orNull?.split(',')
+val appAbis: List<String> = givenAbis ?: listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+
 /*
 * Create a variable called keystorePropertiesFile, and initialize it to your
 * keystore.properties file, in the rootProject folder.
@@ -120,8 +124,8 @@ android {
         abi {
             isEnable = !isBuildingBundle
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64") //comment to armv7
-            isUniversalApk = true
+            include(*appAbis.toTypedArray())
+            isUniversalApk = givenAbis == null
         }
     }
 
@@ -151,9 +155,11 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
 
-            signingConfig = signingConfigs.getByName("eurooffice")
+            // Without that key here the APK stays unsigned, for build/scripts/sign-apk.sh of the
+            // monorepo to sign it: so the key isn't needed where it's built
+            signingConfig = signingConfigs.getByName("eurooffice").takeIf { it.storeFile?.exists() == true }
             ndk {
-                abiFilters.addAll(arrayOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
+                abiFilters.addAll(appAbis)
             }
         }
 
@@ -166,7 +172,7 @@ android {
                 if (System.getProperty("os.arch") == "aarch64") {
                     abiFilters.add("arm64-v8a")
                 } else {
-                    abiFilters.addAll(arrayOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
+                    abiFilters.addAll(appAbis)
                 }
             }
         }

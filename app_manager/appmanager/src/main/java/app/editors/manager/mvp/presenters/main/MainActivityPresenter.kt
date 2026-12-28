@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import lib.bootstrap.snapshot.SnapshotCreator
+import lib.toolkit.base.managers.utils.ActivitiesUtils
 import lib.toolkit.base.managers.utils.CryptUtils
 import lib.toolkit.base.managers.utils.FileUtils
 import moxy.InjectViewState
@@ -138,7 +139,8 @@ class MainActivityPresenter : BasePresenter<MainActivityView>() {
     }
 
     fun getRemoteConfigRate() {
-        if (!BuildConfig.DEBUG) {
+        // From elsewhere, like GitHub's releases, there is no page to rate it on
+        if (!BuildConfig.DEBUG && ActivitiesUtils.isFromPlayMarket(context)) {
             if (preferenceTool.isRateOn && preferenceTool.userSession % DEFAULT_RATE_SESSIONS == 0L) {
                 viewState.onRatingApp()
             }
