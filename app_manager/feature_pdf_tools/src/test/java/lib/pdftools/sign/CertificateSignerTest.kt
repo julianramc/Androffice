@@ -101,7 +101,8 @@ class CertificateSignerTest {
     @Test
     fun `seen in its box, also on a turned page`() {
         for (rotation in listOf(0, 90, 180, 270)) {
-            val look = CertificateSigner.Look(1, SignatureBox(0.5f, 0.8f, 0.4f, 0.1f), null, listOf("Firmado por Ana Gómez", "28/12/2026 ✓"))
+            // Without its text: PDFBox's own fonts are in the app's assets, which aren't here (pdf-certificate.sh sees it)
+            val look = CertificateSigner.Look(1, SignatureBox(0.5f, 0.8f, 0.4f, 0.1f), null, emptyList())
             val file = signed(pdf(rotation), certificate(), look)
             PDDocument.load(file).use { document ->
                 assertTrue(document.getPage(0).annotations.isEmpty())
