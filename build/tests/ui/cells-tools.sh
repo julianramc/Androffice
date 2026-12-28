@@ -99,6 +99,7 @@ close_and_pull
 listing=$(unzip -l "$OUT/$NAME")
 echo "$listing" | grep -q "pivotTables/pivotTable1.xml" || fail "no pivot table was saved"
 sheet=$(unzip -p "$OUT/$NAME" 'xl/worksheets/sheet*.xml')
-echo "$sheet" | grep -q "<conditionalFormatting" || fail "no format by value was saved"
-echo "$sheet" | grep -q "<dataValidation " || fail "no list was saved"
+# Core writes them the way Excel 2010 and later do (x14), which older ones pass over
+echo "$sheet" | grep -q -E "<(x14:)?conditionalFormatting" || fail "no format by value was saved"
+echo "$sheet" | grep -q -E "<(x14:)?dataValidation " || fail "no list was saved"
 echo "$sheet" | grep -q "MOD(17,5)" || fail "the function wasn't saved"
