@@ -209,8 +209,8 @@ target "apk" {
   output = ["type=local,dest=out"]
 }
 
-# Unit tests and Android Lint of editors-android (libeditors, libgeditors): reports and the
-# result (0 for success) in out/unit-tests; the APK needs not be built
+# Unit tests of the app's modules and of editors-android (libeditors, libgeditors), and Android Lint of
+# the latter: reports and the result (0 for success) in out/unit-tests; the APK needs not be built
 target "unit-tests" {
   inherits = ["apk"]
   target   = "editors-unit-tests"
