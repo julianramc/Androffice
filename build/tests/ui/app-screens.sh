@@ -17,8 +17,13 @@ tap_node 'id/app_floating_action_button"'
 app_shown 'text="Text document"' add
 tap_text "Text document"
 app_shown 'text="Create"' name
-adb shell input keycombination CTRL_LEFT A
-adb shell input text "Diary"
+# The first time the keyboard may still be on its way
+for _ in 1 2 3; do
+    adb shell input keycombination CTRL_LEFT A
+    adb shell input text "Diary"
+    sleep 2
+    [ -n "$(center 'text="Diary"')" ] && break
+done
 adb logcat -c
 tap_text "Create"
 for _ in $(seq 1 40); do adb logcat -d -s EditorViewer | grep -q "render page" && break; sleep 2; done
