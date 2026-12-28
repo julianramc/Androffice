@@ -2365,7 +2365,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         val ribbon = ribbon
         if (ribbon != null && ribbon.isShown != wide) ribbon.isShown = wide
-        if (editing) toolbar.isVisible = !wide && inkUi?.isShown != true
+        if (editing) toolbar.isVisible = !wide && inkUi?.isShown != true && redactUi?.isShown != true
         adaptRuler()
     }
 
@@ -2688,7 +2688,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             this, documentView, { onDone, command -> edit(onDone = { onDone() }, command = command) }, { toast(it, long = true) },
             onShown = { shown ->
                 if (shown) inkUi?.takeIf { it.isShown }?.close()
-                findViewById<View>(R.id.editorToolbar).isVisible = !shown
+                adaptToolbar()
             }
         ).also {
             val root = findViewById<ViewGroup>(R.id.editorRoot)
