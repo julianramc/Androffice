@@ -1,0 +1,3 @@
+build/tests/ui/docs-reading-bars.sh
+build/tests/ui/pdf-unlock.sh
+build/tests/ui/docs-window.sh
