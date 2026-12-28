@@ -34,6 +34,26 @@
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
 
+    <!-- A document that opens dictating (EditorsContract.KEY_DICTATE) -->
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_dictate"
+        android:shortcutId="dictate"
+        android:shortcutShortLabel="@string/home_dictated_note">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.editors.manager.ui.activities.main.MainActivity"
+            android:targetPackage="app.androffice.documents">
+            <extra
+                android:name="create_type"
+                android:value="docx" />
+            <extra
+                android:name="KEY_DICTATE"
+                android:value="true" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
     <shortcut
         android:enabled="true"
         android:icon="@drawable/ic_type_spreadsheet_row"

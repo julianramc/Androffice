@@ -782,6 +782,11 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
             return
         }
         intent.putExtra(EditorsContract.KEY_KEEP_SCREEN_ON, presenter.preferenceTool.keepScreenOn)
+        if (this.intent?.getBooleanExtra(EditorsContract.KEY_DICTATE, false) == true) {
+            // Only the document that the shortcut makes
+            this.intent.removeExtra(EditorsContract.KEY_DICTATE)
+            intent.putExtra(EditorsContract.KEY_DICTATE, true)
+        }
         editorsLauncherListener = onResultListener ?: ::onEditorActivityResult
         editorsLauncher.launch(intent, openingPoint.options(window.decorView))
     }

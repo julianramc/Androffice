@@ -143,4 +143,5 @@
     <string name="home_label_all">All colors</string>
     <string name="home_as_list">Show as a list</string>
     <string name="home_as_grid">Show as covers</string>
+    <string name="home_dictated_note">Dictated note</string>
 </resources>

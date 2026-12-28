@@ -21,6 +21,8 @@ object EditorsContract {
     const val KEY_EDIT_TYPE = "KEY_EDIT_TYPE"
     /** For IncomingFileActivity: a document just made, which is written at once instead of read. */
     const val KEY_NEW_DOCUMENT = "KEY_NEW_DOCUMENT"
+    /** The document opens dictating (the launcher's shortcut for a dictated note, res/xml/shortcut.xml). */
+    const val KEY_DICTATE = "KEY_DICTATE"
     const val KEY_EDIT_ACCESS = "KEY_EDIT_ACCESS"
     const val KEY_KEEP_SCREEN_ON = "KEY_KEEP_SCREEN_ON"
     /**
