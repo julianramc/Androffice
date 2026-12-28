@@ -1,15 +1,5 @@
 # What the pages have besides their text: color, borders and a watermark; bookmarks and links to
 # places; a picture cropped; the document as Markdown; and what it was before it was saved over
-command_named() {
-    tap_desc "File"
-    sleep 1
-    tap_text "Search for a function"
-    sleep 2
-    adb shell input text "$1"
-    sleep 1
-    tap_text "$2"
-    sleep 2
-}
 open_document /src/document-templates/new/en-US/new.docx || return
 adb shell rm -rf "$FILES_DIR/editor-versions" "$FILES_DIR/new.md"
 adb shell input tap 540 700
@@ -18,7 +8,7 @@ adb shell input text "FirstWords"
 wait_changed
 command_named "watermark" "Page color, borders and watermark"
 expect 'text="Page borders"'
-tap_text "Double"
+tap_text "Thick"
 sleep 1
 tap_text "CONFIDENTIAL"
 sleep 2

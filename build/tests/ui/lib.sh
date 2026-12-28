@@ -113,6 +113,18 @@ shot() {
     adb exec-out screencap -p > "$OUT/$1.png"
 }
 
+# A function by its name: what to type to find it, and its name
+command_named() {
+    tap_desc "File"
+    sleep 1
+    tap_text "Search for a function"
+    sleep 2
+    adb shell input text "$1"
+    sleep 1
+    tap_text "$2"
+    sleep 2
+}
+
 # An editor is in front
 editor_shown() {
     adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | grep -q "lib.editors"
