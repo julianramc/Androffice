@@ -1426,12 +1426,13 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolAlignRight).isSelected = !drawingSelected && toolbar.alignment == Alignment.RIGHT
         findViewById<View>(R.id.toolAlignJustify).isSelected = !drawingSelected && toolbar.alignment == Alignment.JUSTIFY
         listOf(R.id.toolAlignLeft, R.id.toolAlignCenter, R.id.toolAlignRight, R.id.toolAlignJustify).forEach { findViewById<View>(it).isEnabled = !drawingSelected }
+        // Also before editing starts, right after opening: its button shows from the beginning
+        if (isPdfEditor) pdfPageEditable = state.pdf?.canEditPage == true
         if (isPdfEditor && editing) {
             val textBox = state.pdf?.textBox == true
             if (textBox != pdfTextBox) documentView.selectionActions = pdfSelectionActions(textBox)
             pdfTextBox = textBox
             pdfDrawing = state.pdf?.drawing == true
-            pdfPageEditable = state.pdf?.canEditPage == true
             updatePdfTools()
         }
         findViewById<View>(R.id.toolUndo).isEnabled = toolbar.canUndo
@@ -2248,6 +2249,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         documentView.drawingActions = listOf(getString(Resources.string.editors_format) to { showFormat() })
         findViewById<View>(R.id.toolUndo).setOnClickListener { edit { undo() } }
         findViewById<View>(R.id.toolRedo).setOnClickListener { edit { redo() } }
+        updatePdfTools()
     }
 
     // ---------------------------------------------------------------------------------
