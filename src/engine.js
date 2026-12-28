@@ -3484,7 +3484,7 @@ window["eoStartEngine"] = function () {
 		return logicDocument.GetAllTableStyles().map(function (style) {
 			return {
 				id: style.GetId(), name: style.GetName(), width: 297, height: 210,
-				draw: function (g) { generator.DrawTable(g, generator.GetTable(style)); }
+				draw: onDocumentPages(function (g) { generator.DrawTable(g, generator.GetTable(style)); })
 			};
 		});
 	};
@@ -3500,7 +3500,25 @@ window["eoStartEngine"] = function () {
 		"split": function () { if (api.CheckBeforeSplitCells()) api.SplitCell(2, 1); },
 		"select": function () { api.selectTable(); }
 	};
-	engine["tableAction"] = function (name) { tableActions[name](); };
+	engine["tableAction"] = function (name) {
+		tableActions[name]();
+		if (/^(row|column)/.test(name))
+			goToNewCells();
+	};
+	// sdkjs selects the cells it puts, where typing does nothing: the cursor goes to the first one
+	function goToNewCells() {
+		var table = logicDocument.GetCurrentTable && logicDocument.GetCurrentTable();
+		var cells = table && table.IsCellSelection() ? table.GetSelectionArray() : null;
+		var row = cells && cells.length ? table.GetRow(cells[0].Row) : null;
+		var cell = row && row.GetCell(cells[0].Cell);
+		if (!cell)
+			return;
+		logicDocument.RemoveSelection();
+		cell.Content.MoveCursorToStartPos(false);
+		cell.Content.SetThisElementCurrent(false);
+		logicDocument.UpdateSelection();
+		logicDocument.UpdateInterface();
+	}
 
 	// Asc.c_oAscSectionBreakType: 0 next page, 3 continuous
 	engine["insertBreak"] = function (kind) {
@@ -3956,6 +3974,26 @@ window["eoStartEngine"] = function () {
 	// others are the same; PDFs (and printing) have the document's pages.
 	// The text at (page, x, y) before, if given, is where it is afterwards: state's navigate.
 	var mobileView = null;
+	// What depends on the size of the document's pages, whatever the view: a table or a picture put
+	// in the mobile view is as wide as on them, and not as the screen
+	function onDocumentPages(action) {
+		return function () {
+			var layout = logicDocument.Layout;
+			if (!mobileView)
+				return action.apply(this, arguments);
+			logicDocument.Layout = logicDocument.Layouts.Print;
+			try {
+				return action.apply(this, arguments);
+			} finally {
+				logicDocument.Layout = layout;
+			}
+		};
+	}
+	if (!isPresentation) {
+		["controller_AddInlineTable", "controller_GetColumnSize"].forEach(function (name) {
+			logicDocument[name] = onDocumentPages(logicDocument[name]);
+		});
+	}
 	engine["setMobileView"] = function (on, width, height, scale, page, x, y) {
 		if (isPresentation)
 			return;

@@ -45,5 +45,26 @@ t.run("keeps the place", function () {
 	t.ok("on a later page than before", after["page"] > before["page"]);
 	eoEngine.setMobileView(false);
 });
+t.run("a table is as wide as on the page", function () {
+	// One of three columns put in the document's pages and in the mobile view, at the end
+	function widthOf(on) {
+		eoEngine.setMobileView(on, 70, 130, 1);
+		laidOut();
+		eoEngine.keyDown(35, false, true);
+		eoEngine.insertTable(3, 2);
+		var width = 0;
+		Asc.editor.WordControl.m_oLogicDocument.GetCurrentTable().TableGrid.forEach(function (column) { width += column; });
+		eoEngine.undo();
+		return width;
+	}
+	var onPages = widthOf(false), onScreen = widthOf(true);
+	t.ok("wider than the screen: " + onPages, onPages > 100);
+	t.ok("the same: " + onScreen + " and " + onPages, Math.abs(onScreen - onPages) < 0.1);
+	t.eq("the screen's pages after it", eoEngine.getPageWidth(0), 70);
+	var size = Asc.editor.WordControl.m_oLogicDocument.GetColumnSize();
+	t.ok("the room of a picture: " + size.W, size.W > 100);
+	eoEngine.setMobileView(false);
+	laidOut();
+});
 t.noError("mobile view");
 t.done();
