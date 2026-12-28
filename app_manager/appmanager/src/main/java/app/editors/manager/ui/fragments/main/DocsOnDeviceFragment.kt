@@ -126,6 +126,12 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
         return false
     }
 
+    // The document may be a new one, and it may have another size and date
+    override fun onEditorActivityResult(resultCode: Int, data: Intent?) {
+        super.onEditorActivityResult(resultCode, data)
+        presenter.refresh()
+    }
+
     override fun onStateUpdateRoot(isRoot: Boolean) {
         activity?.apply {
             setAppBarStates(false)
