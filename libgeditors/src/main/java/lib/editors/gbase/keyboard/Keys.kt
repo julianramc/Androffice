@@ -29,6 +29,9 @@ fun KeyEvent.press(): KeyPress {
     return KeyPress(keyCode, char.takeIf { it in 1..0xFFFF }?.toChar(), isCtrlPressed, isShiftPressed, isAltPressed)
 }
 
+/** Whether it writes a character, so that it is for the document even when a button has the focus (Space presses it). */
+fun KeyPress.writes(): Boolean = char != null && !char.isISOControl() && !char.isWhitespace() && !ctrl && !alt
+
 /** A key for the engine. */
 data class EngineKey(val code: Int, val shift: Boolean = false, val ctrl: Boolean = false, val alt: Boolean = false)
 
