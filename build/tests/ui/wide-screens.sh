@@ -16,6 +16,7 @@ phone_again() {
 }
 
 adb shell am force-stop $PACKAGE
+adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS
 tablet 1600x2560 320
 adb shell am start -n $PACKAGE/app.editors.manager.ui.activities.main.MainActivity > /dev/null
 wait_for 'text="(Settings|Skip)"' 40
@@ -56,6 +57,7 @@ editor_shown || fail "the editor closed"
 tap_desc "Close"
 sleep 1
 screen | grep -q 'content-desc="Width of the panel"' && fail "the divider stays with no panel"
+shot wide-screens-closed
 tap_desc "Format"
 wait_for 'content-desc="Width of the panel"' 20
 again=$(center 'content-desc="Width of the panel"')
