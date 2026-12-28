@@ -69,9 +69,41 @@ expect "text=\"Page $page of"
 shot home-continue
 [ "$(adb shell "ls $FILES_DIR/covers" | tr -d '\r' | grep -c webp)" = 1 ] || fail "there is no cover"
 
+# What is in the folder is renamed, made and deleted where it is. The document goes on with its new name
+tap_text "$FOLDER"
+sleep 4
+hold() { adb shell input swipe $(center "text=\"$1\"") $(center "text=\"$1\"") 1200; sleep 2; }
+hold "Long report.docx"
+shot home-folder-menu
+tap_text "Rename"
+sleep 2
+key KEYCODE_CTRL_LEFT KEYCODE_A
+adb shell input text "Final%sreport"
+sleep 1
+tap_text "Rename"
+wait_for 'text="Final report.docx"' 20
+adb shell "ls '/sdcard/Documents/$FOLDER'" | grep -q "Final report.docx" || fail "the file has its old name"
+tap_desc "New folder"
+sleep 2
+adb shell input text "Bills"
+sleep 1
+tap_text "New folder"
+wait_for 'text="Bills"' 20
+hold "Bills"
+tap_text "Delete"
+sleep 1
+shot home-folder-delete
+tap_text "Delete"
+sleep 4
+adb shell "ls '/sdcard/Documents/$FOLDER'" | grep -q "Bills" && fail "the folder wasn't deleted"
+SHARED="/sdcard/Documents/$FOLDER/Final report.docx"
+adb shell input keyevent BACK
+sleep 3
+expect "text=\"Page $page of"
+
 # From there it goes on at the page it was left at, and is saved in its place
 adb logcat -c
-tap_text "Long report"
+tap_text "Final report"
 wait_drawn
 sleep 2
 expect "content-desc=\"Page $page of"
@@ -111,5 +143,5 @@ sleep 1
 adb shell input keyevent BACK
 sleep 3
 screen | grep -q "text=\"$FOLDER\"" && fail "the folder is still pinned"
-adb shell ls "/sdcard/Documents/$FOLDER/" | grep -q "Long report" || fail "the folder's documents are gone"
+adb shell ls "/sdcard/Documents/$FOLDER/" | grep -q "Final report" || fail "the folder's documents are gone"
 adb shell rm -rf "/sdcard/Documents/$FOLDER"
