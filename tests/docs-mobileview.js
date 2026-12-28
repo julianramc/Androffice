@@ -46,11 +46,11 @@ t.run("keeps the place", function () {
 	eoEngine.setMobileView(false);
 });
 t.run("a table is as wide as on the page", function () {
-	// One of three columns put in the document's pages and in the mobile view, at the end
+	// One of three columns put in the document's pages and in the mobile view, at the beginning
 	function widthOf(on) {
 		eoEngine.setMobileView(on, 70, 130, 1);
 		laidOut();
-		eoEngine.keyDown(35, false, true);
+		eoEngine.keyDown(36, false, true);
 		eoEngine.insertTable(3, 2);
 		var width = 0;
 		Asc.editor.WordControl.m_oLogicDocument.GetCurrentTable().TableGrid.forEach(function (column) { width += column; });

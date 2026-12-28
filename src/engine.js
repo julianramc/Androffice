@@ -3982,10 +3982,18 @@ window["eoStartEngine"] = function () {
 			if (!mobileView)
 				return action.apply(this, arguments);
 			logicDocument.Layout = logicDocument.Layouts.Print;
+			// The pages laid out are the screen's: the section's instead
+			logicDocument.Get_PageFields = function () {
+				var element = logicDocument.Content[logicDocument.CurPos.ContentPos];
+				var section = element && logicDocument.SectionsInfo.GetSectPrByElement(element) || logicDocument.GetFinalSectPr();
+				var frame = section.GetContentFrame(0);
+				return { X: frame.Left, Y: frame.Top, XLimit: frame.Right, YLimit: frame.Bottom };
+			};
 			try {
 				return action.apply(this, arguments);
 			} finally {
 				logicDocument.Layout = layout;
+				delete logicDocument.Get_PageFields;
 			}
 		};
 	}
