@@ -4,8 +4,10 @@ package lib.convert
 enum class Way {
     /** By the editors, which open it and save it in the other format (as "Save as"). */
     EDITOR,
-    /** The text of each page (read from the scans where needed) in a Word document. */
+    /** The titles, paragraphs, lists and tables of each page (read from the scans where needed) in a Word document. */
     PDF_TO_WORD,
+    /** Each table of its pages on a sheet. */
+    PDF_TO_EXCEL,
     PDF_TO_TEXT,
     /** Each page as a picture. */
     PDF_TO_PICTURES
@@ -50,7 +52,7 @@ object Conversions {
             in DOCUMENTS -> byEditor(DOCUMENT_FORMATS, Editor.DOCUMENTS)
             in SPREADSHEETS -> byEditor(SPREADSHEET_FORMATS, Editor.SPREADSHEETS)
             in SLIDES -> byEditor(SLIDE_FORMATS, Editor.SLIDES)
-            "pdf" -> listOf(Target("docx", Way.PDF_TO_WORD), Target("txt", Way.PDF_TO_TEXT), Target("jpg", Way.PDF_TO_PICTURES))
+            "pdf" -> listOf(Target("docx", Way.PDF_TO_WORD), Target("xlsx", Way.PDF_TO_EXCEL), Target("txt", Way.PDF_TO_TEXT), Target("jpg", Way.PDF_TO_PICTURES))
             else -> emptyList()
         }
     }

@@ -101,12 +101,14 @@ internal fun ConvertScreen(
 private fun label(target: Target): String = when (target.way) {
     Way.EDITOR -> target.format.uppercase()
     Way.PDF_TO_WORD -> stringResource(R.string.convert_pdf_word)
+    Way.PDF_TO_EXCEL -> stringResource(R.string.convert_pdf_excel)
     Way.PDF_TO_TEXT -> stringResource(R.string.convert_pdf_text)
     Way.PDF_TO_PICTURES -> stringResource(R.string.convert_pdf_pictures)
 }
 
 private fun note(target: Target): Int? = when (target.way) {
     Way.PDF_TO_WORD -> R.string.convert_pdf_word_note
+    Way.PDF_TO_EXCEL -> R.string.convert_pdf_excel_note
     Way.PDF_TO_PICTURES -> R.string.convert_pdf_pictures_note
     Way.EDITOR -> if (target.format == "csv") R.string.convert_csv_note else null
     Way.PDF_TO_TEXT -> null

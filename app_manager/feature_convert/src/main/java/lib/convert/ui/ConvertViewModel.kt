@@ -16,11 +16,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import lib.convert.Conversions
-import lib.convert.DocxWriter
 import lib.convert.R
 import lib.convert.Target
 import lib.convert.Way
 import lib.convert.engine.PdfPictures
+import lib.ocr.OfficeFiles
 import lib.ocr.OfflineText
 import java.io.File
 import java.io.IOException
@@ -88,17 +88,25 @@ internal class ConvertViewModel(application: Application) : AndroidViewModel(app
 
     fun setTarget(target: Target) = _state.update { it.copy(target = target, converted = null, saved = null, pictures = null) }
 
-    /** Conversions on the device without the editors: PDFs to Word and text. */
+    /** Conversions on the device without the editors: PDFs to Word, Excel and text. */
     fun convertPdf() {
         val file = source ?: return
         val target = _state.value.target ?: return
         work {
-            val pages = OfflineText(getApplication<Application>()).use { reader -> reader.ofPdf(file, folder) }
+            val application = getApplication<Application>()
             val result = File(File(folder, "converted").apply { mkdirs() }, Conversions.newName(file.name, target.format))
-            when (target.way) {
-                Way.PDF_TO_WORD -> result.writeBytes(DocxWriter.write(pages))
-                Way.PDF_TO_TEXT -> result.writeText(pages.joinToString("\n\n") { it.trim() })
-                else -> return@work
+            OfflineText(application).use { reader ->
+                if (target.way == Way.PDF_TO_TEXT) {
+                    result.writeText(reader.ofPdf(file, folder).joinToString("\n\n") { it.trim() })
+                } else {
+                    val pages = reader.layoutOfPdf(file, folder) { page, count -> _state.update { it.copy(progress = page to count) } }
+                    val bytes = if (target.way == Way.PDF_TO_EXCEL) OfficeFiles.workbook(application, pages) else OfficeFiles.document(pages)
+                    if (bytes == null) {
+                        _state.update { it.copy(error = R.string.convert_no_tables) }
+                        return@work
+                    }
+                    result.writeBytes(bytes)
+                }
             }
             _state.update { it.copy(converted = result) }
         }

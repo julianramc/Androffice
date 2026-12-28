@@ -44,7 +44,9 @@ class ScanActivity : AppCompatActivity() {
         if (uris.isNotEmpty()) viewModel.addPictures(uris)
     }
 
-    private val target = registerForActivityResult(ActivityResultContracts.CreateDocument(PDF)) { uri -> uri?.let(viewModel::save) }
+    private val targets = ScanFormat.entries.associateWith { format ->
+        registerForActivityResult(ActivityResultContracts.CreateDocument(format.type)) { uri -> uri?.let(viewModel::save) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,7 +79,7 @@ class ScanActivity : AppCompatActivity() {
                                 viewModel = viewModel,
                                 onCamera = ::askCamera,
                                 onGallery = { pictures.launch(arrayOf("image/*")) },
-                                onSave = { target.launch(getString(R.string.scan_new_name) + ".pdf") },
+                                onSave = { targets.getValue(state.format).launch(getString(R.string.scan_new_name) + "." + state.format.extension) },
                                 onOpen = ::open
                             )
                         }
@@ -102,16 +104,15 @@ class ScanActivity : AppCompatActivity() {
     }
 
     // In this app, like a file of another one (IncomingFileActivity)
-    private fun open(uri: Uri) {
+    private fun open(uri: Uri, format: ScanFormat) {
         startActivity(
-            Intent(Intent.ACTION_VIEW).setDataAndType(uri, PDF).setPackage(packageName)
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, format.type).setPackage(packageName)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         )
         finish()
     }
 
     companion object {
-        private const val PDF = "application/pdf"
         const val EXTRA_CAMERA = "camera"
 
         /** With [camera], the camera opens at once. */

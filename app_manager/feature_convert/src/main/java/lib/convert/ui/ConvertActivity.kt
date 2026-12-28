@@ -73,7 +73,7 @@ class ConvertActivity : AppCompatActivity() {
         val chosen = viewModel.state.value.target ?: return
         when (chosen.way) {
             Way.EDITOR -> openEditor(chosen.editor ?: return, chosen.format)
-            Way.PDF_TO_WORD, Way.PDF_TO_TEXT -> viewModel.convertPdf()
+            Way.PDF_TO_WORD, Way.PDF_TO_EXCEL, Way.PDF_TO_TEXT -> viewModel.convertPdf()
             Way.PDF_TO_PICTURES -> pictures.launch(null)
         }
     }

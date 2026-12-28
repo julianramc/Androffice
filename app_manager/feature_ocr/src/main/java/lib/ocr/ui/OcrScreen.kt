@@ -2,7 +2,8 @@ package lib.ocr.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -14,7 +15,7 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,10 @@ import lib.compose.ui.views.AppButton
 import lib.compose.ui.views.AppTextButton
 import lib.ocr.R
 
+/** How the text that was read is saved. */
+internal enum class OcrFormat(val extension: String) { TEXT("txt"), WORD("docx"), EXCEL("xlsx") }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OcrScreen(
     viewModel: OcrViewModel,
@@ -31,7 +36,7 @@ internal fun OcrScreen(
     onChoose: () -> Unit,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
-    onSave: () -> Unit,
+    onSave: (OcrFormat) -> Unit,
     onAskAi: (String) -> Unit,
     onInsert: (String) -> Unit
 ) {
@@ -70,13 +75,14 @@ internal fun OcrScreen(
                     }
                 }
                 if (state.saved) Text(stringResource(R.string.ocr_saved), color = MaterialTheme.colors.primary)
-                Row {
+                val hasTables = remember(state.pages) { viewModel.hasTables }
+                FlowRow {
                     AppTextButton(title = R.string.ocr_copy) { onCopy(text) }
                     AppTextButton(title = R.string.ocr_share) { onShare(text) }
-                    AppTextButton(title = R.string.ocr_save, onClick = onSave)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (canAskAi) AppTextButton(title = R.string.ocr_ask_ai) { onAskAi(text) }
+                    AppTextButton(title = R.string.ocr_save) { onSave(OcrFormat.TEXT) }
+                    AppTextButton(title = R.string.ocr_save_word) { onSave(OcrFormat.WORD) }
+                    if (hasTables) AppTextButton(title = R.string.ocr_save_excel) { onSave(OcrFormat.EXCEL) }
                     if (canInsert) AppButton(titleResId = R.string.ocr_insert) { onInsert(text) }
                 }
             }

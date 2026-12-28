@@ -3,6 +3,7 @@ package lib.ocr.scan.ui
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import lib.ocr.OfficeFiles
 import lib.ocr.R
 import lib.ocr.engine.Pictures
 import lib.ocr.engine.ScanFilter
@@ -22,6 +24,7 @@ import lib.ocr.engine.ScanPdf
 import lib.ocr.engine.ScanPictures
 import lib.ocr.engine.TextReader
 import lib.ocr.scan.Quad
+import lib.ocr.text.PageLayout
 import java.io.File
 import java.io.IOException
 
@@ -36,19 +39,30 @@ internal data class ScanPage(
     val preview: Bitmap
 )
 
+/** What the sheets are saved as. */
+internal enum class ScanFormat(val extension: String, val type: String) {
+    /** Their pictures. */
+    PDF("pdf", "application/pdf"),
+    /** Their text, with its titles, lists and tables. */
+    WORD("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    /** Their tables. */
+    EXCEL("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+}
+
 internal data class ScanState(
     val pages: List<ScanPage> = emptyList(),
     val filter: ScanFilter = ScanFilter.DOCUMENT,
     /** The text is read and put under the pictures, so the PDF can be searched. */
     val readText: Boolean = true,
+    val format: ScanFormat = ScanFormat.PDF,
     /** The page whose corners are being marked, and its photo small enough to show. */
     val editing: Pair<ScanPage, Bitmap>? = null,
     val working: Boolean = false,
     /** The page being saved and how many there are. */
     val progress: Pair<Int, Int>? = null,
     val error: Int? = null,
-    /** Where the PDF was saved. */
-    val saved: Uri? = null
+    /** Where it was saved, and as what. */
+    val saved: Pair<Uri, ScanFormat>? = null
 )
 
 internal class ScanViewModel(application: Application) : AndroidViewModel(application) {
@@ -183,39 +197,65 @@ internal class ScanViewModel(application: Application) : AndroidViewModel(applic
 
     fun setReadText(read: Boolean) = _state.update { it.copy(readText = read) }
 
+    fun setFormat(format: ScanFormat) = _state.update { it.copy(format = format, saved = null, error = null) }
+
     private fun replace(page: ScanPage) =
         _state.update { state -> state.copy(pages = state.pages.map { if (it.id == page.id) page else it }) }
 
     fun save(target: Uri) {
         val state = _state.value
-        work {
-            val reader = if (state.readText) TextReader() else null
-            try {
-                val pages = state.pages.mapIndexed { index, page ->
-                    _state.update { it.copy(progress = index + 1 to state.pages.size) }
-                    val photo = Pictures.read(page.photo) ?: throw IOException()
-                    val straight = try {
-                        ScanPictures.straighten(photo, page.quad, state.filter)
-                    } finally {
-                        photo.recycle()
-                    }
-                    try {
-                        val picture = File(folder, "page-${page.id}.jpg")
-                        ScanPictures.saveJpeg(straight, picture)
-                        ScanPdf.Page(picture, straight.width, straight.height, reader?.readLines(straight).orEmpty())
-                    } finally {
-                        straight.recycle()
-                    }
-                }
-                val file = File(folder, "scan.pdf")
-                ScanPdf.write(pages, file, folder)
-                resolver.openOutputStream(target, "wt")?.use { output -> file.inputStream().use { it.copyTo(output) } } ?: throw IOException()
-                file.delete()
-                pages.forEach { it.picture.delete() }
-                _state.update { it.copy(saved = target) }
-            } finally {
-                reader?.close()
+        work { if (state.format == ScanFormat.PDF) savePdf(target, state) else saveOffice(target, state) }
+    }
+
+    // Each sheet straightened, for [use]
+    private suspend fun <T> sheets(state: ScanState, use: suspend (ScanPage, Bitmap) -> T): List<T> = state.pages.mapIndexed { index, page ->
+        _state.update { it.copy(progress = index + 1 to state.pages.size) }
+        val photo = Pictures.read(page.photo) ?: throw IOException()
+        val straight = try {
+            ScanPictures.straighten(photo, page.quad, state.filter)
+        } finally {
+            photo.recycle()
+        }
+        try {
+            use(page, straight)
+        } finally {
+            straight.recycle()
+        }
+    }
+
+    private suspend fun saveOffice(target: Uri, state: ScanState) {
+        val pages = TextReader().use { reader -> sheets(state) { _, sheet -> PageLayout(reader.readLines(sheet)) } }
+        val bytes = when {
+            state.format == ScanFormat.EXCEL -> OfficeFiles.workbook(getApplication(), pages)
+            pages.any { it.blocks.isNotEmpty() } -> OfficeFiles.document(pages)
+            else -> null
+        }
+        if (bytes == null) {
+            // The file was made when its name was chosen
+            runCatching { DocumentsContract.deleteDocument(resolver, target) }
+            _state.update { it.copy(error = if (state.format == ScanFormat.EXCEL) R.string.scan_no_tables else R.string.ocr_nothing) }
+            return
+        }
+        resolver.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: throw IOException()
+        _state.update { it.copy(saved = target to state.format) }
+    }
+
+    private suspend fun savePdf(target: Uri, state: ScanState) {
+        val reader = if (state.readText) TextReader() else null
+        try {
+            val pages = sheets(state) { page, sheet ->
+                val picture = File(folder, "page-${page.id}.jpg")
+                ScanPictures.saveJpeg(sheet, picture)
+                ScanPdf.Page(picture, sheet.width, sheet.height, reader?.readLines(sheet).orEmpty())
             }
+            val file = File(folder, "scan.pdf")
+            ScanPdf.write(pages, file, folder)
+            resolver.openOutputStream(target, "wt")?.use { output -> file.inputStream().use { it.copyTo(output) } } ?: throw IOException()
+            file.delete()
+            pages.forEach { it.picture.delete() }
+            _state.update { it.copy(saved = target to state.format) }
+        } finally {
+            reader?.close()
         }
     }
 

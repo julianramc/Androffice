@@ -6,6 +6,7 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import lib.ocr.engine.PdfPages
 import lib.ocr.engine.Pictures
 import lib.ocr.engine.TextReader
+import lib.ocr.text.PageLayout
 import lib.ocr.text.Pages
 import java.io.Closeable
 import java.io.File
@@ -46,6 +47,25 @@ class OfflineText(context: Context) : Closeable {
             val picture: Bitmap = pdf.picture(index)
             try {
                 reader.read(picture).ifBlank { text }
+            } finally {
+                picture.recycle()
+            }
+        }
+    }
+
+    /**
+     * What each page of a PDF has, to write it in Word or Excel: its titles, paragraphs, lists and
+     * tables. The pages without text are read from their pictures; [onPage] says which is being read.
+     */
+    suspend fun layoutOfPdf(file: File, temporary: File, onPage: (Int, Int) -> Unit = { _, _ -> }): List<PageLayout> = PdfPages(file).use { pdf ->
+        val lines = runCatching { pdf.lines(temporary) }.getOrDefault(emptyList())
+        (0 until pdf.count).map { index ->
+            onPage(index + 1, pdf.count)
+            val written = lines.getOrNull(index).orEmpty()
+            if (!Pages.needsOcr(written.joinToString(" ") { it.text })) return@map PageLayout(written)
+            val picture = pdf.picture(index)
+            try {
+                PageLayout(reader.readLines(picture).ifEmpty { written })
             } finally {
                 picture.recycle()
             }

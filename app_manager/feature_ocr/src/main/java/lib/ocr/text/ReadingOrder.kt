@@ -33,6 +33,29 @@ object ReadingOrder {
         return write(rows, lineHeight)
     }
 
+    /** A row of text as [text] orders them. [startsParagraph]: there's space before it, or it's in the next column. */
+    internal class TextRow(val text: String, val left: Int, val right: Int, val height: Int, val startsParagraph: Boolean)
+
+    internal fun rows(lines: List<OcrLine>): List<TextRow> {
+        val lineHeight = median(lines.map { it.box.height })
+        val rows = mutableListOf<Row>()
+        order(lines, lineHeight, rows)
+        return rows.mapIndexed { index, row ->
+            TextRow(
+                row.text, row.lines.minOf { it.box.left }, row.lines.maxOf { it.box.right }, row.lines.maxOf { it.box.height },
+                index == 0 || row.top - rows[index - 1].bottom > lineHeight * PARAGRAPH_GAP || row.top < rows[index - 1].top
+            )
+        }
+    }
+
+    /** Whether the text is in columns, side by side as in a magazine. */
+    internal fun hasColumns(lines: List<OcrLine>, lineHeight: Float): Boolean {
+        if (lines.size < 2) return false
+        if (columnCut(lines, lineHeight) != null) return true
+        val (top, bottom) = bandCut(lines) ?: return false
+        return hasColumns(top, lineHeight) || hasColumns(bottom, lineHeight)
+    }
+
     private fun order(region: List<OcrLine>, lineHeight: Float, rows: MutableList<Row>) {
         columnCut(region, lineHeight)?.let { (left, right) ->
             order(left, lineHeight, rows)
@@ -120,7 +143,7 @@ object ReadingOrder {
         return text.toString()
     }
 
-    private fun isCutWord(text: CharSequence, next: String) =
+    internal fun isCutWord(text: CharSequence, next: String) =
         text.length >= 2 && text.last() in HYPHENS && text[text.length - 2].isLetter() &&
             next.firstOrNull()?.let { it.isLetter() && it.isLowerCase() } == true
 

@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="convert_title">Convertir un archivo</string>
-    <string name="convert_description">Convierte en el celular, sin internet: documentos, hojas de cálculo y presentaciones a PDF, Word, OpenDocument y más, con los editores de la app; y PDF a Word, texto o imágenes.</string>
+    <string name="convert_description">Convierte en el celular, sin internet: documentos, hojas de cálculo y presentaciones a PDF, Word, OpenDocument y más, con los editores de la app; y los PDF a Word, Excel, texto o imágenes.</string>
     <string name="convert_choose">Elegir archivo</string>
     <string name="convert_to">Convertir a</string>
     <string name="convert_action">Convertir</string>
     <string name="convert_working">Convirtiendo…</string>
     <string name="convert_page_progress">Página %1$d de %2$d</string>
-    <string name="convert_pdf_word">Word (DOCX), su texto</string>
+    <string name="convert_pdf_word">Word (DOCX)</string>
     <string name="convert_pdf_text">Texto (TXT)</string>
     <string name="convert_pdf_pictures">Imágenes (JPG), una por página</string>
-    <string name="convert_pdf_word_note">Solo pasa el texto, sin el diseño ni las imágenes del PDF. Las páginas escaneadas se leen en el celular.</string>
+    <string name="convert_pdf_word_note">Pasan sus títulos, párrafos, listas y tablas, sin las imágenes ni el aspecto exacto del PDF. Las páginas escaneadas se leen en el celular.</string>
+    <string name="convert_pdf_excel">Excel (XLSX), sus tablas</string>
+    <string name="convert_pdf_excel_note">Cada tabla queda en su propia hoja, con sus números listos para fórmulas. Las páginas escaneadas se leen en el celular.</string>
+    <string name="convert_no_tables">No se encontró ninguna tabla en este PDF. Conviértelo a Word para conservar su texto.</string>
     <string name="convert_pdf_pictures_note">Tú eliges la carpeta donde se guardan.</string>
     <string name="convert_csv_note">Un CSV guarda una sola hoja.</string>
     <string name="convert_ready">%1$s está listo.</string>

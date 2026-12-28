@@ -39,6 +39,9 @@ class OcrActivity : AppCompatActivity() {
         if (uri != null && text != null) viewModel.save(uri, text)
     }
 
+    private val word = registerForActivityResult(ActivityResultContracts.CreateDocument(WORD)) { uri -> uri?.let(viewModel::saveWord) }
+    private val excel = registerForActivityResult(ActivityResultContracts.CreateDocument(EXCEL)) { uri -> uri?.let(viewModel::saveExcel) }
+
     // Only the app's own intents, not those of other apps through Share, say which files to read and write
     private val isOwnIntent get() = intent.component?.className == OcrActivity::class.java.name
 
@@ -65,7 +68,7 @@ class OcrActivity : AppCompatActivity() {
                             onChoose = { files.launch(arrayOf("image/*", PDF)) },
                             onCopy = ::copy,
                             onShare = ::share,
-                            onSave = { target.launch(getString(R.string.ocr_new_name) + ".txt") },
+                            onSave = ::save,
                             onAskAi = ::askAi,
                             onInsert = ::insert
                         )
@@ -73,6 +76,15 @@ class OcrActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    private fun save(format: OcrFormat) {
+        val files = when (format) {
+            OcrFormat.TEXT -> target
+            OcrFormat.WORD -> word
+            OcrFormat.EXCEL -> excel
+        }
+        files.launch(getString(R.string.ocr_new_name) + "." + format.extension)
     }
 
     private fun readIntent() {
@@ -126,6 +138,8 @@ class OcrActivity : AppCompatActivity() {
     companion object {
         private const val PDF = "application/pdf"
         private const val TEXT = "text/plain"
+        private const val WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        private const val EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         private const val SHARED_TEXT = 50_000
 
         fun show(context: Context) = context.startActivity(Intent(context, OcrActivity::class.java))

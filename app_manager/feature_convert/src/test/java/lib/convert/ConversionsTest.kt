@@ -26,10 +26,10 @@ class ConversionsTest {
     }
 
     @Test
-    fun pdfsGoToWordTextAndPictures() {
+    fun pdfsGoToWordExcelTextAndPictures() {
         val targets = Conversions.targets("escaneo.pdf")
-        assertEquals(listOf("docx", "txt", "jpg"), targets.map { it.format })
-        assertEquals(listOf(Way.PDF_TO_WORD, Way.PDF_TO_TEXT, Way.PDF_TO_PICTURES), targets.map { it.way })
+        assertEquals(listOf("docx", "xlsx", "txt", "jpg"), targets.map { it.format })
+        assertEquals(listOf(Way.PDF_TO_WORD, Way.PDF_TO_EXCEL, Way.PDF_TO_TEXT, Way.PDF_TO_PICTURES), targets.map { it.way })
     }
 
     @Test

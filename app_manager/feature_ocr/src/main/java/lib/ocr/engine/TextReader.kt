@@ -1,12 +1,14 @@
 package lib.ocr.engine
 
 import android.graphics.Bitmap
+import android.graphics.Rect
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.suspendCancellableCoroutine
 import lib.ocr.text.Box
 import lib.ocr.text.OcrLine
+import lib.ocr.text.OcrWord
 import lib.ocr.text.ReadingOrder
 import java.io.Closeable
 import kotlin.coroutines.resume
@@ -32,9 +34,12 @@ internal class TextReader : Closeable {
                 .addOnFailureListener { continuation.resumeWithException(it) }
         }
         return text.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-            line.boundingBox?.let { OcrLine(line.text, Box(it.left, it.top, it.right, it.bottom)) }
+            val words = line.elements.mapNotNull { word -> word.boundingBox?.let { OcrWord(word.text, it.toBox()) } }
+            line.boundingBox?.let { OcrLine(line.text, it.toBox(), words) }
         }
     }
+
+    private fun Rect.toBox() = Box(left, top, right, bottom)
 
     override fun close() = recognizer.close()
 }

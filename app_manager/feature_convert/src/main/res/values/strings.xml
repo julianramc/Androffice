@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="convert_title">Convert a file</string>
-    <string name="convert_description">Converts on the phone, without the Internet: documents, spreadsheets and presentations to PDF, Word, OpenDocument and more, with the app\'s editors; and PDFs to Word, text or pictures.</string>
+    <string name="convert_description">Converts on the phone, without the Internet: documents, spreadsheets and presentations to PDF, Word, OpenDocument and more, with the app\'s editors; and PDFs to Word, Excel, text or pictures.</string>
     <string name="convert_choose">Choose a file</string>
     <string name="convert_to">Convert to</string>
     <string name="convert_action">Convert</string>
     <string name="convert_working">Converting…</string>
     <string name="convert_page_progress">Page %1$d of %2$d</string>
-    <string name="convert_pdf_word">Word (DOCX), its text</string>
+    <string name="convert_pdf_word">Word (DOCX)</string>
     <string name="convert_pdf_text">Text (TXT)</string>
     <string name="convert_pdf_pictures">Pictures (JPG), one for each page</string>
-    <string name="convert_pdf_word_note">Only the text goes, without the PDF\'s layout or pictures. Scanned pages are read on the phone.</string>
+    <string name="convert_pdf_word_note">Its titles, paragraphs, lists and tables go, without the PDF\'s pictures or its exact look. Scanned pages are read on the phone.</string>
+    <string name="convert_pdf_excel">Excel (XLSX), its tables</string>
+    <string name="convert_pdf_excel_note">Each table goes on a sheet of its own, with its numbers ready for formulas. Scanned pages are read on the phone.</string>
+    <string name="convert_no_tables">No table was found in this PDF. Convert it to Word to keep its text.</string>
     <string name="convert_pdf_pictures_note">You choose the folder where they are saved.</string>
     <string name="convert_csv_note">A CSV file holds only one sheet.</string>
     <string name="convert_ready">%1$s is ready.</string>

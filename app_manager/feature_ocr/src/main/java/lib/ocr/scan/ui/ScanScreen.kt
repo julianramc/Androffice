@@ -1,5 +1,6 @@
 package lib.ocr.scan.ui
 
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,7 +41,7 @@ internal fun ScanScreen(
     onCamera: () -> Unit,
     onGallery: () -> Unit,
     onSave: () -> Unit,
-    onOpen: (android.net.Uri) -> Unit
+    onOpen: (Uri, ScanFormat) -> Unit
 ) {
     val state by viewModel.state.collectAsState()
     val enabled = !state.working
@@ -80,7 +81,20 @@ internal fun ScanScreen(
                 FilterOption(R.string.scan_filter_gray, state.filter == ScanFilter.GRAY, enabled) { viewModel.setFilter(ScanFilter.GRAY) }
                 FilterOption(R.string.scan_filter_color, state.filter == ScanFilter.COLOR, enabled) { viewModel.setFilter(ScanFilter.COLOR) }
             }
-            Row(
+            Text(stringResource(R.string.scan_save_as), style = MaterialTheme.typography.subtitle2, modifier = Modifier.padding(top = 8.dp))
+            Row {
+                FilterOption(R.string.scan_as_pdf, state.format == ScanFormat.PDF, enabled) { viewModel.setFormat(ScanFormat.PDF) }
+                FilterOption(R.string.scan_as_word, state.format == ScanFormat.WORD, enabled) { viewModel.setFormat(ScanFormat.WORD) }
+                FilterOption(R.string.scan_as_excel, state.format == ScanFormat.EXCEL, enabled) { viewModel.setFormat(ScanFormat.EXCEL) }
+            }
+            if (state.format != ScanFormat.PDF) {
+                Text(
+                    stringResource(if (state.format == ScanFormat.WORD) R.string.scan_as_word_note else R.string.scan_as_excel_note),
+                    style = MaterialTheme.typography.caption,
+                    color = MaterialTheme.colors.colorTextSecondary,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            } else Row(
                 modifier = Modifier.fillMaxWidth().toggleable(value = state.readText, enabled = enabled, role = Role.Checkbox, onValueChange = viewModel::setReadText),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -102,7 +116,7 @@ internal fun ScanScreen(
         if (saved != null && !state.working) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.scan_saved), modifier = Modifier.weight(1f), color = MaterialTheme.colors.primary)
-                AppTextButton(title = R.string.scan_open) { onOpen(saved) }
+                AppTextButton(title = R.string.scan_open) { onOpen(saved.first, saved.second) }
             }
         }
         AppButton(
