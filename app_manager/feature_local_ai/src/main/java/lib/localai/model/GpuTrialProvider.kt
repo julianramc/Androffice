@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
-import java.io.File
 import kotlin.concurrent.thread
 
 /**
@@ -26,8 +25,7 @@ class GpuTrialProvider : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val context = context ?: return null
-        val file = File(extras?.getString(FILE) ?: return null)
-        val model = InstalledModel(file, extras.getInt(MAX_TOKENS), extras.getBoolean(IS_CHAT_ML))
+        val model = modelOf(extras ?: return null)
         // A driver that hangs is one that fails
         thread(isDaemon = true) {
             Thread.sleep(MAX_MS)
@@ -46,9 +44,6 @@ class GpuTrialProvider : ContentProvider() {
     companion object {
         private const val PROCESS = ":gpu"
         private const val AUTHORITY = ".localai.gpu"
-        private const val FILE = "file"
-        private const val MAX_TOKENS = "maxTokens"
-        private const val IS_CHAT_ML = "isChatMl"
         private const val CHECK = "check"
         private const val MAX_MS = 300_000L
 
@@ -64,14 +59,9 @@ class GpuTrialProvider : ContentProvider() {
         }
 
         private fun ask(context: Context, model: InstalledModel): GpuCheck {
-            val request = Bundle().apply {
-                putString(FILE, model.file.path)
-                putInt(MAX_TOKENS, model.maxTokens)
-                putBoolean(IS_CHAT_ML, model.isChatMl)
-            }
             // An unstable client: this process stays if the other one dies, and only gets an exception
             val answer = runCatching {
-                context.contentResolver.acquireUnstableContentProviderClient(context.packageName + AUTHORITY)?.use { it.call("try", null, request) }
+                context.contentResolver.acquireUnstableContentProviderClient(context.packageName + AUTHORITY)?.use { it.call("try", null, model.toBundle()) }
             }.getOrNull()
             return answer?.getString(CHECK)?.let(GpuCheck::of) ?: GpuCheck.Failed
         }

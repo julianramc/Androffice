@@ -1,9 +1,7 @@
 package lib.localai
 
 import lib.localai.model.AiSettings
-import lib.localai.model.Engine
 import lib.localai.model.GpuCheck
-import lib.localai.model.Running
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,7 +30,6 @@ class AiSettingsTest {
     fun `Nothing is chosen at first, and the GPU is off`() {
         assertFalse(settings().gpu)
         assertNull(settings().chosen)
-        assertNull(settings().running)
         assertNull(settings().check("LIGHT"))
     }
 
@@ -77,19 +74,10 @@ class AiSettingsTest {
     }
 
     @Test
-    fun `What was running stays there if the assistant dies`() {
-        settings().running = Running("own/a b.task", Engine.GPU)
-        assertEquals(Running("own/a b.task", Engine.GPU), settings().running)
-        settings().running = null
-        assertNull(settings().running)
-    }
-
-    @Test
     fun `A damaged file is like none`() {
         settings().gpu = true
-        file.writeText("gpu=\\u00zz\nrunning=?\n")
+        file.writeText("gpu=\\u00zz\n")
         assertFalse(settings().gpu)
-        assertNull(settings().running)
         settings().gpu = true
         assertTrue(settings().gpu)
     }

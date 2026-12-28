@@ -61,14 +61,12 @@
     <string name="ai_done_gpu">Done in %1$.1f s on the GPU.</string>
     <string name="ai_done_processor">Done in %1$.1f s on the processor.</string>
     <string name="ai_see_models">See the models</string>
-    <string name="ai_error_memory">There is not enough free memory for this model. Close other apps, or use the light model.</string>
+    <string name="ai_error_memory">There does not seem to be enough free memory for this model. Close other apps, or use the light model.</string>
     <string name="ai_error_room">The device is full, and the model needs free space to work. Free some and try again.</string>
     <string name="ai_error_missing">The model is not on the device any more. Download it again or choose another one.</string>
     <string name="ai_error_damaged">The file of the model is damaged, or the app cannot use it. Delete it and get it again, or choose another one.</string>
     <string name="ai_error_no_text">There is no text to work on here. If it is a scan, read its text (OCR) first.</string>
-    <string name="ai_closed_memory">The assistant closed the last time, probably because the device ran out of memory. Close other apps, or use the light model.</string>
-    <string name="ai_closed_gpu">The assistant closed the last time while it was using the GPU. From now on this model runs on the processor.</string>
-    <string name="ai_closed">The assistant closed by itself the last time. If it happens again, use the light model.</string>
+    <string name="ai_error_closed">The model closed by itself while it was working. Your document is fine. If it happens again, use the light model.</string>
     <plurals name="ai_changes">
         <item quantity="one">%1$d change. Tap it to leave it out.</item>
         <item quantity="other">%1$d changes. Tap one to leave it out.</item>

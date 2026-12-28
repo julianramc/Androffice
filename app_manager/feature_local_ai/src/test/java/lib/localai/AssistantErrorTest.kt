@@ -1,9 +1,6 @@
 package lib.localai
 
-import lib.localai.model.Engine
-import lib.localai.model.Running
 import lib.localai.model.AssistantError
-import lib.localai.model.Closing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -54,38 +51,19 @@ class AssistantErrorTest {
         assertNull(AssistantError.ofText("東京"))
     }
 
-    // After the assistant's process has died
-
-    private val onCpu = Running("LIGHT", Engine.CPU)
-    private val onGpu = Running("LIGHT", Engine.GPU)
+    // When the process with the model has died
 
     @Test
-    fun `Tells if the system closed it for its memory`() {
-        assertEquals(Closing.MEMORY, Closing.of(onCpu, Closing.LOW_MEMORY))
-        assertEquals(Closing.MEMORY, Closing.of(onCpu, Closing.SIGNALED, status = 9))
-        assertEquals(Closing.MEMORY, Closing.of(onCpu, Closing.EXCESSIVE_USE))
+    fun `Tells if the system ended it for its memory`() {
+        assertEquals(AssistantError.MEMORY, AssistantError.ofDeath(AssistantError.LOW_MEMORY))
+        assertEquals(AssistantError.MEMORY, AssistantError.ofDeath(AssistantError.EXCESSIVE_USE))
+        assertEquals(AssistantError.MEMORY, AssistantError.ofDeath(AssistantError.SIGNALED, status = 9))
     }
 
     @Test
-    fun `The GPU is to blame if it was in use`() {
-        assertEquals(Closing.GPU, Closing.of(onGpu, Closing.CRASH_NATIVE))
-        assertEquals(Closing.GPU, Closing.of(onGpu, Closing.LOW_MEMORY))
-        assertEquals(Closing.GPU, Closing.of(onGpu, null))
-    }
-
-    @Test
-    fun `Other crashes have no known cause`() {
-        assertEquals(Closing.UNKNOWN, Closing.of(onCpu, Closing.CRASH_NATIVE))
-        assertEquals(Closing.UNKNOWN, Closing.of(onCpu, Closing.SIGNALED, status = 11))
-        assertEquals(Closing.UNKNOWN, Closing.of(onCpu, null))
-    }
-
-    @Test
-    fun `Nothing to tell if it wasn't working, or was closed on purpose`() {
-        assertNull(Closing.of(null, Closing.LOW_MEMORY))
-        assertNull(Closing.of(onGpu, Closing.USER_REQUESTED))
-        assertNull(Closing.of(onGpu, Closing.USER_STOPPED))
-        assertNull(Closing.of(onCpu, Closing.UPDATED))
-        assertNull(Closing.of(onCpu, Closing.EXIT_SELF))
+    fun `Other ends have no known cause`() {
+        assertEquals(AssistantError.CLOSED, AssistantError.ofDeath(AssistantError.SIGNALED, status = 11))
+        assertEquals(AssistantError.CLOSED, AssistantError.ofDeath(5))
+        assertEquals(AssistantError.CLOSED, AssistantError.ofDeath(null))
     }
 }

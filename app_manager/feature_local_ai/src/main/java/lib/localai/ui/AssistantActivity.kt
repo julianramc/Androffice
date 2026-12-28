@@ -16,8 +16,9 @@ import java.io.File
 
 /**
  * The assistant over an open document, whose text an editor hands over in a file (see
- * [EditorsContract]) that is gone once this closes. In its own process: a model takes much memory,
- * and if there isn't enough, only the assistant closes, not the editor with its changes.
+ * [EditorsContract]) that is gone once this closes. The model works in another process, never in
+ * the one of a screen: if a process with this one died, the system would also close the editor
+ * that is seen behind it.
  */
 class AssistantActivity : AppCompatActivity() {
 

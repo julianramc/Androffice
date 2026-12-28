@@ -45,7 +45,6 @@ import lib.compose.ui.views.AppTextButton
 import lib.compose.ui.views.AppTopBar
 import lib.localai.R
 import lib.localai.model.AssistantError
-import lib.localai.model.Closing
 import lib.localai.model.Engine
 import lib.localai.model.InstalledModel
 import lib.localai.text.AssistantTask
@@ -117,7 +116,6 @@ private fun Tasks(
     onInsert: (String) -> Unit
 ) {
     val state by viewModel.state.collectAsState()
-    val closing by viewModel.closing.collectAsState()
     val focus = LocalFocusManager.current
     var question by rememberSaveable { mutableStateOf("") }
     var choosesLanguage by remember { mutableStateOf(false) }
@@ -172,7 +170,6 @@ private fun Tasks(
             )
             AppTextButton(title = R.string.ai_ask, enabled = question.isNotBlank() && !state.running, onClick = ::ask)
         }
-        closing?.let { Text(stringResource(message(it)), style = MaterialTheme.typography.body2, color = MaterialTheme.colors.error) }
         if (state.running) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -231,13 +228,8 @@ private fun message(error: AssistantError) = when (error) {
     AssistantError.MODEL_MISSING -> R.string.ai_error_missing
     AssistantError.MODEL_DAMAGED -> R.string.ai_error_damaged
     AssistantError.NO_TEXT -> R.string.ai_error_no_text
+    AssistantError.CLOSED -> R.string.ai_error_closed
     AssistantError.OTHER -> R.string.ai_error
-}
-
-private fun message(closing: Closing) = when (closing) {
-    Closing.MEMORY -> R.string.ai_closed_memory
-    Closing.GPU -> R.string.ai_closed_gpu
-    Closing.UNKNOWN -> R.string.ai_closed
 }
 
 @Composable
