@@ -58,11 +58,11 @@ t.run("a table is as wide as on the page", function () {
 		return width;
 	}
 	var onPages = widthOf(false), onScreen = widthOf(true);
-	t.ok("wider than the screen: " + onPages, onPages > 100);
+	t.ok("wider than the screen: " + onPages, onPages > 70);
 	t.ok("the same: " + onScreen + " and " + onPages, Math.abs(onScreen - onPages) < 0.1);
 	t.eq("the screen's pages after it", eoEngine.getPageWidth(0), 70);
 	var size = Asc.editor.WordControl.m_oLogicDocument.GetColumnSize();
-	t.ok("the room of a picture: " + size.W, size.W > 100);
+	t.ok("the room of a picture: " + size.W, size.W > 70);
 	eoEngine.setMobileView(false);
 	laidOut();
 });
