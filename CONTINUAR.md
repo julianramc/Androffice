@@ -50,8 +50,14 @@ Actualiza la sección "Estado" al terminar cada paso.
     arriba. Falta que los pruebe en su celular.
   - [ ] Etapa 1, mejoras rápidas (ver "Fase 8, etapa 1: cómo quedó"): colores de cada editor, lectura con toda la pantalla, mesa de
     páginas en Herramientas PDF, asistente, inicio con portadas y carpetas fijadas, y fórmulas en colores. Falta que la pruebe.
+  - [ ] Segundo arreglo del PDF (ver "Fase 8, que el PDF no se quede cargando: cómo quedó"): el 28 dic avisó que al tocar "Editar
+    texto" se quedaba cargando. Va en un APK aparte, encima de la etapa 1. Falta que lo pruebe.
   - [ ] Etapa 2, rediseño y nubes (ver "Fase 8, etapa 2: cómo quedó"): barra flotante, búsqueda de funciones, plantillas, apariencia,
     copia limpia, bóveda, etiquetas, pantallas anchas y arrastrar entre dos documentos. Falta que la pruebe.
+  - [ ] Etapa 3, hojas, documentos y presentaciones (ver "Fase 8, etapa 3: cómo quedó"): datos y fórmulas en español, páginas,
+    versiones, recortar y Markdown, animaciones, presentador y alinear. Falta que la pruebe.
+  - [ ] Etapa 4, IA, dictado y PDF avanzado (ver "Fase 8, etapa 4: cómo quedó"): fórmulas, facturas y diapositivas con la IA, dictar,
+    firmar con certificado, tachar datos y pasar escaneos y PDF a Word o Excel. Falta que la pruebe.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -74,8 +80,14 @@ Los arreglos del PDF (encima de los Releases) están en las ramas `fase-8-arregl
 (`editors-android`) y `fase-8-arreglos-motor` (`editors-engine`); la app sigue en `fase-7-releases-app`.
 La etapa 1 (encima de los arreglos) está en las ramas `fase-8-etapa-1` (raíz), `fase-8-etapa-1-app` (`documents-app-android`),
 `fase-8-etapa-1-editores` (`editors-android`) y `fase-8-etapa-1-motor` (`editors-engine`).
+El segundo arreglo del PDF (encima de la etapa 1) está en las ramas `fase-8-arreglo-pdf` (raíz), `fase-8-arreglo-pdf-app`
+(`documents-app-android`), `fase-8-arreglo-pdf-editores` (`editors-android`) y `fase-8-arreglo-pdf-motor` (`editors-engine`).
 La etapa 2 (encima de la 1) está en las ramas `fase-8-etapa-2` (raíz), `fase-8-etapa-2-app`, `fase-8-etapa-2-editores` y
 `fase-8-etapa-2-motor`, en los mismos módulos.
+La etapa 3 (encima de la 2) está en las ramas `fase-8-etapa-3` (raíz), `fase-8-etapa-3-app`, `fase-8-etapa-3-editores` y
+`fase-8-etapa-3-motor`.
+La etapa 4 (encima de la 3) está en las ramas `fase-8-etapa-4` (raíz), `fase-8-etapa-4-app`, `fase-8-etapa-4-editores` y
+`fase-8-etapa-4-motor`.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -667,6 +679,30 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - Lo que el análisis pedía y ya estaba, en `comparacion-analisis.md` (no está en el repositorio). Nada de esto tocó `core` ni `sdkjs`.
 - Pruebas de pantalla nuevas: `app-home`, `cells-formulas` y `docs-reading-bars`; `pdf-tools`, `ai-assistant` y `docs-reading` cambiaron.
 
+## Fase 8, que el PDF no se quede cargando: cómo quedó
+
+- Lo que dijo (28 dic): "El editor de pdf sigue sin funcionar ahora se queda cargando", al tocar "Editar texto". Con su PDF no se ha
+  podido probar (nadie más lo tiene, y no debe subirse). Con PDF inventados parecidos no se reproduce, ni en el motor ni en el
+  emulador con el mismo APK. El arreglo no depende de saber la causa: nada puede quedarse cargando sin salida.
+- Lo que se descartó, para no repetirlo: fondo con imagen y varias fuentes recortadas, 3.000 a 100.000 trazos, 2.000 a 60.000 palabras,
+  letras que el celular no tiene (signos, invisibles, de uso privado, emojis, chino, árabe) y un PDF ya guardado por la versión vieja.
+  Lo más lento es buscar los renglones de una página con decenas de miles de palabras: crece con el cuadrado.
+- Motor (`editors-engine/src/pdf.js`): `eoEngine.editPage(página, límite)` hace el trabajo de sdkjs con un tiempo máximo (20 s). Si se
+  pasa o falla, deshace lo que alcanzó y la página queda como estaba, sin nada en Deshacer; `editPageProblem()` dice por qué
+  ("unreadable", "slow", "failed"). `readPage` lee la página aparte y antes, para saber en qué paso se quedó. Cortar a sdkjs por la
+  mitad deja apagado su historial (`ExecuteNoHistory`) y su tabla de objetos: hay que volver a encenderlos (`attempt`).
+- Lo que lee `core` (`scanPage`, `DocxRenderer`) no se puede cortar sin cambiar `core`. Para eso está la salida de la app: el hilo del
+  motor no se puede parar, así que se abre el documento otra vez en un proceso nuevo.
+- App (`libgeditors/.../wait/EngineWait.kt`, `BaseEditorActivity.waitForEngine`): dice "Preparando el texto de la página…" y a
+  los 30 segundos avisa "Esto está tardando mucho", con "Seguir esperando" y "Volver a abrir". Un latido cada 5 segundos
+  (`watchEngine`) hace lo mismo si el motor se queda pegado en cualquier otra cosa por un minuto, en todos los editores.
+- "Volver a abrir" (`ReopenActivity`, en el proceso `:reopen`): termina el proceso del editor y Android vuelve a abrir el documento
+  donde iba, con los cambios que tenía (el borrador se guarda antes de preparar la página, porque después el motor ya no responde). Queda un informe en el registro de fallas de la app (`CrashLog.report`) con el paso en
+  que se quedó el motor (`EngineSteps`): nombres de funciones y tiempos, nada del documento. La app lo ofrece al volver a entrar.
+- De paso: los enlaces de un PDF ya no salen en la lista de comentarios (`getComments`).
+- Pruebas: `tests/pdf-editpage-limits.js`, `tests/pdf-links.js` (motor), `EngineWaitTest`, `EngineStepsTest`, `EditorStateTest` y
+  `build/tests/ui/pdf-edit-wait.sh`.
+
 ## Fase 8, etapa 2: cómo quedó
 
 - Editores: la barra de abajo es una cápsula flotante cuyos botones dependen de lo seleccionado (`toolbar/`), los paneles tienen tres
@@ -694,3 +730,46 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
   documento, y tras insertar una fila no se podía escribir en ella (`onDocumentPages` y `goToNewCells` en `engine.js`).
 - Pruebas de pantalla nuevas: `app-look`, `app-provider`, `app-templates`, `app-vault`, `docs-clean-copy`, `docs-drag`, `docs-toolbar`
   y `wide-screens`.
+
+## Fase 8, etapa 3: cómo quedó
+
+- Hojas, en el menú de ordenar y filtrar y en sus paneles (`sheet/`): filtros por condición, listas desplegables y límites para las
+  celdas, formato por valor (barras, escalas de color, iconos y reglas), minigráficos, tablas dinámicas y color de las pestañas
+  (`DataUi.kt`). Todo sale de funciones que ya tenía sdkjs; `cells.js` solo las expone (`setFilterCondition`, `setLimits`,
+  `addSparklines`, `insertPivot` y las demás).
+- La región del celular manda en las hojas: coma decimal, día antes del mes y funciones con su nombre en español, que también se
+  pueden escribir en inglés (`formula/FunctionCatalog.kt`). El archivo guarda siempre los nombres internos, así que se abre igual en
+  Excel en cualquier idioma.
+- Sobre el teclado hay una fila con los signos de las fórmulas y lo que pide la función donde está el cursor (`formula/FormulaCall.kt`).
+- Documentos: color, bordes y marca de agua de las páginas, marcadores y enlaces a títulos, recortar imágenes, guardar como Markdown
+  y convertir desde él (`markdown.js`), y versiones anteriores en el celular (`draft/VersionStore.kt`): al guardar encima
+  se conserva cómo estaba antes de empezar a cambiarlo. De la bóveda no se guarda ninguna.
+- Los bordes de página son de una línea: sdkjs lee los dobles pero no los guarda. Es el único punto que pediría tocar sdkjs, y
+  es opcional.
+- Presentaciones (`slides.js`, `show/`): las animaciones de los objetos se ven al presentar, vista del presentador en el celular con las
+  diapositivas en otra pantalla, puntero, teclas de un control remoto, ordenar arrastrando las miniaturas, alinear, distribuir,
+  guías al mover objetos, y sacar las diapositivas como imágenes o como PDF con sus notas.
+- Corregido de paso: con un teclado conectado, Android oscurecía toda la hoja o el documento que tenía el foco
+  (`defaultFocusHighlightEnabled`).
+- Pruebas de pantalla nuevas: `cells-spanish`, `cells-tools`, `docs-pages` y `slides-show`.
+
+## Fase 8, etapa 4: cómo quedó
+
+- IA en el celular (`feature_local_ai`): desde una hoja propone una fórmula, la explica o la corrige con lo que hay alrededor de la
+  celda (`reader/SheetContext.kt` en `editors-android`, `FormulaAnswer.kt`); saca los datos de una factura a una hoja (`FoundData.kt`);
+  las respuestas dicen de qué página salen y llevan a ella (`PagedText.kt`, `Citations.kt`); arma diapositivas con un esquema
+  (`SlideOutline.kt`, `eoEngine` en `slides.js`), y cada modelo dice si cabe en la memoria del celular (`PhoneMemory.kt`).
+- Dictar (`gbase/dictation/`, `ui/speech/`): solo con el reconocedor de Android que funciona sin internet; si el celular no lo tiene, lo
+  dice y no dicta. Entiende signos y órdenes por su nombre ("punto y aparte", "borra eso"). Pide el permiso del micrófono la primera vez.
+  El ícono de la app tiene el acceso directo "Nota dictada".
+- Firmar con certificado (`feature_pdf_tools/.../sign/`): PAdES básico con un archivo .p12 o .pfx, hecho en el celular con el PDFBox que ya
+  estaba; ni el certificado ni su clave se guardan. No lleva sello de tiempo ni comprueba con la entidad que lo emitió: las dos cosas
+  piden internet. En "Firmar un PDF", uno ya firmado dice quién lo firmó y si lo cambiaron después (`SignatureCheck.kt`).
+- Tachar datos (`RedactUi.kt`, `redact` en `pdf.js`): por selección, por área o por texto. Borra lo que hay debajo, y la app vuelve a escribir
+  el archivo sin lo que tenía antes (`ForgetProvider.kt`); si no puede, no guarda nada. Las versiones anteriores guardadas en el celular
+  antes de tachar se conservan: hay que borrarlas aparte.
+- Escaneos y PDF a Word y Excel (`feature_ocr/.../office/`, `text/ScanLayout.kt`, `TableFinder.kt`): títulos, párrafos, listas y tablas según
+  dónde están los renglones; en Excel los números quedan como números.
+- No se agregó un segundo motor para leer escaneos: el que hay ya lee español sin internet y otro sumaría decenas de megas.
+- Pruebas de pantalla nuevas: `ai-more`, `docs-dictation`, `pdf-certificate`, `pdf-redact` y `pdf-to-office`. El certificado de
+  prueba es inventado.

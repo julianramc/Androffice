@@ -12,6 +12,8 @@ tap_text "Thick"
 sleep 1
 tap_text "CONFIDENTIAL"
 sleep 2
+adb shell input swipe 540 2000 540 1300
+sleep 1
 expect 'text="Remove the watermark"'
 shot docs-pages-look
 adb shell input keyevent BACK
@@ -22,6 +24,11 @@ command_named "bookmark" "Bookmark"
 shot docs-pages-bookmark
 tap_node 'content-desc="Name, without spaces"' || tap_node 'class="android.widget.EditText"'
 adb shell input text "ThePlace"
+sleep 1
+# The keyboard may be over the button
+[ -n "$(center 'text="Name this place"')" ] || adb shell input keyevent BACK
+sleep 1
+shot docs-pages-named
 tap_text "Name this place"
 sleep 2
 key KEYCODE_CTRL_LEFT KEYCODE_S
@@ -55,7 +62,7 @@ open_document /src/build/tests/ui/files/picture.docx || return
 adb shell input tap 540 700
 sleep 2
 shot docs-pages-picture
-tap_desc "Shape" || tap_desc "Format"
+tap_text "Format"
 sleep 2
 tap_text "Crop"
 sleep 4
