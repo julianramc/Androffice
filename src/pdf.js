@@ -913,7 +913,9 @@ function pdfEngine(api) {
 			// The current page's text can be made editable (editPage)
 			"canEditPage": engine["canEditPage"](viewer.currentPage),
 			// Pictures, shapes or text boxes are selected (not annotations): shapeCommands apply
-			"drawing": selectedShapes().length > 0
+			"drawing": selectedShapes().length > 0,
+			// Marked to be redacted, and not applied yet
+			"redactions": pendingRedactions().length
 		};
 	}
 
@@ -1724,6 +1726,55 @@ function pdfEngine(api) {
 		state["search"] = search;
 	};
 	engine["replace"] = function () {};
+
+	// ---------------------------------------------------------------------------------
+	// Redacting: areas and text are marked first, and what is under the marks is deleted from the
+	// pages when they are applied (core). Saving only adds to the file, so what it had before has to
+	// be taken out of it by who writes it (isRedacted).
+
+	function pendingRedactions() {
+		return doc.annots.filter(function (annot) { return annot.IsRedact() && !annot.GetRedactId(); });
+	}
+	// The selected text
+	engine["redactSelection"] = function () {
+		finishComposing();
+		if (viewer.file.isSelectionUse())
+			api.AddRedactBySelect();
+		viewer.file.removeSelection();
+	};
+	// A rectangle of a page, from corner to corner
+	engine["redactArea"] = function (page, x1, y1, x2, y2) {
+		finishComposing();
+		var points = onPage(page, [x1, y1, x2, y1, x1, y2, x2, y2]);
+		if (points.length !== 8)
+			return;
+		var xs = [points[0], points[2], points[4], points[6]], ys = [points[1], points[3], points[5], points[7]];
+		var left = Math.min.apply(null, xs), right = Math.max.apply(null, xs), top = Math.min.apply(null, ys), bottom = Math.max.apply(null, ys);
+		doc.DoAction(function () {
+			doc.AddRedactAnnot([{ page: page, quads: [[left, top, right, top, left, bottom, right, bottom]] }]);
+		}, AscDFH.historydescription_Pdf_AddAnnot);
+	};
+	// A text wherever it is; what it gives: {found}
+	engine["redactText"] = function (text, matchCase, wholeWords) {
+		finishComposing();
+		engine["find"](text, matchCase, wholeWords, true);
+		var found = search["count"];
+		if (found)
+			doc.MarkAllSearchElementsForRedact();
+		engine["endFind"]();
+		return found;
+	};
+	engine["clearRedactions"] = function () { api.RemoveAllRedact(); };
+	engine["applyRedactions"] = function () {
+		finishComposing();
+		if (!pendingRedactions().length)
+			return;
+		for (var i = 0; i < viewer.file.pages.length; ++i)
+			loadText(i);
+		api.ApplyRedact();
+		allPagesChanged();
+	};
+	engine["isRedacted"] = function () { return doc.HasAppliedRedact(); };
 	engine["endFind"] = function () {
 		api.asc_endFindText();
 		searchMatch = [];
