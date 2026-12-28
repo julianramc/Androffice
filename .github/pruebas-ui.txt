@@ -1,1 +1,1 @@
-build/tests/ui/upgrade.sh
+build/tests/ui/app-screens.sh
