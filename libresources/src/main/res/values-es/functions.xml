@@ -62,7 +62,7 @@
         <item>FLOOR|número; múltiplo|Redondea hacia abajo a un múltiplo.</item>
         <item>INT|número|El entero de abajo.</item>
         <item>TRUNC|número; [decimales]|Un número sin sus decimales.</item>
-        <item>MOD|número; divisor|Lo que sobra de una división.</item>
+        <item>MOD|número; divisor|El resto: lo que sobra de una división.</item>
         <item>QUOTIENT|número; divisor|La parte entera de una división.</item>
         <item>ABS|número|Un número sin su signo.</item>
         <item>SQRT|número|La raíz cuadrada.</item>

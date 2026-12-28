@@ -65,5 +65,9 @@ class FunctionCatalogTest {
             if (help.arguments(";").isNotEmpty()) assertNotNull(name, other.argumentAt(0, ";"))
             assertTrue(name, help.text.endsWith(".") && other.text.endsWith("."))
         }
+        // As people look for them
+        val functions = listOf(FunctionGroup("Mathematic", english.keys.map { Function(it, it) }))
+        assertEquals("MOD", FunctionCatalog(functions, english).search("remainder").firstOrNull()?.name)
+        assertEquals("MOD", FunctionCatalog(functions, spanish).search("resto").firstOrNull()?.name)
     }
 }
