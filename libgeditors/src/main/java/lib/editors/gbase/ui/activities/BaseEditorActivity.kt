@@ -109,6 +109,7 @@ import lib.editors.gbase.menu.MenuPlace
 import lib.editors.gbase.menu.cellMenu
 import lib.editors.gbase.menu.textMenu
 import lib.editors.gbase.reader.AssistantText
+import lib.editors.gbase.reader.SheetContext
 import lib.editors.gbase.reader.OcrSource
 import lib.editors.gbase.reader.Chapter
 import lib.editors.gbase.reader.LeftPlace
@@ -144,9 +145,11 @@ import lib.toolkit.base.managers.utils.CrashLog
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.EditorDictionaries
 import lib.toolkit.base.managers.utils.EditorWindow
+import lib.toolkit.base.managers.utils.EditorWindowLocks
 import lib.toolkit.base.managers.utils.EditorWindows
 import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.EditorsType
+import lib.toolkit.base.managers.utils.FileUtils
 import lib.toolkit.base.managers.utils.IncomingFile
 import lib.editors.resources.R as Resources
 import java.io.File
@@ -1028,7 +1031,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val error = if (target == null) -1 else withContext(EditorEngine.dispatcher) {
                 target.delete()
-                runCatching { opened.save(target.path, format) }.getOrDefault(-1)
+                runCatching {
+                    // A presentation of what the AI wrote (createPresentation)
+                    intent.getStringExtra(EditorsContract.KEY_OUTLINE)?.let { opened.addOutline(it) }
+                    opened.save(target.path, format)
+                }.getOrDefault(-1)
             }
             setResult(if (error == 0 && target?.exists() == true) RESULT_OK else RESULT_CANCELED)
             finish()
@@ -3409,15 +3416,24 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private val assistant = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_CANCELED) toast(getString(Resources.string.editors_assistant_failed), long = true)
+        if (result.resultCode == EditorsContract.RESULT_ASSISTANT_PAGE) {
+            result.data?.getIntExtra(EditorsContract.KEY_ASSISTANT_PAGE, 0)?.takeIf { it > 0 }?.let { documentView.goToPage(it - 1) }
+        }
         val text = if (result.resultCode == RESULT_OK) runCatching { assistantFile.readText() }.getOrNull() else null
         assistantFile.delete()
-        if (!text.isNullOrEmpty() && editing) edit { paste(AssistantText.inPlaceOf(assistantSelection, text)) }
+        if (text.isNullOrEmpty()) return@registerForActivityResult
+        when (result.data?.getStringExtra(EditorsContract.KEY_ASSISTANT_RESULT)) {
+            "SLIDES" -> if (editing && editorsType == EditorsType.PRESENTATION) edit { addOutline(text) } else createPresentation(text)
+            "FORMULA" -> if (editing) edit { setFormula(text) }
+            "HTML" -> if (editing) edit { paste("", html = text) }
+            else -> if (editing) edit { paste(AssistantText.inPlaceOf(assistantSelection, text)) }
+        }
     }
 
     private var assistantSelection = ""
 
     // About the selection, or the whole document without one. A spreadsheet has no pages to read:
-    // there it's always the selected cells
+    // there it's about the selected cells, or a formula in the active one
     private fun showAssistant() {
         val intent = assistantIntent ?: return
         lifecycleScope.launch {
@@ -3425,7 +3441,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 ?: withContext(EditorEngine.dispatcher) { document?.let { runCatching { it.copy().text }.getOrNull() } }.orEmpty()
             assistantSelection = selection
             val text = selection.ifBlank { documentText() }.trim()
-            if (text.isEmpty()) {
+            val cells = if (!isSpreadsheet) null else withContext(EditorEngine.dispatcher) {
+                document?.let { runCatching { SheetContext.of(it.formulaContext()) }.getOrNull() }
+            }
+            if (text.isEmpty() && cells == null) {
                 // A scanned PDF: its text is read from its pages first, and the AI is asked from there
                 if (scannedPdf != null && ocrIntent != null) {
                     EditorDialog(this@BaseEditorActivity)
@@ -3440,14 +3459,55 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 return@launch
             }
             withContext(Dispatchers.IO) { assistantFile.writeText(text) }
-            assistant.launch(
-                Intent(intent)
-                    .putExtra(EditorsContract.KEY_ASSISTANT_FILE, assistantFile.path)
-                    .putExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, selection.isNotBlank())
-                    .putExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, editing && !isSpreadsheet && !isPdfEditor)
-                    .putExtra(EditorsContract.KEY_ASSISTANT_KIND, assistantKind())
-            )
+            val asked = Intent(intent)
+                .putExtra(EditorsContract.KEY_ASSISTANT_FILE, assistantFile.path)
+                .putExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, selection.isNotBlank())
+                .putExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, editing && !isPdfEditor)
+                .putExtra(EditorsContract.KEY_ASSISTANT_KIND, assistantKind())
+            if (cells != null) asked.putExtra(EditorsContract.KEY_ASSISTANT_CELL, cells.cell)
+                .putExtra(EditorsContract.KEY_ASSISTANT_CELLS, cells.words)
+                .putExtra(EditorsContract.KEY_ASSISTANT_HAS_FORMULA, cells.formula.isNotEmpty())
+            assistant.launch(asked)
         }
+    }
+
+    // A presentation of what the AI wrote about this document, beside it. The presentations' editor
+    // makes it in the other process, as this one has the document open
+    private fun createPresentation(outline: String) {
+        val folder = File(workDir, "new-presentation").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        lifecycleScope.launch {
+            val template = File(folder, "new.pptx")
+            val isReady = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = FileUtils.getTemplates(this@BaseEditorActivity, resources.configuration.locales[0].language, ".pptx")
+                    assets.open("templates/$name").use { input -> template.outputStream().use { input.copyTo(it) } }
+                }.isSuccess
+            }
+            if (!isReady) return@launch toast(getString(Resources.string.editors_presentation_failed), long = true)
+            val made = File(folder, "made.pptx")
+            val maker = Intent(Intent.ACTION_VIEW, Uri.fromFile(template)).setClassName(packageName, EditorsContract.EDITOR_SLIDES)
+                .putExtra(EditorsContract.KEY_CONVERT_TO, "pptx")
+                .putExtra(EditorsContract.KEY_CONVERT_RESULT_FILE, made.path)
+                .putExtra(EditorsContract.KEY_OUTLINE, outline)
+            if (EditorWindows.choose(this@BaseEditorActivity, maker) !is EditorWindowLocks.Choice.Free) {
+                return@launch toast(getString(Resources.string.editors_presentation_other), long = true)
+            }
+            toast(getString(Resources.string.editors_presentation_making))
+            presentationMade = made
+            presentationMaker.launch(maker)
+        }
+    }
+
+    private var presentationMade: File? = null
+
+    private val presentationMaker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val made = presentationMade?.takeIf { result.resultCode == RESULT_OK && it.exists() }
+        presentationMade = null
+        if (made == null) toast(getString(Resources.string.editors_presentation_failed), long = true)
+        else toast(deliverCopy(made, getString(Resources.string.editors_presentation_name, baseName) + ".pptx"), long = true)
     }
 
     // Text from photos and scanned PDFs (the app's OcrActivity), if the app has it

@@ -7,17 +7,17 @@ class AssistantTextTest {
 
     @Test
     fun `pages are joined in order`() {
-        assertEquals("a\nb\nc", AssistantText.join(listOf(listOf("a", "b"), emptyList(), listOf("c"))))
+        assertEquals("a\nb\n\u000C\u000Cc\n", AssistantText.join(listOf(listOf("a", "b"), emptyList(), listOf("c"))))
     }
 
     @Test
     fun `a paragraph on two pages is there once`() {
-        assertEquals("a\nlong\nb", AssistantText.join(listOf(listOf("a", "long"), listOf("long", "b"))))
+        assertEquals("a\nlong\n\u000Cb\n", AssistantText.join(listOf(listOf("a", "long"), listOf("long", "b"))))
     }
 
     @Test
     fun `equal paragraphs of a page stay`() {
-        assertEquals("a\na", AssistantText.join(listOf(listOf("a", "a", " "))))
+        assertEquals("a\na\n", AssistantText.join(listOf(listOf("a", "a", " "))))
     }
 
     @Test

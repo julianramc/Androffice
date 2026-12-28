@@ -644,6 +644,12 @@ interface EditorDocument : PagedDocument {
         return "eoEngine.setRegion(${JSONObject.quote(tag)}, $names)"
     }
 
+    /** What a formula in the active cell can be about, as JSON. */
+    fun formulaContext(): String = execute("eoEngine.formulaContext()")
+
+    /** Enters a formula written as files have them (English names, commas, decimal points) into the active cell. */
+    fun setFormula(formula: String): EditorState = command("eoEngine.setCellText(eoEngine.typedFormula(${JSONObject.quote(formula)}))")
+
     fun region(): SheetRegion = SheetRegion.parse(execute("eoEngine.getRegion()"))
 
     fun functionGroups(): List<FunctionGroup> = FunctionGroup.parse(execute("eoEngine.getFunctionGroups()"))
@@ -1003,6 +1009,9 @@ interface EditorDocument : PagedDocument {
     /** How the current slide (or [all]) goes on in a slideshow: on a tap, and after [afterMs] if [after]. */
     fun setSlideAdvance(onClick: Boolean, after: Boolean, afterMs: Int, all: Boolean): EditorState =
         command("eoEngine.setSlideAdvance($onClick, $after, $afterMs, $all)")
+
+    /** Slides after the current one, as [outline] has them ({title, slides: [{title, points: [{text, level}]}]}). */
+    fun addOutline(outline: String): EditorState = command("eoEngine.addOutline(${JSONObject(outline)})")
 
     /** The current slide's animations, in the order they play. */
     fun animations(): List<SlideAnimation> {

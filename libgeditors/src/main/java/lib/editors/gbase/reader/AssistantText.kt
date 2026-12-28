@@ -3,14 +3,20 @@ package lib.editors.gbase.reader
 /** The text of a document for the AI on the device. */
 internal object AssistantText {
 
+    // Before each page but the first (lib.localai.text.PagedText)
+    private const val PAGE = '\u000C'
+
     /** Joins the text blocks of the [pages]. A paragraph that goes on on the next page is in both. */
     fun join(pages: List<List<String>>): String {
-        val blocks = mutableListOf<String>()
-        for (page in pages) {
+        val text = StringBuilder()
+        var last: String? = null
+        pages.forEachIndexed { index, page ->
+            if (index > 0) text.append(PAGE)
             val texts = page.filter { it.isNotBlank() }
-            blocks += if (texts.isNotEmpty() && texts.first() == blocks.lastOrNull()) texts.drop(1) else texts
+            for (block in if (texts.isNotEmpty() && texts.first() == last) texts.drop(1) else texts) text.append(block).append('\n')
+            last = texts.lastOrNull() ?: last
         }
-        return blocks.joinToString("\n")
+        return text.toString()
     }
 
     /** [result] to put in the place of [selection], whose space around the text stays. */
