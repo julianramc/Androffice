@@ -29,9 +29,14 @@ internal enum class Quality(
         private const val A4 = 842f
         private const val POINTS_PER_INCH = 72f
         private const val WORTH_IT = 0.8
+        private const val LEAST_SAVING = 3
 
         /** Whether the new picture takes enough less: each time some detail is lost. */
         fun isWorthIt(before: Long, after: Long): Boolean = after < before * WORTH_IT
+
+        /** How much less, in percent, [after] is than [before]; null when it's hardly any. */
+        fun saving(before: Long, after: Long): Int? =
+            if (before <= 0) null else ((before - after) * 100 / before).toInt().takeIf { it >= LEAST_SAVING }
 
         /** How many pixels in a row can be read as one (a power of 2) for [needed] of [longest] to be left. */
         fun sample(longest: Int, needed: Int): Int = Integer.highestOneBit(maxOf(1, longest / maxOf(1, needed)))

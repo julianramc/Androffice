@@ -1,6 +1,7 @@
 package lib.pdftools
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,5 +52,14 @@ class QualityTest {
         assertEquals(2, Quality.sample(4676, 2338))
         assertEquals(4, Quality.sample(12000, 2338))
         assertEquals(1, Quality.sample(100, Int.MAX_VALUE))
+    }
+
+    @Test
+    fun `it tells how much less a file takes, when it's worth telling`() {
+        assertEquals(60, Quality.saving(1000, 400))
+        assertEquals(99, Quality.saving(1_000_000, 1))
+        assertNull(Quality.saving(1000, 980))
+        assertNull(Quality.saving(1000, 1200))
+        assertNull(Quality.saving(0, 10))
     }
 }

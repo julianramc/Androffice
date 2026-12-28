@@ -6,15 +6,7 @@
     <string name="pdf_picture">Foto, en su propia página</string>
     <string name="pdf_pages_hint">Páginas, p. ej. 1-3, 5 (vacío: las %1$d)</string>
     <string name="pdf_pages_wrong">Escribe páginas del 1 al %1$d, p. ej. 1-3, 5</string>
-    <string name="pdf_move_up">Subir</string>
-    <string name="pdf_remove">Quitar</string>
-    <string name="pdf_move_down">Bajar</string>
     <string name="pdf_turn">Girar</string>
-    <string name="pdf_show_pages">Ver páginas</string>
-    <string name="pdf_hide_pages">Ocultar páginas</string>
-    <string name="pdf_pages_tap">Toca una página para descartarla, y otra vez para recuperarla.</string>
-    <string name="pdf_page_in">Página %1$d, incluida</string>
-    <string name="pdf_page_out">Página %1$d, descartada</string>
     <string name="pdf_quality">Calidad: %1$s</string>
     <string name="pdf_quality_original">Original</string>
     <string name="pdf_quality_original_about">Las fotos y páginas como están. Es el archivo más pesado.</string>
@@ -80,4 +72,40 @@
     <string name="pdf_unlock_save">Guardar sin contraseña</string>
     <string name="pdf_unlock_merge">Unirlo con otros</string>
     <string name="pdf_unlock_new_name">%1$s sin contraseña</string>
+    <string name="pdf_table_hint">Toca las páginas para elegirlas. Mantén presionada una y arrástrala para moverla.</string>
+    <string name="pdf_undo">Deshacer</string>
+    <string name="pdf_take_out">Quitar</string>
+    <string name="pdf_blank">En blanco</string>
+    <string name="pdf_split">Dividir aquí</string>
+    <string name="pdf_choose_pages">Elegir páginas</string>
+    <string name="pdf_choose_none">No elegir</string>
+    <string name="pdf_choose_all">Todas</string>
+    <string name="pdf_choose_action">Elegir</string>
+    <string name="pdf_remove_file">Quitar %1$s</string>
+    <string name="pdf_blank_page">Página en blanco</string>
+    <string name="pdf_page_of">Página %1$d de %2$s</string>
+    <string name="pdf_part">PDF %1$d</string>
+    <string name="pdf_move_earlier">Mover un puesto atrás</string>
+    <string name="pdf_move_later">Mover un puesto adelante</string>
+    <string name="pdf_protect">Poner contraseña</string>
+    <string name="pdf_protected">Con contraseña</string>
+    <string name="pdf_protect_about">El PDF nuevo solo se abrirá con ella (cifrado AES-256). No se guarda en ninguna parte: si se olvida, el PDF no se puede abrir.</string>
+    <string name="pdf_password_again">La contraseña otra vez</string>
+    <string name="pdf_password_other">No son iguales.</string>
+    <string name="pdf_protect_action">Usarla</string>
+    <string name="pdf_measuring">Calculando cuánto pesa…</string>
+    <string name="pdf_size_less">%1$s, %2$d %% menos</string>
+    <string name="pdf_saving">Los archivos pesaban %1$s: %2$d %% menos</string>
+    <plurals name="pdf_chosen">
+        <item quantity="one">%1$d página elegida</item>
+        <item quantity="other">%1$d páginas elegidas</item>
+    </plurals>
+    <plurals name="pdf_create_several">
+        <item quantity="one">Crear %1$d PDF</item>
+        <item quantity="other">Crear %1$d PDF</item>
+    </plurals>
+    <plurals name="pdf_saved_several">
+        <item quantity="one">Se guardó %1$d PDF: %2$s.</item>
+        <item quantity="other">Se guardaron %1$d PDF: %2$s.</item>
+    </plurals>
 </resources>

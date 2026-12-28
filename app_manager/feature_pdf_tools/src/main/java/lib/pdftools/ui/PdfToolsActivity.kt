@@ -30,6 +30,9 @@ class PdfToolsActivity : AppCompatActivity() {
 
     private val target = registerForActivityResult(ActivityResultContracts.CreateDocument(PDF)) { uri -> uri?.let(viewModel::save) }
 
+    // For several new PDFs
+    private val folder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(viewModel::save) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (viewModel.isNew) addGiven(intent)
@@ -50,7 +53,7 @@ class PdfToolsActivity : AppCompatActivity() {
                         PdfToolsScreen(
                             viewModel = viewModel,
                             onAdd = { files.launch(arrayOf(PDF, "image/*")) },
-                            onCreate = { target.launch(getString(R.string.pdf_new_name) + ".pdf") },
+                            onCreate = { count -> if (count > 1) folder.launch(null) else target.launch(getString(R.string.pdf_new_name) + ".pdf") },
                             onOpen = ::openPdf,
                             onSign = { SignPdfActivity.show(this@PdfToolsActivity) },
                             onUnlock = { UnlockPdfActivity.show(this@PdfToolsActivity) }

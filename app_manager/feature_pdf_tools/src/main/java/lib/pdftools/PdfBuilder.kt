@@ -6,19 +6,14 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.util.Matrix
 import lib.pdftools.unlock.PdfUnlocker
 import lib.pdftools.unlock.UnlockResult
 import java.io.File
 import java.io.IOException
-
-internal sealed interface PdfSource {
-    /** The [pages] (from 1) of the PDF [file], each turned to the right by its degrees in [turns]. */
-    class Pages(val file: File, val pages: Set<Int>, val turns: Map<Int, Int> = emptyMap()) : PdfSource
-    /** A picture on a page of its own, turned to the right by [turn] degrees. */
-    class Picture(val file: File, val turn: Int = 0) : PdfSource
-}
 
 internal class ProtectedPdfException : IOException()
 
@@ -56,31 +51,57 @@ internal object PdfBuilder {
         }
     }
 
-    fun build(sources: List<PdfSource>, target: File, temporary: File, quality: Quality = Quality.BALANCED) {
+    /** The [pages] in their order; with a [password], the new PDF only opens with it (AES-256). */
+    fun build(pages: List<PageSource>, target: File, temporary: File, quality: Quality = Quality.BALANCED, password: String = "") {
         // Parts of them are only read when the new one is saved
         val opened = mutableListOf<PDDocument>()
         try {
             PDDocument(memory(temporary)).use { document ->
-                for (source in sources) {
-                    when (source) {
-                        is PdfSource.Pages -> {
-                            val other = open(source.file, temporary).also { opened += it }
-                            other.pages.forEachIndexed { index, page -> source.turns[index + 1]?.let { page.rotation = (page.rotation + it) % 360 } }
-                            for (index in other.numberOfPages - 1 downTo 0) {
-                                if (index + 1 !in source.pages) other.removePage(index)
-                            }
-                            PdfPictures.shrink(other, quality)
-                            // Keeps forms, links and bookmarks too
-                            PDFMergerUtility().appendDocument(document, other)
-                        }
-                        is PdfSource.Picture -> addPicture(document, source, quality)
-                    }
+                // Each file once, for its fonts and pictures to be there once, and then their pages in order
+                val made = HashMap<PageSource, PDPage>()
+                pages.filter { it.file != null && !it.isPicture }.groupBy { it.file!! }.forEach { (file, ofFile) ->
+                    val other = open(file, temporary).also { opened += it }
+                    val inFile = ofFile.sortedBy { it.page }
+                    inFile.forEach { source -> other.getPage(source.page - 1).let { it.rotation = (it.rotation + source.turn) % 360 } }
+                    val used = ofFile.mapTo(mutableSetOf()) { it.page }
+                    for (index in other.numberOfPages - 1 downTo 0) if (index + 1 !in used) other.removePage(index)
+                    PdfPictures.shrink(other, quality)
+                    val before = document.numberOfPages
+                    // Keeps forms, links and bookmarks too
+                    PDFMergerUtility().appendDocument(document, other)
+                    inFile.forEachIndexed { index, source -> made[source] = document.getPage(before + index) }
                 }
+                pages.filter { it.isPicture }.forEach { made[it] = addPicture(document, it, quality) }
+                pages.forEachIndexed { index, source ->
+                    if (source.file == null) made[source] = blank(made, pages, index).also(document::addPage)
+                }
+                order(document, pages.map(made::getValue))
+                if (password.isNotEmpty()) document.protect(
+                    StandardProtectionPolicy(password, password, AccessPermission()).apply {
+                        encryptionKeyLength = 256
+                        isPreferAES = true
+                    }
+                )
                 document.save(target)
             }
         } finally {
             opened.forEach { runCatching { it.close() } }
         }
+    }
+
+    // As large as the page before it, or the one after
+    private fun blank(made: Map<PageSource, PDPage>, pages: List<PageSource>, index: Int): PDPage {
+        val near = pages.take(index).asReversed().firstNotNullOfOrNull { made[it] } ?: pages.drop(index).firstNotNullOfOrNull { made[it] }
+        val size = near?.cropBox ?: PDRectangle.A4
+        val lies = near != null && near.rotation % 180 != 0
+        return PDPage(if (lies) PDRectangle(size.height, size.width) else PDRectangle(size.width, size.height))
+    }
+
+    // The same pages, so what links to them still does
+    private fun order(document: PDDocument, wanted: List<PDPage>) {
+        if (document.pages.toList() == wanted) return
+        wanted.forEach(document.pages::remove)
+        wanted.forEach(document.pages::add)
     }
 
     // In files where they're large, rather than in memory
@@ -101,13 +122,15 @@ internal object PdfBuilder {
         return document
     }
 
-    private fun addPicture(document: PDDocument, source: PdfSource.Picture, quality: Quality) {
-        val image = PdfPictures.of(document, source.file, quality)
-        val place = PicturePlacement.of(image.width, image.height, PdfPictures.degrees(source.file) + source.turn)
+    private fun addPicture(document: PDDocument, source: PageSource, quality: Quality): PDPage {
+        val file = source.file!!
+        val image = PdfPictures.of(document, file, quality)
+        val place = PicturePlacement.of(image.width, image.height, PdfPictures.degrees(file) + source.turn)
         val page = PDPage(PDRectangle(place.paperWidth, place.paperHeight))
         document.addPage(page)
         PDPageContentStream(document, page).use {
             it.drawImage(image, Matrix(place.a, place.b, place.c, place.d, place.e, place.f))
         }
+        return page
     }
 }

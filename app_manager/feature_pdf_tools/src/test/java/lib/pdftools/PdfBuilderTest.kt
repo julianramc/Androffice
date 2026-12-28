@@ -4,8 +4,11 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Rule
@@ -32,15 +35,61 @@ class PdfBuilderTest {
     @Test
     fun `files are joined in order`() {
         val target = File(folder.root, "out.pdf")
-        PdfBuilder.build(listOf(PdfSource.Pages(pdf(30, 40), setOf(1, 2)), PdfSource.Pages(pdf(10), setOf(1))), target, folder.root)
+        val first = pdf(30, 40)
+        PdfBuilder.build(listOf(PageSource(first, 1), PageSource(first, 2), PageSource(pdf(10), 1)), target, folder.root)
         assertEquals(listOf(30, 40, 10), widths(target))
     }
 
     @Test
     fun `only the chosen pages are taken`() {
         val target = File(folder.root, "out.pdf")
-        PdfBuilder.build(listOf(PdfSource.Pages(pdf(10, 20, 30, 40), setOf(2, 4))), target, folder.root)
+        val source = pdf(10, 20, 30, 40)
+        PdfBuilder.build(listOf(PageSource(source, 2), PageSource(source, 4)), target, folder.root)
         assertEquals(listOf(20, 40), widths(target))
+    }
+
+    @Test
+    fun `pages of several files go in any order`() {
+        val target = File(folder.root, "out.pdf")
+        val (first, second) = pdf(10, 20, 30) to pdf(40, 50)
+        val pages = listOf(first to 3, second to 2, first to 1, second to 1, first to 2).map { (file, page) -> PageSource(file, page) }
+        PdfBuilder.build(pages, target, folder.root)
+        assertEquals(listOf(30, 50, 10, 40, 20), widths(target))
+    }
+
+    @Test
+    fun `a link still goes to its page after they change places`() {
+        val source = pdf(10, 20, 30) { document ->
+            val link = PDAnnotationLink().apply { destination = PDPageFitDestination().also { it.page = document.getPage(2) } }
+            document.getPage(0).annotations = listOf(link)
+        }
+        val target = File(folder.root, "out.pdf")
+        PdfBuilder.build(listOf(3, 2, 1).map { PageSource(source, it) }, target, folder.root)
+        PDDocument.load(target).use { document ->
+            val link = document.getPage(2).annotations.single() as PDAnnotationLink
+            assertEquals(0, (link.destination as PDPageFitDestination).retrievePageNumber())
+        }
+    }
+
+    @Test
+    fun `a blank page is as large as the one before it`() {
+        val target = File(folder.root, "out.pdf")
+        val source = pdf(10, 20)
+        PdfBuilder.build(listOf(PageSource(null, 0), PageSource(source, 1), PageSource(source, 2, turn = 90), PageSource(null, 0)), target, folder.root)
+        // The last one lies as the page before it
+        assertEquals(listOf(10, 10, 20, 100), widths(target))
+    }
+
+    @Test
+    fun `the new one opens with its password only`() {
+        val target = File(folder.root, "out.pdf")
+        PdfBuilder.build(listOf(PageSource(pdf(10), 1)), target, folder.root, password = "clave ñ 9")
+        assertThrows(InvalidPasswordException::class.java) { PDDocument.load(target) }
+        PDDocument.load(target, "clave ñ 9").use { document ->
+            assertEquals(256, document.encryption.length)
+            assertEquals(5, document.encryption.version)
+            assertEquals(1, document.numberOfPages)
+        }
     }
 
     @Test
@@ -58,7 +107,7 @@ class PdfBuilderTest {
     fun `pages are turned, on top of how they were`() {
         val source = pdf(10, 20, 30) { it.getPage(1).rotation = 270 }
         val target = File(folder.root, "out.pdf")
-        PdfBuilder.build(listOf(PdfSource.Pages(source, setOf(1, 2, 3), mapOf(1 to 90, 2 to 180))), target, folder.root)
+        PdfBuilder.build(listOf(PageSource(source, 1, 90), PageSource(source, 2, 180), PageSource(source, 3)), target, folder.root)
         assertEquals(listOf(90, 90, 0), turns(target))
     }
 
@@ -71,7 +120,7 @@ class PdfBuilderTest {
     fun `a photo goes in as it is, without its data`() {
         val target = File(folder.root, "out.pdf")
         val photo = folder.newFile().apply { writeBytes(jpeg) }
-        PdfBuilder.build(listOf(PdfSource.Picture(photo, 90)), target, folder.root, Quality.ORIGINAL)
+        PdfBuilder.build(listOf(PageSource(photo, 1, 90, isPicture = true)), target, folder.root, Quality.ORIGINAL)
         PDDocument.load(target).use { document ->
             val page = document.getPage(0)
             // Turned, it stands
@@ -107,7 +156,7 @@ class PdfBuilderTest {
         assertEquals(null, PdfBuilder.unlock(file, "abc", folder.root))
         assertEquals(2, PdfBuilder.pageCount(file, folder.root))
         val target = File(folder.root, "out.pdf")
-        PdfBuilder.build(listOf(PdfSource.Pages(file, setOf(2))), target, folder.root)
+        PdfBuilder.build(listOf(PageSource(file, 2)), target, folder.root)
         assertEquals(listOf(20), widths(target))
     }
 
