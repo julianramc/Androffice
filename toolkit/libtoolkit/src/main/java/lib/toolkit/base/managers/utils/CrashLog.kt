@@ -65,6 +65,12 @@ object CrashLog {
     @JvmStatic
     fun note(error: Throwable) = note(stackTrace(error).lineSequence().take(8).joinToString("\n"))
 
+    /** Something the app had to be ended for, though it didn't crash: offered as crashes are. */
+    @JvmStatic
+    fun report(title: String, details: String) {
+        runCatching { write("$title at ${format(System.currentTimeMillis())}", details) }.onFailure { Log.w(TAG, "can't write the report", it) }
+    }
+
     /** Reports not sent or discarded yet, the newest first. */
     fun reports(): List<File> =
         directory?.listFiles { file -> file.name.endsWith(".txt") }.orEmpty().sortedByDescending { it.name }
