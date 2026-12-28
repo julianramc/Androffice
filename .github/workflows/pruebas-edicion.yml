@@ -126,6 +126,14 @@ jobs:
           path: build/out
           run-id: ${{ env.RUN }}
           github-token: ${{ github.token }}
+      - run: echo "NEW=$(cat .github/pruebas-apk-nuevo.txt 2>/dev/null)" >>"$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        if: env.NEW != ''
+        with:
+          name: apk
+          path: build/nuevo
+          run-id: ${{ env.NEW }}
+          github-token: ${{ github.token }}
       - name: KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
