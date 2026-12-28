@@ -12,18 +12,6 @@ add() {
     # The list again, or the password's dialog over it
     wait_for 'text="(Add PDFs or photos|Enter the password)"' 60
 }
-# How far down the first node with the attribute is
-top() { center "$1" | cut -d ' ' -f 2; }
-# Taps the button in the part of the list that belongs to a file
-tap_of() {
-    from=$(top "text=\"$1\"")
-    button=$2
-    set -- $(screen | grep -F "text=\"$button\"" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -d 'bounds="[' | tr ']' ' ' |
-        awk -F'[ ,]' -v from="$from" '($2+$4)/2 > from {print int(($1+$3)/2), int(($2+$4)/2); exit}')
-    [ $# -eq 2 ] && adb shell input tap "$1" "$2" || fail "not on screen: $button of a file"
-    sleep 1
-}
-
 add photo.jpg
 expect 'text="Photo, on a page of its own"'
 add locked.pdf
@@ -44,18 +32,36 @@ tap_text "Open"
 wait_for 'text="2 pages"' 20
 screen | grep -q 'text="It has a password"' && fail "it's still locked"
 
-# The PDF goes first, and the photo turns
-tap_of locked.pdf "Move up"
-[ "$(top 'text="locked.pdf"')" -lt "$(top 'text="photo.jpg"')" ] || fail "the order didn't change"
-tap_of locked.pdf "See pages"
+# Every page is on the table: the photo and the two of the PDF
+expect 'content-desc="Page 1 of photo.jpg"'
+expect 'content-desc="Page 2 of locked.pdf"'
+# Presses the page and takes it to the place of another one, a little beyond its middle
+drag_page() {
+    set -- $(center "content-desc=\"$1") $(center "content-desc=\"$2")
+    [ $# -eq 4 ] || { fail "not on screen: a page to drag"; return; }
+    adb shell "input motionevent DOWN $1 $2; sleep 1; for i in 1 2 3 4 5 6; do input motionevent MOVE \$(($1 + ($3 - $1) * i / 6)) \$(($2 + ($4 - $2) * i / 6)); done; sleep 1; input motionevent UP $3 $4"
+    sleep 2
+}
+across() { center "content-desc=\"$1" | cut -d ' ' -f 1; }
+drag_page "Page 1 of photo.jpg" "Page 2 of locked.pdf"
+shot pdf-tools-dragged
+[ "$(across "Page 1 of locked.pdf")" -lt "$(across "Page 1 of photo.jpg")" ] || fail "the photo wasn't moved after the PDF's pages"
+tap_text "Undo"
+[ "$(across "Page 1 of photo.jpg")" -lt "$(across "Page 1 of locked.pdf")" ] || fail "undoing doesn't bring the photo back"
+drag_page "Page 1 of photo.jpg" "Page 2 of locked.pdf"
+
+# The first page goes, the photo turns, and there's a blank page at the end
+tap_desc "Page 1 of locked.pdf"
+wait_for 'text="1 page chosen"' 10
+shot pdf-tools-chosen
+tap_text "Take out"
 sleep 1
-expect 'content-desc="Page 1, included"'
-tap_desc "Page 1, included"
+screen | grep -q 'content-desc="Page 1 of locked.pdf"' && fail "the page is still there"
+tap_desc "Page 1 of photo.jpg"
+tap_text "Turn"
+tap_text "Blank page"
 sleep 1
-expect 'content-desc="Page 1, left out"'
-tap_of locked.pdf "Hide pages"
-expect 'text="2"'
-tap_of photo.jpg "Turn"
+expect 'content-desc="Blank page"'
 shot pdf-tools-list
 
 # Saves it in the Downloads folder, and takes it from there
@@ -70,8 +76,10 @@ create() {
 }
 quality() {
     tap_node "text=\"Quality: "
-    sleep 1
-    shot "pdf-tools-quality"
+    # What it takes with each is tried while the menu is open
+    wait_for 'text="[0-9.,]+.[kMG]?B(, [0-9]+% less)?"' 60
+    screen | grep -q "Working out its size" && sleep 10
+    shot "pdf-tools-quality-$1"
     tap_text "$1"
     sleep 1
 }
@@ -79,7 +87,7 @@ quality() {
 count() { grep -a -o -E "$2" "$OUT/pdf-tools-$1.pdf" | wc -l; }
 
 create balanced
-[ "$(count balanced '/Type ?/Page\b')" -eq 2 ] || fail "it has $(count balanced '/Type ?/Page\b') pages"
+[ "$(count balanced '/Type ?/Page\b')" -eq 3 ] || fail "it has $(count balanced '/Type ?/Page\b') pages"
 [ "$(count balanced '/Width 2338')" -eq 1 ] || fail "the photo isn't of the quality chosen: $(grep -a -o '/Width [0-9]*' "$OUT/pdf-tools-balanced.pdf")"
 [ "$(count balanced '/Encrypt')" -eq 0 ] || fail "it needs a password"
 quality "Light"
@@ -89,6 +97,33 @@ quality "Original"
 create original
 [ "$(count original '/Width 4000')" -eq 1 ] || fail "the photo isn't the original"
 [ "$(count original 'Exif|Camera of a test')" -eq 0 ] || fail "the photo tells where it was taken"
+# With a password, which it needs to open
+tap_text "Add a password"
+sleep 1
+tap_text "Password"
+adb shell input text "s3cret"
+tap_text "The password again"
+adb shell input text "s3cret"
+shot pdf-tools-protect
+tap_text "Use it"
+sleep 1
+expect 'text="With a password"'
+create protected
+[ "$(count protected '/Encrypt')" -ge 1 ] || fail "it has no password"
+[ "$(count protected '/AESV3')" -ge 1 ] || fail "it isn't AES-256: $(grep -a -o '/CFM[ /A-Za-z0-9]*' "$OUT/pdf-tools-protected.pdf")"
+tap_text "With a password"
+sleep 1
+tap_text "Remove password"
+create open
+[ "$(count open '/Encrypt')" -eq 0 ] || fail "it still has a password"
+# Split in two: each has its band
+tap_desc "Page 1 of photo.jpg"
+tap_text "Split here"
+sleep 1
+expect 'text="Create 2 PDFs"'
+expect 'content-desc="Page 1 of photo.jpg. PDF 2"'
+shot pdf-tools-split
+tap_text "Undo"
 ls -l "$OUT"/pdf-tools-*.pdf
 tap_text "Open"
 sleep 8
