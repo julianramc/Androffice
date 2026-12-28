@@ -3,6 +3,8 @@
 # The left or top of a node: left 'text="Home"'
 left() { screen | grep -oE "$1[^>]*bounds=\"\[[0-9]+,[0-9]+\]" | head -1 | grep -oE '[0-9]+,[0-9]+\]$' | cut -d , -f 1; }
 top() { screen | grep -oE "$1[^>]*bounds=\"\[[0-9]+,[0-9]+\]" | head -1 | grep -oE '[0-9]+,[0-9]+\]$' | tr -d ']' | cut -d , -f 2; }
+# The panel's button; the first one with this name closes the document
+close_panel() { adb shell input tap $(screen | grep -F 'content-desc="Close"' | tail -1 | center_of); }
 tablet() {
     adb shell wm size "$1" > /dev/null
     adb shell wm density "$2" > /dev/null
@@ -54,7 +56,7 @@ shot wide-screens-wider
 [ "$after" -lt $((before - 60)) ] || fail "the panel isn't wider: $before, $after"
 editor_shown || fail "the editor closed"
 # As wide the next time, and a tap gives it its first width
-tap_desc "Close"
+close_panel
 sleep 1
 screen | grep -q 'content-desc="Width of the panel"' && fail "the divider stays with no panel"
 shot wide-screens-closed
@@ -63,7 +65,7 @@ wait_for 'content-desc="Width of the panel"' 20
 again=$(center 'content-desc="Width of the panel"')
 [ -n "$again" ] || { phone_again; fail "the divider didn't come back"; return; }
 [ $((${again%% *} - after)) -lt 5 ] && [ $((after - ${again%% *})) -lt 5 ] || fail "the width wasn't kept: $after, $again"
-tap_desc "Close"
+close_panel
 
 phone_again
 adb shell am force-stop $PACKAGE
