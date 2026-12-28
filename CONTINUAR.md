@@ -133,8 +133,9 @@ búsqueda, la elección del modelo y los errores: ver "Fase 7, IA: cómo quedó"
    verifica tamaño y SHA-256, y solo entonces renombra. Borrar, cancelar, aviso de Wi-Fi y de espacio libre.
 2. `DocumentChunks`: parte el texto para que quepa en el modelo. `Prompts`: resumir, preguntar, corregir, traducir.
    Documentos largos: resumir por partes y luego resumir los resúmenes; para preguntas, elegir las partes con más palabras en común.
-3. `AssistantActivity`, en el proceso aparte `android:process=":ai"`: si el modelo agota la memoria, el editor y los cambios
-   sin guardar no se caen. El texto llega en un archivo de la caché (no en el Intent: límite de 1 MB) y vuelve como resultado.
+3. `AssistantActivity`: la pantalla del asistente. Desde la fase 7 el modelo trabaja en `ModelService`, en el proceso aparte `:ai`:
+   si agota la memoria, el editor y los cambios sin guardar no se caen. El texto llega en un archivo de la caché (no en el Intent:
+   límite de 1 MB) y vuelve como resultado.
 4. `ModelsActivity`: administrador de modelos, desde Ajustes > IA local y desde el asistente si no hay modelo.
 5. Editor: opción "Asistente IA" en el menú ⋮. Envía la selección, o todo el documento si no hay; al volver, inserta con `paste()`
    solo si el usuario tocó "Insertar" y el documento se está editando.
@@ -473,21 +474,26 @@ Sigue con `tasks-genai:0.10.35`: Google ya no le agrega funciones, pero su reemp
    las clases de Android no lo abren. Si el archivo es uno de los dos modelos de la app, queda como descargado.
 3. La primera vez que se usa un modelo, MediaPipe deja en `cache/` un archivo `<modelo>.xnnpack_cache_…` casi tan grande como él. Por
    eso se pide el doble de espacio, y al eliminar un modelo se borra también ese archivo.
-4. Los ajustes están en `files/ai.properties` (`AiSettings.kt`), que se lee cada vez: la app y el asistente son procesos
+4. Los ajustes están en `files/ai.properties` (`AiSettings.kt`), que se lee cada vez: la app y el modelo son procesos
    distintos y las preferencias de Android no se comparten entre procesos.
+5. El modelo trabaja en `ModelService` (proceso `:ai`), y la pantalla le habla con `ModelLink`. **No volver a poner una pantalla en
+   ese proceso:** si un proceso muere por un fallo nativo, Android cierra su actividad y también la que se ve detrás, o sea el
+   editor con lo que no se ha guardado. Así era desde la fase 2 y se corrigió aquí. El texto del documento va por una tubería, y la
+   respuesta vuelve en pedazos (`GrowingText.kt`), porque un mensaje entre procesos no pasa de 1 MB.
 
 **GPU** (`model/Gpu.kt`, puro y con pruebas; `GpuTrialProvider.kt`)
 
 1. Apagada al principio. Al encenderla se prueba cada modelo una vez, en el proceso `:gpu`: en algunos celulares el controlador
    cierra el proceso (en el emulador, sin OpenCL, MediaPipe lo cierra de golpe, sin excepción) o el modelo escribe disparates. La prueba lee un texto corto y su respuesta se revisa; el mismo trabajo se
    mide en el procesador. Se usa la GPU solo si acierta y es más rápida. La pantalla dice los dos tiempos.
-2. Si aun así falla al trabajar, `FallbackGenerator` repite lo pedido en el procesador y anota que ese modelo no va en la GPU. Si se
-   cierra el asistente, lo anota al abrirlo otra vez. Una actualización del celular borra esa nota y se prueba de nuevo.
+2. Si aun así falla al trabajar, `FallbackGenerator` repite lo pedido en el procesador y anota que ese modelo no va en la GPU. Si la
+   GPU cierra el proceso del modelo, `withProcessor` hace lo mismo en uno nuevo. Una actualización del celular borra esa nota y se
+   prueba de nuevo.
 
 **Errores y privacidad**
 
-1. `AssistantError` distingue memoria, celular lleno, modelo ausente, modelo dañado y documento sin texto. `Closing` dice, al abrir
-   otra vez, por qué se cerró solo el asistente (Android 11 o más guarda el motivo).
+1. `AssistantError` distingue memoria, celular lleno, modelo ausente, modelo dañado, documento sin texto y un modelo que se cerró
+   solo (Android 11 o más dice por qué murió un proceso). El asistente sigue abierto y lo explica en el momento.
 2. `HandedText`: el texto del documento se borra al cerrar el asistente, o cuando el editor lee lo que va a insertar. El editor borra
    además lo que haya quedado de un cierre inesperado.
 
@@ -500,10 +506,10 @@ Sigue con `tasks-genai:0.10.35`: Google ya no le agrega funciones, pero su reemp
 **En el PC**, igual que en la voz: bajar la rama `fase-7-ia` de la raíz y, en `documents-app-android` y `editors-android`, `git fetch`
 de su rama nueva y `git checkout` del commit que fija la raíz. No usar `git submodule update` (regla 9).
 
-**Pruebas:** de lógica, 97 en `feature_local_ai`. En pantalla, con modelos de verdad que la prueba baja de Hugging Face y sin GPU:
+**Pruebas:** de lógica, 100 en `feature_local_ai` y 2 en `libtoolkit` (`ModelProcesses`: la muerte de esos procesos no sale como un cierre de la app). En pantalla, con modelos de verdad que la prueba baja de Hugging Face y sin GPU:
 `ai-models.sh` (cargar un `.task` desde Descargas, rechazar otro archivo, y la GPU que falla sin cerrar la app) y `ai-assistant.sh`
-(corregir una selección, descartar un cambio, reemplazar, traducir, preguntar, el texto que se borra, un cierre a la mitad y un
-modelo dañado). El camino de una GPU que sí sirve se probó aparte, con una compilación de ensayo en la que el procesador hace de
+(corregir una selección, descartar un cambio, reemplazar, traducir, preguntar, el texto que se borra, el proceso del modelo que
+muere a la mitad y un modelo dañado). El camino de una GPU que sí sirve se probó aparte, con una compilación de ensayo en la que el procesador hace de
 GPU (rama `pruebas/ia-gpu-simulada`, que no se integra).
 
 **Límites:**
