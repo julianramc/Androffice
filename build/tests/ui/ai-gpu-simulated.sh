@@ -35,14 +35,12 @@ adb shell "sed -i 's/=failed|/=works 100 200|/' $FILES_DIR/ai.properties; cat $F
 simulate die
 assistant
 tap_text "Summarize"
-sleep 40
-shot ai-gpu-died
-editor_shown || fail "the editor closed with the assistant"
-assistant
-wait_for 'while it was using the GPU' 10
-shot ai-gpu-closed
-adb logcat -d -s Assistant | tail; adb shell cat $FILES_DIR/ai.properties
-tap_text "Summarize"
 wait_for 'on the processor' 300
+shot ai-gpu-died
+adb logcat -d -s Assistant | tail; adb shell cat $FILES_DIR/ai.properties
+adb shell grep -q "=failed" $FILES_DIR/ai.properties || fail "the GPU isn't known to fail"
+adb shell input keyevent BACK
+sleep 2
+editor_shown || fail "the editor closed with the model"
 adb logcat -c
 clear_models

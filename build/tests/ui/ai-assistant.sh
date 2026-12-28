@@ -72,16 +72,25 @@ wait_for 'on the processor' 300
 shot ai-assistant-answer
 expect 'access'
 
-# The process ends while it works: the editor stays, and the assistant tells it the next time
+# The process with the model ends while it works, as if by the system or by itself: only that is told
+model_dies() {
+    tap_text "Summarize"
+    sleep 4
+    adb shell "kill -$1 \$(pidof $PACKAGE:ai)"
+    wait_for "$2" 20
+    screen | grep -q 'text="Model: Light"' || fail "the assistant closed with the model"
+}
+model_dies 9 'text="There does not seem to be enough free memory'
+shot ai-assistant-killed
+model_dies SEGV 'text="The model closed by itself'
+shot ai-assistant-crashed
+# And the next time it works as before
 tap_text "Summarize"
-sleep 4
-adb shell "kill -9 \$(pidof $PACKAGE:ai)"
-sleep 3
-editor_shown || fail "the editor closed with the assistant"
-adb shell ls $HANDED 2> /dev/null | grep -q assistant && fail "the text stays after the assistant died"
+wait_for 'on the processor' 300
+adb shell input keyevent BACK
+sleep 2
+editor_shown || fail "the editor closed with the model"
 assistant
-wait_for 'text="The assistant closed the last time, probably because' 10
-shot ai-assistant-closed
 
 # A damaged model
 adb shell "dd if=/dev/zero of=\"$MODELS_DIR/$(basename "$MODEL")\" bs=1M count=20 conv=notrunc" > /dev/null 2>&1
