@@ -384,6 +384,25 @@ AscCommon.CNativeGraphics.prototype.SetBaseTransform = function (matrix) {
 	};
 })(AscCommon.CNativeGraphics.prototype);
 
+// A cropped picture (srcRect) that is also stretched over its frame, as Word writes all of them:
+// for core's graphics sdkjs gives the place of the whole picture and then the frame's instead, and
+// the whole picture shows, squeezed. Stretching over all of the frame is what it does without it.
+(function (drawer) {
+	var fillStroke = drawer.drawFillStroke;
+	function isWhole(rect) { return !rect.l && !rect.t && rect.r === 100 && rect.b === 100; }
+	drawer.drawFillStroke = function () {
+		var fill = this.bIsTexture && this.UniFill ? this.UniFill.fill : null, stretch = fill && fill.stretch;
+		if (!fill || !fill.srcRect || !stretch || !stretch.fillRect || !isWhole(stretch.fillRect))
+			return fillStroke.apply(this, arguments);
+		fill.stretch = null;
+		try {
+			return fillStroke.apply(this, arguments);
+		} finally {
+			fill.stretch = stretch;
+		}
+	};
+})(AscCommon.CShapeDrawer.prototype);
+
 // A picture the app copied into the document's images directory, as if loaded: sdkjs' image
 // loader would load it in a browser
 function preloadImage(api, name, width, height) {
@@ -2239,6 +2258,13 @@ window["eoStartEngine"] = function () {
 		return controller && controller.getParagraphTextPr ? controller.getParagraphTextPr() || null : null;
 	}
 
+	// The last change in the history, null for none; the one the state is known for
+	function lastChange() {
+		var history = AscCommon.History;
+		return history.Index >= 0 ? history.Points[history.Index] : null;
+	}
+	var knownChange = lastChange();
+
 	// State as JSON; pages to draw again and layout changes are reported once
 	engine["getState"] = function () {
 		updateSelection();
@@ -2247,6 +2273,12 @@ window["eoStartEngine"] = function () {
 			state["interface"]["Bold"] = !!textPr.Bold;
 			state["interface"]["Italic"] = !!textPr.Italic;
 			state["interface"]["Underline"] = !!textPr.Underline;
+		}
+		// Some of sdkjs' actions end without saying that something changed (a bookmark, the crop of a
+		// picture): it would be lost when the document is closed
+		if (lastChange() !== knownChange) {
+			knownChange = lastChange();
+			logicDocument.Document_UpdateUndoRedoState();
 		}
 		// A new password (Document::SetPassword) is saved like a change
 		state["modified"] = api.isDocumentModified() || !!engine["passwordChanged"];
@@ -2595,6 +2627,7 @@ window["eoStartEngine"] = function () {
 		// savesCopy: what is written is a copy, the document itself still isn't saved
 		if (success && !engine["savesCopy"]) {
 			api.SetUnchangedDocument();
+			knownChange = lastChange();
 			engine["passwordChanged"] = false;
 		}
 	};
