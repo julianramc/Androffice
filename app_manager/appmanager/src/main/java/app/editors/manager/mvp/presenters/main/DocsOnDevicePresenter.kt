@@ -90,6 +90,15 @@ class DocsOnDevicePresenter : DocsBasePresenter<DocsOnDeviceView, LocalFileProvi
         }
     }
 
+    /** A document in the app's folder, whatever folder is shown, that opens at once. */
+    fun createNote(title: String) {
+        val folder = File(LocalContentTools.getDir(context)).apply { mkdirs() }
+        disposable.add(
+            fileProvider.createFile(folderId = folder.path, title = title)
+                .subscribe({ openFile(it, EditType.Edit(false), true) }, ::fetchError)
+        )
+    }
+
     override fun getNextList() {
         // Stub to local
     }

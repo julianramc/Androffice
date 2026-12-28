@@ -41,6 +41,7 @@ import lib.search.ui.SearchActivity
 import lib.toolkit.base.managers.utils.ActivitiesUtils
 import lib.toolkit.base.managers.utils.ContentResolverUtils
 import lib.toolkit.base.managers.utils.EditType
+import lib.toolkit.base.managers.utils.EditorsContract
 import lib.toolkit.base.managers.utils.FolderChooser
 import lib.toolkit.base.managers.utils.RequestPermissions
 import lib.toolkit.base.managers.utils.UiUtils
@@ -48,6 +49,7 @@ import lib.toolkit.base.managers.utils.launchAfterResume
 import lib.toolkit.base.ui.dialogs.common.CommonDialog.Dialogs
 import moxy.presenter.InjectPresenter
 import java.util.Locale
+import lib.home.noteName
 import lib.home.ui.LabelViews
 
 class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonFragment {
@@ -301,7 +303,9 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
         val bundle = requireActivity().intent?.extras
         if (savedInstanceState == null && bundle != null && bundle.containsKey(KEY_SHORTCUT)) {
             when (bundle.getString(KEY_SHORTCUT)) {
-                LocalContentTools.DOCX_EXTENSION -> {
+                LocalContentTools.DOCX_EXTENSION -> if (bundle.getBoolean(EditorsContract.KEY_DICTATE)) {
+                    presenter.createNote(noteName(getString(lib.home.R.string.home_dictated_note)))
+                } else {
                     onActionButtonClick(ActionBottomDialog.Buttons.DOC)
                 }
 
