@@ -177,7 +177,10 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_skip_next.xml",
     "libresources/src/main/res/drawable/ic_editor_voice.xml",
     "libresources/src/main/res/drawable/ic_editor_up.xml",
-    "libresources/src/main/res/drawable/ic_editor_bolt.xml"
+    "libresources/src/main/res/drawable/ic_editor_bolt.xml",
+    "libresources/src/main/res/drawable/ic_editor_delete.xml",
+    "libresources/src/main/res/drawable/ic_editor_to_front.xml",
+    "libresources/src/main/res/drawable/ic_editor_to_back.xml"
 ]
 SPDX-FileCopyrightText = "Google LLC"
 SPDX-License-Identifier = "Apache-2.0"

@@ -118,8 +118,10 @@ import lib.editors.gbase.ui.speech.SheetSpeech
 import lib.editors.gbase.ui.speech.SpeechSource
 import lib.editors.gbase.ui.views.BadgeButton
 import lib.editors.gbase.ui.views.DocumentView
+import lib.editors.gbase.ui.views.EditorColumn
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.TopButtons
+import lib.editors.gbase.toolbar.toolContext
 import lib.editors.gbase.topbar.renamed
 import lib.editors.gbase.ribbon.Ribbon
 import lib.editors.gbase.ribbon.RibbonFormat
@@ -418,6 +420,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         TEXT_TOOLS.forEach { Accessibility.toggle(findViewById(it)) }
         val root = findViewById<ViewGroup>(R.id.editorRoot)
         root.addView(linkBar, root.indexOfChild(findViewById(R.id.editorToolbar)))
+
+        // The document goes on under the toolbar, and its end above it
+        if (!isSpreadsheet) findViewById<EditorColumn>(R.id.editorRoot).onCovered = { documentView.covered = it }
 
         // Room for the system bars and the keyboard (the toolbar stays above it). The window
         // is laid out edge to edge, so the keyboard's size arrives as insets.
@@ -1556,6 +1561,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         // In a table (also one on a slide, which is a drawing): the table's and its text's settings
         val inTable = state.structure?.inTable == true
         formatsDrawings = if (isPdfEditor) state.pdf?.drawing == true else isEditable() && !fillsForms() && drawingSelected && !inTable
+        adaptTools(state)
         // Pages laid out as the view shows them before going to a place
         updateMobileView(state)
         // A link or an entry of the contents was followed; the place kept in mobile view
@@ -2143,6 +2149,25 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }.checked(rulerChosen)
     }
 
+    // The tools of what is selected, in the floating toolbar
+    private val toolbarUi by lazy {
+        val host = object : ToolbarUi.Host {
+            override val find get() = if (searchBar == null) null else ({ showSearch(); Unit })
+            override val readAloud get() = if (canReadAloud) ({ this@BaseEditorActivity.readAloud.start() }) else null
+            override val pageColors get() = if (isSpreadsheet) null else ::choosePageColors
+            override val assistant get() = if (assistantIntent == null) null else ::showAssistant
+        }
+        ToolbarUi(this, host) { command -> edit(command = command) }
+    }
+
+    private fun adaptTools(state: EditorState?) {
+        val context = toolContext(
+            editing, isPdfEditor, drawing = state?.drawings?.any { !it.tracking } == true, inTable = state?.structure?.inTable == true,
+            inText = state?.cursor != null
+        )
+        toolbarUi.show(context, isChart = state?.chart != null)
+    }
+
     // Which of the two shows; again after another width, and when editing or the pens start or end
     private fun adaptToolbar() {
         val toolbar = findViewById<View?>(R.id.editorToolbar) ?: return
@@ -2672,6 +2697,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun showToolbar(editable: Boolean) {
         findViewById<View>(R.id.editorTopBar).isVisible = true
         findViewById<View>(R.id.editorToolbar).isVisible = true
+        toolbarUi.show(null)
         if (!editable) {
             // The editing buttons come back when editing starts
             for (buttons in listOf<ViewGroup>(findViewById(R.id.editorTopButtons), findViewById(R.id.editorToolButtons))) {
@@ -2687,6 +2713,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             hiddenTools.forEach { it.isVisible = true }
             hiddenTools.clear()
         }
+        adaptTools(appliedState)
     }
 
     private fun addSearchBar(target: SearchBar.Target) {

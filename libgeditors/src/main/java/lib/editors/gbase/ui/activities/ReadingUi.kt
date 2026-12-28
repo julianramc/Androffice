@@ -111,7 +111,11 @@ internal class ReadingUi(
     private fun place(part: Float) {
         seen = part
         topBar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = -(topBar.height * (1 - part)).roundToInt() }
-        toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = -(toolbar.height * (1 - part)).roundToInt() }
+        // Over the document it only moves away; elsewhere it leaves its room too
+        val hidden = (toolbar.height * (1 - part)).roundToInt()
+        val floats = documentView.covered > 0
+        toolbar.translationY = if (floats) hidden.toFloat() else 0f
+        toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = if (floats) 0 else -hidden }
     }
 
     // ---------------------------------------------------------------------------------
@@ -152,7 +156,7 @@ internal class ReadingUi(
             if (current != shownPage && shownPage >= 0) pill.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
         shownPage = current
-        pill.translationY = documentView.scrollFraction * (documentView.height - pill.height).coerceAtLeast(0)
+        pill.translationY = documentView.scrollFraction * (documentView.seenHeight - pill.height).coerceAtLeast(0)
     }
 
     private fun drag(event: MotionEvent): Boolean {
@@ -170,7 +174,7 @@ internal class ReadingUi(
             }
             MotionEvent.ACTION_MOVE -> {
                 // The finger's place in the view, not in the pill, which follows it
-                val room = documentView.height - pill.height
+                val room = documentView.seenHeight - pill.height
                 if (room > 0) documentView.scrollFraction = ((pill.translationY + event.y - pill.height / 2f) / room).coerceIn(0f, 1f)
                 placePill()
             }

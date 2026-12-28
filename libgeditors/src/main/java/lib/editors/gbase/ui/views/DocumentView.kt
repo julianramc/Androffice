@@ -727,7 +727,7 @@ class DocumentView @JvmOverloads constructor(
 
     /** The text cursor is on the screen. */
     val isCursorSeen: Boolean
-        get() = editorState?.cursor?.takeIf { it.page in pageSizes.indices }?.let { screenY(it.page, it.y2) > 0 && screenY(it.page, it.y1) < height } == true
+        get() = editorState?.cursor?.takeIf { it.page in pageSizes.indices }?.let { screenY(it.page, it.y2) > 0 && screenY(it.page, it.y1) < seenHeight } == true
 
     // Read aloud: the sentence and the word in it
     private var spoken: List<SelectionArea> = emptyList()
@@ -761,7 +761,7 @@ class DocumentView @JvmOverloads constructor(
         if (area.page !in pageSizes.indices) return false
         val ys = (0 until 4).map { screenY(area.page, area.points[2 * it + 1]) }
         val xs = (0 until 4).map { screenX(area.page, area.points[2 * it]) }
-        return ys.min() >= margin && ys.max() <= height - margin && xs.max() > 0 && xs.min() < width
+        return ys.min() >= margin && ys.max() <= seenHeight - margin && xs.max() > 0 && xs.min() < width
     }
 
     /** Scrolls to the top of [page], or to [yMm] from it. */
@@ -776,7 +776,7 @@ class DocumentView @JvmOverloads constructor(
     private fun showPage(page: Int) {
         val top = pageTop(page)
         val bottom = top + pageHeights[page] * zoom
-        if (top >= 0 && bottom <= height) return
+        if (top >= 0 && bottom <= seenHeight) return
         scrollTo(scrollPosX, pageTops[page] * zoom - pageMargin)
         requestDetails()
     }
@@ -820,7 +820,7 @@ class DocumentView @JvmOverloads constructor(
         val margin = 96 * density
         var dx = 0f
         var dy = 0f
-        if (ys.max() > height - margin) dy = ys.max() - (height - margin) else if (ys.min() < margin) dy = ys.min() - margin
+        if (ys.max() > seenHeight - margin) dy = ys.max() - (seenHeight - margin) else if (ys.min() < margin) dy = ys.min() - margin
         if (xs.max() > width - margin / 2) dx = xs.max() - (width - margin / 2) else if (xs.min() < margin / 2) dx = xs.min() - margin / 2
         if (dx != 0f || dy != 0f) {
             scrollTo(scrollPosX + dx, scrollPosY + dy)
@@ -837,7 +837,7 @@ class DocumentView @JvmOverloads constructor(
         val margin = 48 * density
         var dx = 0f
         var dy = 0f
-        if (bottom > height - margin) dy = bottom - (height - margin) else if (top < margin) dy = top - margin
+        if (bottom > seenHeight - margin) dy = bottom - (seenHeight - margin) else if (top < margin) dy = top - margin
         if (x > width - margin) dx = x - (width - margin) else if (x < margin) dx = x - margin
         if (dx != 0f || dy != 0f) {
             scrollTo(scrollPosX + dx, scrollPosY + dy)
@@ -1039,7 +1039,7 @@ class DocumentView @JvmOverloads constructor(
     private fun scrollAtEdges(event: MotionEvent) {
         val edge = 32 * density
         val dy = when {
-            event.y > height - edge -> 16 * density
+            event.y > seenHeight - edge -> 16 * density
             event.y < edge -> -16 * density
             else -> 0f
         }
@@ -1431,7 +1431,19 @@ class DocumentView @JvmOverloads constructor(
 
     private fun maxScrollX() = max(0f, width * zoom - width)
 
-    private fun maxScrollY() = max(0f, contentHeight * zoom - height)
+    private fun maxScrollY() = max(0f, contentHeight * zoom - seenHeight)
+
+    /** What something floats over at the view's end: the document's end scrolls above it. */
+    var covered = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            scrollTo(scrollPosX, scrollPosY)
+            invalidate()
+        }
+
+    /** The height with nothing over it. */
+    val seenHeight: Int get() = height - covered
 
     // Room below the document's end, so that a comment near it can be shown in the upper half
     // (see reveal); it goes as the view scrolls back up
@@ -1548,7 +1560,7 @@ class DocumentView @JvmOverloads constructor(
             return true
         }
         val line = 48 * density
-        val page = height - 2 * line
+        val page = seenHeight - 2 * line
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> scrollByHand(scrollPosX, scrollPosY - line)
             KeyEvent.KEYCODE_DPAD_DOWN -> scrollByHand(scrollPosX, scrollPosY + line)
@@ -1700,7 +1712,7 @@ class DocumentView @JvmOverloads constructor(
     }
 
     override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean {
-        val step = height - 96 * density
+        val step = seenHeight - 96 * density
         val dy = when (action) {
             android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> step
             android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> -step

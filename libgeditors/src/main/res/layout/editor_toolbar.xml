@@ -1,71 +1,135 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Toolbar of all editors at the bottom: the tools for the document (the file's are in the
-     top bar); buttons that don't apply are hidden -->
-<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Toolbar of all editors, a capsule that floats at the bottom: the tools for what is selected in
+     the document (the file's are in the top bar); buttons that don't apply are hidden. The
+     assistant's is always at its end -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/editorToolbar"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/editors_bar"
-    android:elevation="4dp"
-    android:fillViewport="true"
-    android:scrollbars="none"
+    android:clipToPadding="false"
+    android:paddingHorizontal="12dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="10dp"
     android:visibility="gone">
 
-    <!-- Centered while all buttons fit -->
     <LinearLayout
-        android:id="@+id/editorToolButtons"
+        android:id="@+id/editorCapsule"
         android:layout_width="wrap_content"
         android:layout_height="48dp"
-        android:gravity="center_horizontal"
-        android:orientation="horizontal"
-        android:paddingHorizontal="4dp">
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/editor_capsule"
+        android:clickable="true"
+        android:clipToOutline="true"
+        android:elevation="6dp"
+        android:focusable="false"
+        android:orientation="horizontal">
 
-        <ImageButton android:id="@+id/toolPages" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_pages" android:src="@drawable/ic_editor_pages"
-            android:visibility="gone" />
-        <ImageButton android:id="@+id/toolSign" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_sign" android:src="@drawable/ic_editor_sign"
-            android:visibility="gone" />
-        <ImageButton android:id="@+id/toolPen" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_pdf_pen" android:src="@drawable/ic_editor_pen"
-            android:visibility="gone" />
-        <ImageButton android:id="@+id/toolTextBox" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_text_box" android:src="@drawable/ic_editor_text_box"
-            android:visibility="gone" />
-        <ImageButton android:id="@+id/toolEditText" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_pdf_edit_text" android:src="@drawable/ic_editor_edit_text"
-            android:visibility="gone" />
-        <ImageButton android:id="@+id/toolInsert" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_insert" android:src="@drawable/ic_editor_insert" />
-        <ImageButton android:id="@+id/toolFormat" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_format" android:src="@drawable/ic_editor_format"
-            android:visibility="gone" />
-        <!-- Spreadsheets: sums, sorting and filters -->
-        <ImageButton android:id="@+id/toolSum" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_sum" android:src="@drawable/ic_editor_sum"
-            android:visibility="gone" />
-        <ImageButton android:id="@+id/toolData" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_data" android:src="@drawable/ic_editor_filter"
-            android:visibility="gone" />
-        <ImageButton android:id="@+id/toolPainter" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_painter" android:src="@drawable/ic_editor_painter"
-            android:visibility="gone" />
-        <ImageButton android:id="@+id/toolBold" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_bold" android:src="@drawable/ic_editor_bold" />
-        <ImageButton android:id="@+id/toolItalic" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_italic" android:src="@drawable/ic_editor_italic" />
-        <ImageButton android:id="@+id/toolUnderline" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_underline" android:src="@drawable/ic_editor_underline" />
-        <ImageButton android:id="@+id/toolAlignLeft" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_align_left" android:src="@drawable/ic_editor_align_left" />
-        <ImageButton android:id="@+id/toolAlignCenter" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_align_center" android:src="@drawable/ic_editor_align_center" />
-        <ImageButton android:id="@+id/toolAlignRight" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_align_right" android:src="@drawable/ic_editor_align_right" />
-        <ImageButton android:id="@+id/toolAlignJustify" style="@style/EditorToolButton"
-            android:contentDescription="@string/editors_align_justify" android:src="@drawable/ic_editor_align_justify"
-            android:visibility="gone" />
+        <HorizontalScrollView
+            android:id="@+id/editorToolScroll"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:fadingEdgeLength="24dp"
+            android:requiresFadingEdge="horizontal"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/editorToolButtons"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="6dp">
+
+                <!-- Reading -->
+                <ImageButton android:id="@+id/toolFind" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_search" android:src="@drawable/ic_editor_search"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolReadAloud" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_read_aloud" android:src="@drawable/ic_editor_read_aloud"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolPageColors" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_page_colors" android:src="@drawable/ic_editor_night"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolPages" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_pages" android:src="@drawable/ic_editor_pages"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolSign" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_sign" android:src="@drawable/ic_editor_sign"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolPen" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_pdf_pen" android:src="@drawable/ic_editor_pen"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolTextBox" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_text_box" android:src="@drawable/ic_editor_text_box"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolEditText" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_pdf_edit_text" android:src="@drawable/ic_editor_edit_text"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolInsert" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_insert" android:src="@drawable/ic_editor_insert" />
+                <ImageButton android:id="@+id/toolFormat" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_format" android:src="@drawable/ic_editor_format"
+                    android:visibility="gone" />
+                <!-- Spreadsheets: sums, sorting and filters -->
+                <ImageButton android:id="@+id/toolSum" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_sum" android:src="@drawable/ic_editor_sum"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolData" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_data" android:src="@drawable/ic_editor_filter"
+                    android:visibility="gone" />
+                <!-- In a table -->
+                <ImageButton android:id="@+id/toolRowBelow" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_doc_row_below" android:src="@drawable/ic_editor_table_row_below"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolColumnRight" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_doc_column_right" android:src="@drawable/ic_editor_table_column_right"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolDeleteRow" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_doc_delete_row" android:src="@drawable/ic_editor_table_delete_row"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolDeleteColumn" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_doc_delete_column" android:src="@drawable/ic_editor_table_delete_column"
+                    android:visibility="gone" />
+                <!-- With a picture, shape or chart selected -->
+                <ImageButton android:id="@+id/toolTurn" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_drawing_turn_right" android:src="@drawable/ic_editor_rotate"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolToFront" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_shape_front" android:src="@drawable/ic_editor_to_front"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolToBack" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_shape_back" android:src="@drawable/ic_editor_to_back"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolDelete" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_delete" android:src="@drawable/ic_editor_delete"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolPainter" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_painter" android:src="@drawable/ic_editor_painter"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolBold" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_bold" android:src="@drawable/ic_editor_bold" />
+                <ImageButton android:id="@+id/toolItalic" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_italic" android:src="@drawable/ic_editor_italic" />
+                <ImageButton android:id="@+id/toolUnderline" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_underline" android:src="@drawable/ic_editor_underline" />
+                <ImageButton android:id="@+id/toolAlignLeft" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_align_left" android:src="@drawable/ic_editor_align_left" />
+                <ImageButton android:id="@+id/toolAlignCenter" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_align_center" android:src="@drawable/ic_editor_align_center" />
+                <ImageButton android:id="@+id/toolAlignRight" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_align_right" android:src="@drawable/ic_editor_align_right" />
+                <ImageButton android:id="@+id/toolAlignJustify" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_align_justify" android:src="@drawable/ic_editor_align_justify"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
+        </HorizontalScrollView>
+
+        <ImageButton android:id="@+id/toolAssistant" style="@style/EditorToolButton"
+            android:contentDescription="@string/editors_assistant" android:src="@drawable/ic_editor_assistant"
+            android:tint="@color/editors_accent" android:visibility="gone" />
 
     </LinearLayout>
 
-</HorizontalScrollView>
+</FrameLayout>
