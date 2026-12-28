@@ -188,7 +188,7 @@ private fun Tasks(
         }
         state.error?.let { error ->
             Text(stringResource(message(error)), color = MaterialTheme.colors.error)
-            if (error == AssistantError.MODEL_DAMAGED || error == AssistantError.MODEL_MISSING || error == AssistantError.MEMORY) {
+            if (error in OF_THE_MODEL) {
                 AppTextButton(title = R.string.ai_see_models, onClick = onShowModels)
             }
         }
@@ -238,4 +238,7 @@ private fun TaskButton(title: Int, enabled: Boolean, onClick: () -> Unit) {
 }
 
 private const val PANEL_HEIGHT = 0.85f
+// Another one, or the same one again, may help
+private val OF_THE_MODEL =
+    setOf(AssistantError.MODEL_DAMAGED, AssistantError.MODEL_MISSING, AssistantError.MEMORY, AssistantError.CLOSED)
 private val LANGUAGES = listOf("en", "es", "fr", "de", "it", "pt", "zh", "ja", "ko", "ru", "ar")
