@@ -13,7 +13,8 @@ launch() {
     [ -n "$(center 'text="Skip"')" ] && tap_text "Skip" && sleep 2
 }
 picker_roots() {
-    adb shell am start -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t '*/*' > /dev/null
+    # (quoted for the phone's shell too: its own files match the type)
+    adb shell "am start -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t '*/*'" > /dev/null
     wait_for 'content-desc="Show roots"' 20
     tap_desc "Show roots"
     sleep 3
