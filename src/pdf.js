@@ -1383,42 +1383,138 @@ function pdfEngine(api) {
 	// Editing a page's content (the web PDF editor's "Edit page"): its text, shapes and
 	// pictures become text boxes, shapes and pictures as those added, in one undo step. Pages
 	// added in the editor and pages already edited can't be (sdkjs draws their content). A page
-	// whose file doesn't tell which letters its text has stays as it is (canEditPage after it).
+	// that can't be made editable stays as it is (editPageProblem tells why).
 
 	engine["canEditPage"] = function (page) {
 		var file = viewer.file.pages[page], info = viewer.pagesInfo.pages[page];
 		return !!file && !!info && file.originIndex !== undefined && !file.isRecognized && !info.IsEditPageLock();
 	};
-	engine["editPage"] = function (page) {
+	// Reads what the page has, which editPage does otherwise: core's reader can't be stopped, and
+	// apart the app knows which of both is taking long
+	var pageRead = null;
+	engine["readPage"] = function (page) {
+		pageRead = null;
+		if (!engine["canEditPage"](page))
+			return;
+		var origin = viewer.file.pages[page].originIndex;
+		pageRead = { origin: origin, content: viewer.file.nativeFile["scanPage"](origin, SCAN_BINARY) };
+	};
+	var SCAN_BINARY = 2;
+	// Why the last page wasn't made editable, "" if it was: "unreadable" (its file doesn't tell which
+	// letters its text has), "slow" (it takes longer than EDIT_PAGE_MS) or "failed"
+	var editPageProblem = "";
+	engine["editPageProblem"] = function () { return editPageProblem; };
+	engine["editPage"] = function (page, limitMs) {
 		finishComposing();
+		editPageProblem = "";
 		if (!engine["canEditPage"](page))
 			return;
 		viewer.currentPage = page;
-		var before = (doc.GetPageInfo(page).drawings || []).slice();
+		doc.BlurActiveObject();
+		var before = (doc.GetPageInfo(page).drawings || []).slice(), fonts = api.embeddedFontsMap && JSON.stringify(api.embeddedFontsMap);
+		// So that the undo step after this one is its own (StartAction takes an empty one away)
+		var history = AscCommon.History;
+		if (history.Is_LastPointEmpty())
+			history.Remove_LastPoint();
+		var step = history.Index;
+		// sdkjs doesn't record while it reads and lays out some things: stopped there, it would
+		// never record again (ExecuteNoHistory)
+		var ids = AscCommon.g_oTableId, records = [history.TurnOffHistory, history.RegisterClasses, ids.m_bTurnOff];
 		// EditPage adds the objects while sdkjs loads their fonts (pre_Paste, at once here), then
 		// ends its action: they get the installed fonts first, in the same undo step
 		var loaded = null;
 		api.pre_Paste = function (fonts, images, callback) { loaded = callback; };
 		// It repaints the page's thumbnail, which the engine has none of
 		viewer.thumbnails = { _repaintPage: function () {} };
+		var file = viewer.file.nativeFile, scanPage = file["scanPage"];
+		file["scanPage"] = function (origin, mode) {
+			var read = pageRead;
+			pageRead = null;
+			return read && read.origin === origin && mode === SCAN_BINARY ? read.content : scanPage.apply(this, arguments);
+		};
+		var end = Date.now() + (limitMs || EDIT_PAGE_MS), scanned = [], error = null;
+		function attempt(action) {
+			if (editPageProblem)
+				return;
+			try {
+				until(end, action);
+			} catch (e) {
+				error = e;
+				editPageProblem = e === TOO_SLOW ? "slow" : "failed";
+				history.TurnOffHistory = records[0];
+				history.RegisterClasses = records[1];
+				ids.m_bTurnOff = records[2];
+			}
+		}
 		try {
-			api.asc_EditPage();
-			var scanned = (doc.GetPageInfo(page).drawings || []).filter(function (drawing) { return before.indexOf(drawing) < 0; });
-			var unreadable = isUnreadable(scanned);
-			if (!unreadable)
-				scanned.forEach(useInstalledFonts);
+			attempt(function () {
+				api.asc_EditPage();
+				scanned = (doc.GetPageInfo(page).drawings || []).filter(function (drawing) { return before.indexOf(drawing) < 0; });
+				if (isUnreadable(scanned))
+					editPageProblem = "unreadable";
+				else
+					scanned.forEach(useInstalledFonts);
+			});
 			if (loaded)
 				loaded();
-			if (unreadable) {
-				changePages(function () { api.Undo(); });
-				AscCommon.History.ClearRedo();
+			else if (editPageProblem && doc.Action.Start) {
+				// It stopped halfway (co-editing it goes on once its pictures are uploaded)
+				doc.FinalizeAction();
+				api.canSave = true;
+			}
+			// Laid out now and not as the page is drawn: what takes too long or fails is known
+			// while the page can still be left as it was
+			attempt(function () { scanned.forEach(function (drawing) { drawing.Recalculate(); }); });
+			if (editPageProblem) {
+				// Not by undoing: that goes back change by change, and a page can have too many
+				while (history.Index > step)
+					history.Remove_LastPoint();
+				var drawings = doc.GetPageInfo(page).drawings;
+				drawings.length = 0;
+				before.forEach(function (drawing) { drawings.push(drawing); });
+				viewer.file.pages[page].isRecognized = false;
+				api.embeddedFontsMap = fonts && JSON.parse(fonts);
+				doc.UpdateInterface();
 			}
 		} finally {
 			delete api.pre_Paste;
 			viewer.thumbnails = null;
+			file["scanPage"] = scanPage;
+			pageRead = null;
 		}
 		state["dirtyPages"][page] = true;
+		if (editPageProblem === "failed")
+			throw error;
 	};
+	// Runs action, stopped (TOO_SLOW is thrown) if it goes on after end: checked as objects are
+	// read and their text is read and laid out, what a page with too much in it repeats. Nothing
+	// else can stop the engine's thread, and the whole app waits for it. A paragraph whose lines
+	// don't end is stopped before they fill the memory
+	var EDIT_PAGE_MS = 20000, MOST_LINES = 20000, TOO_SLOW = { "message": "takes too long" };
+	function until(end, action) {
+		var lines = 0;
+		function check(method) {
+			lines = method === "Recalculate_Range" ? lines + 1 : 0;
+			if (Date.now() > end || lines > MOST_LINES)
+				throw TOO_SLOW;
+		}
+		var Run = AscCommonWord.ParaRun.prototype;
+		var steps = [[AscFormat.CGraphicObjectBase.prototype, "setBDeleted"], [Run, "Add_ToContent"], [Run, "Recalculate_Range"],
+			[AscWord.Paragraph.prototype, "Recalculate_Page"], [AscPDF.CPdfShape.prototype, "Recalculate"]];
+		var methods = steps.map(function (step) { return step[0][step[1]]; });
+		steps.forEach(function (step, i) {
+			step[0][step[1]] = function () {
+				check(step[1]);
+				return methods[i].apply(this, arguments);
+			};
+		});
+		try {
+			action();
+			check();
+		} finally {
+			steps.forEach(function (step, i) { step[0][step[1]] = methods[i]; });
+		}
+	}
 	// The text of a scanned object in the installed fonts sdkjs took as the same as the file's
 	// (see installedFont): typing would use the file's fonts (CPdfDrawingPrototype.EnterText),
 	// which sdkjs reads from the file in a browser. Its letters come with the number of their
