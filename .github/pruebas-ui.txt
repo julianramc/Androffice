@@ -1,0 +1,9 @@
+build/tests/ui/app-templates.sh
+build/tests/ui/docs-toolbar.sh
+build/tests/ui/docs-typing.sh
+build/tests/ui/docs-tables.sh
+build/tests/ui/cells-typing.sh
+build/tests/ui/slides-adding.sh
+build/tests/ui/pdf-viewing.sh
+build/tests/ui/docs-tools.sh
+build/tests/ui/docs-ink.sh
