@@ -532,6 +532,7 @@
     <string name="editors_pdf_edit_text">Editar texto</string>
     <string name="editors_pdf_edit_text_done">Toca el texto para cambiarlo</string>
     <string name="editors_pdf_edit_text_already">El texto de esta página ya puede ser modificado</string>
+    <string name="editors_pdf_edit_text_unreadable">El texto de esta página no se puede cambiar: el PDF no dice qué letras tiene</string>
     <string name="editors_sign">Firma</string>
     <string name="editors_sign_draw">Dibuja tu firma</string>
     <string name="editors_sign_place">Sitio</string>
@@ -550,6 +551,10 @@
     <string name="editors_save_changes_title">¿Guardar los cambios?</string>
     <string name="editors_save_changes_message">¿Desea guardar los cambios a %1$s antes de cerrar?</string>
     <string name="editors_discard">Descartar</string>
+    <string name="editors_draft_title">Cambios sin guardar</string>
+    <string name="editors_draft_message">Dejaste este PDF el %1$s con cambios sin guardar. El archivo sigue como estaba.</string>
+    <string name="editors_draft_recover">Recuperar cambios</string>
+    <string name="editors_draft_recovered">Tus cambios sin guardar volvieron. Guárdalos para que queden en el archivo.</string>
     <string name="editors_cancel">Cancelar</string>
     <string name="editors_color_turquoise">Turquesa</string>
     <string name="editors_color_pink">Rosa</string>

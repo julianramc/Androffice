@@ -39,7 +39,10 @@ internal class OpenEditor(
     // What the screen showed
     val editing: Boolean,
     val pagesForInk: Boolean,
-    val place: Place?
+    val place: Place?,
+    // PDFs: the file its changes are kept for, and whether it has those of a draft
+    val draftKey: String?,
+    val recovered: Boolean
 ) {
 
     /** The page at the top of the view and how far from its top, in mm. */

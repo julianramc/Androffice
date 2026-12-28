@@ -21,6 +21,7 @@ import android.view.Menu
 import android.view.View
 import android.view.WindowManager
 import android.text.InputType
+import android.text.format.DateUtils
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -58,6 +59,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import lib.editors.base.convert.DocumentConverter
 import lib.editors.base.engine.Alignment
@@ -88,6 +90,7 @@ import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
 import lib.editors.gbase.clipboard.CopyStore
 import lib.editors.gbase.clipboard.withoutPictures
+import lib.editors.gbase.draft.DraftStore
 import lib.editors.gbase.ink.PenFilter
 import lib.editors.gbase.keyboard.Shortcut
 import lib.editors.gbase.keyboard.press
@@ -109,6 +112,7 @@ import lib.editors.gbase.ui.speech.SpeechSource
 import lib.editors.gbase.ui.views.BadgeButton
 import lib.editors.gbase.ui.views.DocumentView
 import lib.editors.gbase.ui.views.SheetView
+import lib.editors.gbase.ui.views.TopButtons
 import lib.editors.gbase.ribbon.Ribbon
 import lib.editors.gbase.ribbon.RibbonFormat
 import lib.editors.gbase.ribbon.RibbonKind
@@ -126,6 +130,7 @@ import lib.toolkit.base.managers.utils.EditorsType
 import lib.toolkit.base.managers.utils.IncomingFile
 import lib.editors.resources.R as Resources
 import java.io.File
+import kotlin.coroutines.resume
 
 /**
  * Base for the editor activities the app launches by class name (see [EditorsContract]).
@@ -200,6 +205,14 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // The password the document is saved with ("" for none): the one it was opened with, or a new one
     private var documentPassword = ""
     private var modified = false
+    // PDFs: which file is open (DraftStore.key), whether it has a draft's changes, which it doesn't
+    // have until they are saved, and whether it is left without them
+    private var draftKey: String? = null
+    private var recovered = false
+    private var discarded = false
+    // Android ended the app with this document open, and starts it again on it
+    private var wasEnded = false
+    private val drafts by lazy { DraftStore(File(filesDir, "editor-drafts")) }
     private var saving = false
     // A slice of the layout of later pages is queued (see EditorDocument.tick)
     private var layingOut = false
@@ -242,6 +255,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         theme.applyStyle(R.style.EditorAccent, true)
         super.onCreate(savedInstanceState)
+        wasEnded = savedInstanceState != null
         if (intent.getBooleanExtra(EditorsContract.KEY_KEEP_SCREEN_ON, false) || viewPreferences.getBoolean(KEEP_SCREEN_ON, false)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
@@ -327,7 +341,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             document, drawingDocument, uri, extension, baseName, findViewById<TextView>(R.id.editorTitle).text.toString(),
             documentPassword, isPdfEditor, inputFolder, textFile, textOptions, pdfFile, pdfPassword, pdfEdited,
             savedCopies.toList(), documentSaved, editing, pagesForInk && inkUi?.hasDrawn == true,
-            if (isSpreadsheet) null else documentView.topPlace()?.let { OpenEditor.Place(it.first, it.third) }
+            if (isSpreadsheet) null else documentView.topPlace()?.let { OpenEditor.Place(it.first, it.third) }, draftKey, recovered
         )
     }
 
@@ -351,6 +365,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         savedCopies += kept.savedCopies
         documentSaved = kept.documentSaved
         pagesForInk = kept.pagesForInk
+        draftKey = kept.draftKey
+        recovered = kept.recovered
         updateResult()
         lifecycleScope.launch {
             val (pages, state) = withContext(EditorEngine.dispatcher) {
@@ -411,6 +427,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 openDrawingFile(uri, file, password = "")
                 return@launch
             }
+            recoverDraft(file)
             val text = TextOptions(intent.getIntExtra(EXTRA_TEXT_ENCODING, -1), intent.getIntExtra(EXTRA_TEXT_DELIMITER, -1))
             openDocument(uri, file, password = "", text)
         }
@@ -1396,7 +1413,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             edit(isLayoutSlice = true) { tick(LAYOUT_SLICE_MS) }
         }
         checkSpelling(state)
-        modified = state.modified
+        modified = state.modified || recovered
         // A picture, shape or chart is selected (not text in it): text formatting goes to its
         // text, paragraph and cell settings don't apply
         val drawingSelected = state.drawings.any { !it.tracking }
@@ -2336,6 +2353,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 return@launch
             }
             edit { editPage(page) }
+            // The file doesn't tell which letters its text has: the page stays as it is
+            if (withContext(EditorEngine.dispatcher) { document.canEditPage(page) }) {
+                toast(getString(Resources.string.editors_pdf_edit_text_unreadable), long = true)
+                return@launch
+            }
             // Co-editing: the others get the page's pictures from the Document Server
             coConnection?.let { connection -> uploadPagePictures(connection, document) }
             toast(getString(Resources.string.editors_pdf_edit_text_done))
@@ -2582,8 +2604,60 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         // The app may be closed in the background: keep the edits (co-editing: the server keeps
         // them, once they are sent)
         val typed = !isChangingConfigurations && spreadsheetUi?.enterPendingText() == true
-        if ((modified || typed || isInkOnItsWay) && !isChangingConfigurations && coEditingUi == null) save {}
+        if ((modified || typed || isInkOnItsWay || pdfEdited) && !discarded && !isChangingConfigurations && coEditingUi == null) {
+            // What replaces a PDF is asked first (leave): meanwhile its changes are kept beside it
+            if (extension == "pdf") keepDraft() else if (!pdfEdited) save {}
+        }
         if (coEditingUi != null) document?.let { lifecycleScope.launch(EditorEngine.dispatcher) { runCatching { it.coFlush() } } }
+    }
+
+    // The PDF with its changes, to go on with if the app is ended before they are saved
+    private fun keepDraft() {
+        val key = draftKey ?: return
+        // Taken now, as save does
+        val document = document
+        val copy = pdfFile.takeIf { pdfEdited }
+        CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
+            val kept = withContext(EditorEngine.dispatcher) {
+                drafts.keep(key) { file ->
+                    if (document != null) document.saveCopy(file.path, extension) == 0 else copy?.copyTo(file) != null
+                }
+            }
+            if (!kept) Log.e(TAG, "the draft couldn't be kept")
+        }
+    }
+
+    /**
+     * Changes to this PDF that weren't saved when it was open last: asks whether to go on with them,
+     * and puts them in [file], the copy to open. If Android ended the app they come back by themselves.
+     */
+    private suspend fun recoverDraft(file: File) {
+        if (!file.extension.equals("pdf", ignoreCase = true)) return
+        val key = withContext(Dispatchers.IO) { DraftStore.key(file) } ?: return
+        draftKey = key
+        if (convertTo != null) return
+        val draft = drafts.find(key) ?: return
+        if (!wasEnded && !askForDraft(key, draft)) return
+        recovered = withContext(Dispatchers.IO) { runCatching { draft.file.copyTo(file, overwrite = true) }.isSuccess }
+        if (recovered) toast(getString(Resources.string.editors_draft_recovered), long = true)
+    }
+
+    private suspend fun askForDraft(key: String, draft: DraftStore.Draft): Boolean = suspendCancellableCoroutine { answer ->
+        val time = DateUtils.formatDateTime(
+            this, draft.keptAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
+        )
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(Resources.string.editors_draft_title)
+            .setMessage(getString(Resources.string.editors_draft_message, time))
+            .setPositiveButton(Resources.string.editors_draft_recover) { _, _ -> answer.resume(true) }
+            .setNegativeButton(Resources.string.editors_discard) { _, _ ->
+                drafts.remove(key)
+                answer.resume(false)
+            }
+            // Looking at the file as it is: they are asked for again the next time
+            .setOnCancelListener { answer.resume(false) }
+            .show()
+        answer.invokeOnCancellation { dialog.dismiss() }
     }
 
     /** Leaves the editor, saving the edits first; asks what to do if that doesn't work. */
@@ -2616,12 +2690,19 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                         pdfEdited = false
                         updateResult()
                     }
-                    finish()
+                    leaveWithout()
                 }
                 .setNeutralButton(Resources.string.editors_cancel, null)
                 .show()
             return
         }
+        finish()
+    }
+
+    // Without the changes: leaving the screen doesn't save them either (onStop)
+    private fun leaveWithout() {
+        discarded = true
+        draftKey?.let(drafts::remove)
         finish()
     }
 
@@ -2639,6 +2720,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     }.getOrNull() != null
                 }
                 if (written) {
+                    draftKey?.let(drafts::remove)
                     finish()
                 } else {
                     pdfEdited = true
@@ -2660,7 +2742,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(Resources.string.editors_leave_unsaved_title)
             .setMessage(saveErrorMessage(error))
-            .setPositiveButton(Resources.string.editors_leave) { _, _ -> finish() }
+            .setPositiveButton(Resources.string.editors_leave) { _, _ -> leaveWithout() }
             .setNegativeButton(Resources.string.editors_stay, null)
             .show()
     }
@@ -2684,6 +2766,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             saving = false
             if (error == 0) {
                 documentSaved = extension in WRITABLE_FORMATS
+                recovered = false
                 updateResult()
             } else {
                 Log.e(TAG, "save failed: $error")
@@ -2716,6 +2799,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val written = runCatching {
             contentResolver.openOutputStream(uri, "wt")?.use { output -> file.inputStream().use { it.copyTo(output) } }
         }.getOrNull() != null
+        if (written && draftKey != null) {
+            // The file is another one now
+            draftKey?.let(drafts::remove)
+            draftKey = DraftStore.key(file)
+        }
         file.delete()
         if (!written) {
             // sdkjs considers the document saved
@@ -2844,6 +2932,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             moreItems = { menu ->
                 fun item(label: Int, icon: Int, action: () -> Unit) =
                     menu.add(label).setIcon(icon).setOnMenuItemClickListener { action(); true }
+                addFoldedButtons(menu)
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { searchBar?.show() }
                 if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
@@ -2892,6 +2981,18 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 }
             }
         )
+    }
+
+    // The top bar's buttons that have no room on a narrow screen (sharing is in the menu anyway)
+    private fun addFoldedButtons(menu: Menu) {
+        for (button in findViewById<TopButtons>(R.id.editorTopButtons).folded) {
+            if (button.id == R.id.toolShare) continue
+            val count = (button as? BadgeButton)?.count ?: 0
+            val label = button.contentDescription.toString() + if (count > 0) " ($count)" else ""
+            menu.add(label).setIcon((button as? ImageView)?.drawable?.constantState?.newDrawable(resources, theme))
+                .setOnMenuItemClickListener { button.performClick() }
+                .isEnabled = button.isEnabled
+        }
     }
 
     private fun saveErrorMessage(error: Int): String =
