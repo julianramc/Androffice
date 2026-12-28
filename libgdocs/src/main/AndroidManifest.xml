@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <application>
+    <application tools:targetApi="34">
         <activity
             android:name="lib.editors.gdocs.ui.activities.DocsActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false" />
         <!-- A second document at the same time: the engine has one in a process -->
         <activity
             android:name="lib.editors.gdocs.ui.activities.DocsSecondActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:process=":second" />
     </application>

@@ -422,6 +422,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             documentView.pill = SelectionPill(documentView, ::highlightColors, ::highlight, ::pillActions)
             reading = ReadingUi(this, lifecycleScope, documentView, ::isReading, ::chapters)
         }
+        BackPreview.install(this, closes = { searchBar?.isShown != true && inkUi?.isShown != true }, onBack = ::onBack)
 
         findViewById<View>(R.id.toolClose).setOnClickListener { onBack() }
         linkBar = createLinkBar()
