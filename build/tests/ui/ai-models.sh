@@ -59,6 +59,8 @@ sleep 1
 adb shell input swipe 540 2000 540 400 400
 sleep 1
 expect 'text="The GPU of this device cannot run this model'
+# This start doesn't tell the end of that process as if the app had stopped
+adb shell "grep -l ':gpu' $FILES_DIR/crash-reports/*" 2> /dev/null | grep -q crash && fail "it's reported as a crash of the app"
 adb shell am force-stop $PACKAGE
 clear_models
 adb shell "rm -f '/sdcard/Download/My model.task' /sdcard/Download/notes.task"
