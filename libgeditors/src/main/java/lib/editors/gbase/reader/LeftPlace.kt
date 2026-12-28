@@ -3,18 +3,29 @@ package lib.editors.gbase.reader
 import kotlin.math.roundToInt
 
 /**
- * The [page] (from 1) a document was left at the last time, to go on from there: once, when the
- * page is laid out, unless something is done in the document before.
+ * Where a document was left the last time, to go on from there: once, when that is laid out, unless
+ * something is done in the document before. At a [page], from 1, [of] so many; or in a view without
+ * pages ([of] 0), at a [page] of a thousand (Cover.page).
  */
-class LeftPlace(page: Int) {
+class LeftPlace(private val page: Int, private val of: Int) {
 
-    private var index = page - 1
+    private var isTaken = page <= 0
 
-    /** The page to go to now that there are [pages], from 0. */
-    fun take(pages: Int): Int? = index.takeIf { it in 1 until pages }?.also { forget() }
+    /** The page to go to now that there are [pages], from 0; [isWhole]: all there will be. */
+    fun take(pages: Int, isWhole: Boolean = true): Int? {
+        val index = if (of > 0) page - 1 else (page * pages / SHARES).takeIf { isWhole } ?: return null
+        return index.takeIf { !isTaken && it in 1 until pages }?.also { forget() }
+    }
+
+    /** How far down to go in a view without pages, from 0 to 1. */
+    fun takeShare(): Float? = (if (of > 0) (page - 1f) / of else page / SHARES.toFloat()).takeIf { !isTaken && it > 0 }?.also { forget() }
 
     fun forget() {
-        index = -1
+        isTaken = true
+    }
+
+    private companion object {
+        const val SHARES = 1000
     }
 }
 
