@@ -3107,6 +3107,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             spellCheck = { spellCheckOn.takeIf { editing && editorsType != EditorsType.CELLS } },
             setSpellCheck = ::setSpellCheck,
             chooseDocumentLanguage = ::chooseDocumentLanguage,
+            cleanPdf = cleaning(),
             cover = ::cover,
             moreItems = { menu ->
                 fun item(label: Int, icon: Int, action: () -> Unit) = menu.item(getString(label), icon, action = action)
@@ -3371,6 +3372,14 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         if (password.isEmpty()) return null
         val tool = Intent().setClassName(packageName, EditorsContract.UNLOCK_CLASSNAME).putExtra(EditorsContract.KEY_UNLOCK_PASSWORD, password)
         return { file: File -> startActivity(tool.setData(Uri.fromFile(file))) }.takeIf { tool.resolveActivity(packageManager) != null }
+    }
+
+    // The app's tool for a copy of a PDF without its author's data, if it has it
+    private fun cleaning(): ((File, Boolean) -> Unit)? {
+        val tool = Intent().setClassName(packageName, EditorsContract.CLEAN_CLASSNAME)
+        return { file: File, comments: Boolean ->
+            startActivity(tool.setData(Uri.fromFile(file)).putExtra(EditorsContract.KEY_CLEAN_COMMENTS, comments))
+        }.takeIf { tool.resolveActivity(packageManager) != null }
     }
 
     private suspend fun openForItsText(): PagedDocument? = textFile?.let { file ->

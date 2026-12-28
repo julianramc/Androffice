@@ -1368,4 +1368,10 @@
     <string name="editors_file_template_saved">Saved: it’s in Templates, on the first screen</string>
     <string name="editors_file_template_failed">The template can’t be saved</string>
     <string name="editors_file_icon">Add to the phone’s home screen</string>
+    <string name="editors_file_share_clean">Share a clean copy</string>
+    <string name="editors_clean_message">Your document stays as it is. The copy goes without:</string>
+    <string name="editors_clean_properties">Author, company, dates and editing time</string>
+    <string name="editors_clean_comments">Comments</string>
+    <string name="editors_clean_changes">Tracked changes, as accepted</string>
+    <string name="editors_clean_failed">The clean copy can’t be made. Nothing was shared.</string>
 </resources>

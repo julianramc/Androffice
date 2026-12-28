@@ -180,6 +180,7 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_bolt.xml",
     "libresources/src/main/res/drawable/ic_editor_template.xml",
     "libresources/src/main/res/drawable/ic_editor_icon.xml",
+    "libresources/src/main/res/drawable/ic_editor_clean.xml",
     "libresources/src/main/res/drawable/ic_editor_delete.xml",
     "libresources/src/main/res/drawable/ic_editor_to_front.xml",
     "libresources/src/main/res/drawable/ic_editor_to_back.xml"

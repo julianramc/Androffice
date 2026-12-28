@@ -12,9 +12,11 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import android.util.Log
 import android.view.Menu
 import android.view.View
 import android.webkit.MimeTypeMap
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -29,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorEngine
+import lib.editors.gbase.share.CleanCopy
 import lib.editors.resources.R as Resources
 import lib.toolkit.base.managers.templates.OwnTemplates
 import java.io.File
@@ -61,6 +64,8 @@ internal class FileUi(
     private val setSpellCheck: (Boolean) -> Unit = {},
     /** The document's language, where spell checking is. */
     private val chooseDocumentLanguage: () -> Unit = {},
+    /** Shares a copy of a PDF without its author's data (and comments), in the app's tool; null where it has none. */
+    private val cleanPdf: ((file: File, comments: Boolean) -> Unit)? = null,
     /** The document's first page for its lists, drawn on the engine's thread; null for one with a password. */
     private val cover: () -> (() -> Bitmap?)? = { null },
     /** Items first in the menu, which do their actions themselves: finding, saving, the document's settings. */
@@ -83,12 +88,14 @@ internal class FileUi(
         val actions = listOfNotNull<Triple<Int, Int, () -> Unit>>(
             Triple(Resources.string.editors_file_save_as, Resources.drawable.ic_editor_download) { saveAs() },
             Triple(Resources.string.editors_file_template, Resources.drawable.ic_editor_template) { saveAsTemplate() }
-                .takeIf { converts && formats.any { it in TEMPLATE_FORMATS } },
+                .takeIf { converts && formats.any { it in OFFICE_FORMATS } },
             Triple(Resources.string.editors_file_export_pdf, Resources.drawable.ic_editor_download) { saveCopy(baseName(), "pdf") }.takeIf { converts },
             Triple(Resources.string.editors_file_print, Resources.drawable.ic_editor_print) { print() }.takeIf { converts || isPdf },
             unlock?.let { Triple(Resources.string.editors_password_remove, Resources.drawable.ic_editor_lock_open) { export("pdf", it) } },
             Triple(Resources.string.editors_file_share, Resources.drawable.ic_editor_export) { share() },
-            Triple(Resources.string.editors_file_share_pdf, Resources.drawable.ic_editor_export) { share("pdf") }.takeIf { converts }
+            Triple(Resources.string.editors_file_share_pdf, Resources.drawable.ic_editor_export) { share("pdf") }.takeIf { converts },
+            Triple(Resources.string.editors_file_share_clean, Resources.drawable.ic_editor_clean) { shareClean() }
+                .takeIf { unlock == null && if (isPdf) cleanPdf != null else converts && formats.any { it in OFFICE_FORMATS } }
         )
         moreItems(menu)
         actions.forEach { (label, icon, action) -> menu.item(activity.getString(label), icon, FILE_ORDER) { action() } }
@@ -152,7 +159,7 @@ internal class FileUi(
     }
 
     private fun keepTemplate(name: String) {
-        val format = formats.first { it in TEMPLATE_FORMATS }
+        val format = formats.first { it in OFFICE_FORMATS }
         export(format) { file ->
             val picture = cover()
             scope.launch {
@@ -208,7 +215,60 @@ internal class FileUi(
             .show()
     }
 
-    private fun send(format: String) = export(format) { file ->
+    // A copy without what tells who made it and how: what it has is told, and what goes is chosen
+    private fun shareClean() {
+        val format = if (formats.first() == "pdf") "pdf" else formats.first { it in OFFICE_FORMATS }
+        export(format) { file ->
+            scope.launch {
+                val found = if (format == "pdf") null else withContext(Dispatchers.IO) { runCatching { CleanCopy.find(file) }.getOrNull() }
+                askWhatToClean(file, format, found)
+            }
+        }
+    }
+
+    private fun askWhatToClean(file: File, format: String, found: CleanCopy.Found?) {
+        fun choice(text: String) = CheckBox(activity).apply {
+            this.text = text
+            isChecked = true
+            minHeight = (48 * density).toInt()
+        }
+        fun counted(name: Int, count: Int?) = activity.getString(name) + if (count == null) "" else " ($count)"
+        val author = found?.author.orEmpty()
+        val properties = choice(activity.getString(Resources.string.editors_clean_properties) + if (author.isEmpty()) "" else " ($author)")
+        val comments = choice(counted(Resources.string.editors_clean_comments, found?.comments))
+        val changes = choice(counted(Resources.string.editors_clean_changes, found?.changes))
+        val padding = (20 * density).toInt()
+        EditorDialog(activity)
+            .setTitle(Resources.string.editors_file_share_clean)
+            .setMessage(Resources.string.editors_clean_message)
+            .setView(LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPaddingRelative(padding, 0, padding, 0)
+                if (format != "pdf") addView(properties)
+                addView(comments)
+                if (format == "docx") addView(changes)
+            })
+            .setPositiveButton(Resources.string.editors_file_share) { _, _ ->
+                if (format == "pdf") cleanPdf?.invoke(file, comments.isChecked)
+                else scope.launch { sendClean(file, CleanCopy.What(properties.isChecked, comments.isChecked, changes.isChecked)) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private suspend fun sendClean(file: File, what: CleanCopy.What) {
+        val clean = File(file.parentFile, "clean.${file.extension}")
+        val isClean = withContext(Dispatchers.IO) {
+            runCatching { CleanCopy.write(file, clean, what) }.onFailure { Log.w("EditorViewer", "can't clean the copy", it) }.isSuccess
+        }
+        if (isClean) hand(clean, file.extension) else toast(activity.getString(Resources.string.editors_clean_failed))
+        clean.delete()
+    }
+
+    private fun send(format: String) = export(format) { hand(it, format) }
+
+    // To another app, under the document's name
+    private fun hand(file: File, format: String) {
         val dir = File(activity.cacheDir, "editor-share").apply {
             deleteRecursively()
             mkdirs()
@@ -229,7 +289,7 @@ internal class FileUi(
     private fun toast(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
 
     private companion object {
-        val TEMPLATE_FORMATS = setOf("docx", "xlsx", "pptx")
+        val OFFICE_FORMATS = setOf("docx", "xlsx", "pptx")
         // After moreItems
         const val FILE_ORDER = 100
     }
