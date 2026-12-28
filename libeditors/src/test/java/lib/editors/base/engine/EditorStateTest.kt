@@ -166,4 +166,19 @@ class EditorStateTest {
         assertEquals(DocumentStructure(inTable = true, inEquation = true, inContents = true, table = parsed.structure?.table), parsed.structure)
         assertNull(EditorState.parse(state(""", "structure": {"inTable": false, "table": null}""")).structure?.table)
     }
+
+    @Test
+    fun `parses what the active cell says and the tabs' colors`() {
+        val sheet = EditorState.parse(
+            state(
+                """, "sheet":{"c1":0,"r1":0,"c2":0,"r2":0,"col":0,"row":0,"name":"A1","text":"","active":0,
+                "sheets":[{"name":"One","hidden":false,"color":"C55A11"},{"name":"Two","hidden":false}],
+                "choices":true,"prompt":{"title":"Answer","text":"Choose"},"refusal":null,"pivot":true}"""
+            )
+        ).sheet!!
+        assertEquals(listOf("C55A11", ""), sheet.sheets.map { it.color })
+        assertTrue(sheet.hasChoices && sheet.inPivot)
+        assertEquals(CellNote("Answer", "Choose"), sheet.prompt)
+        assertNull(sheet.refusal)
+    }
 }

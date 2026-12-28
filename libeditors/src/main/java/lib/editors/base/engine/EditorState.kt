@@ -64,7 +64,7 @@ class SheetGeometry(val cols: DoubleArray, val rows: DoubleArray) {
     }
 }
 
-class Sheet(val name: String, val hidden: Boolean)
+class Sheet(val name: String, val hidden: Boolean, /** Of its tab, "RRGGBB" or "". */ val color: String = "")
 
 /** Format of the active cell. Colors as "RRGGBB"; [verticalAlign] 0 bottom, 1 center, 4 top. */
 data class CellFormat(
@@ -115,13 +115,29 @@ class SheetState(
     /** sdkjs refused the last command with this error code (e.g. shifting cells of a table), or null; [NO_NUMBERS] is ours. */
     val warning: Int? = null,
     val cellFormat: CellFormat = CellFormat(),
-    val filters: FilterState = FilterState()
+    val filters: FilterState = FilterState(),
+    /** The active cell has a list to choose from ([EditorDocument.cellChoices]). */
+    val hasChoices: Boolean = false,
+    /** What the active cell says about itself. */
+    val prompt: CellNote? = null,
+    /** The last text typed was refused by the cell's [CellLimits], with what they say. */
+    val refusal: CellNote? = null,
+    /** The active cell is in a pivot table. */
+    val inPivot: Boolean = false
 ) {
     val isSingleCell get() = c1 == c2 && r1 == r2
 
     companion object {
         /** [EditorDocument.insertSum] found no numbers above the cell or left of it. */
         const val NO_NUMBERS = 1
+        /** [EditorDocument.setLimits]: a typed list longer than files can have. */
+        const val LIST_TOO_LONG = 2
+        /** [EditorDocument.addSparklines]: no free cells beside the numbers, or only one cell. */
+        const val NO_PLACE = 3
+        /** [EditorDocument.insertPivot]: a column without a heading. */
+        const val NO_HEADINGS = 4
+        /** A pivot table would write over cells with content. */
+        const val OVER_CELLS = 5
     }
 }
 
@@ -773,7 +789,7 @@ class EditorState(
             val sheetsJson = json.getJSONArray("sheets")
             val sheets = (0 until sheetsJson.length()).map {
                 val sheet = sheetsJson.getJSONObject(it)
-                Sheet(sheet.getString("name"), sheet.getBoolean("hidden"))
+                Sheet(sheet.getString("name"), sheet.getBoolean("hidden"), sheet.optString("color"))
             }
             val geometry = json.optJSONObject("geometry")?.let { geometryJson ->
                 fun bounds(name: String): DoubleArray {
@@ -798,7 +814,9 @@ class EditorState(
                         it.optInt("angle"), it.optBoolean("rtl")
                     )
                 } ?: CellFormat(),
-                json.optJSONObject("filter")?.let { FilterState.parse(it) } ?: FilterState()
+                json.optJSONObject("filter")?.let { FilterState.parse(it) } ?: FilterState(),
+                json.optBoolean("choices"), CellNote.parse(json.optJSONObject("prompt")), CellNote.parse(json.optJSONObject("refusal")),
+                json.optBoolean("pivot")
             )
         }
     }

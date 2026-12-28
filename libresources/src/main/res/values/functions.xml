@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What the functions of spreadsheets are for: "ENGLISH NAME|arguments|help". In arguments, those in
+    brackets can be left out. The names are the ones users of the language know, "ENGLISH=NAME" each.
+-->
+<resources>
+    <string name="editors_function_names"></string>
+    <string-array name="editors_function_help">
+        <item>SUM|number1; [number2]; …|Adds numbers.</item>
+        <item>AVERAGE|number1; [number2]; …|The average of numbers.</item>
+        <item>COUNT|value1; [value2]; …|How many cells have numbers.</item>
+        <item>COUNTA|value1; [value2]; …|How many cells aren\'t empty.</item>
+        <item>COUNTBLANK|range|How many cells are empty.</item>
+        <item>MAX|number1; [number2]; …|The greatest number.</item>
+        <item>MIN|number1; [number2]; …|The least number.</item>
+        <item>PRODUCT|number1; [number2]; …|Multiplies numbers.</item>
+        <item>SUBTOTAL|function; range1; [range2]; …|A total that leaves out rows hidden by a filter (9 adds, 1 averages).</item>
+        <item>IF|test; value if true; [value if false]|One value if something is true, and another if it isn\'t.</item>
+        <item>IFS|test1; value1; [test2; value2]; …|The value of the first test that is true.</item>
+        <item>IFERROR|value; value if error|The value, or another one if it is an error.</item>
+        <item>IFNA|value; value if missing|The value, or another one if it is #N/A.</item>
+        <item>SWITCH|value; case1; result1; [case2; result2]; …; [otherwise]|The result of the case equal to the value.</item>
+        <item>AND|test1; [test2]; …|True if all tests are true.</item>
+        <item>OR|test1; [test2]; …|True if one of the tests is true.</item>
+        <item>XOR|test1; [test2]; …|True if an odd number of tests is true.</item>
+        <item>NOT|test|The opposite of a test.</item>
+        <item>SUMIF|range; condition; [cells to add]|Adds the cells that meet a condition.</item>
+        <item>SUMIFS|cells to add; range1; condition1; [range2; condition2]; …|Adds the cells that meet several conditions.</item>
+        <item>COUNTIF|range; condition|How many cells meet a condition.</item>
+        <item>COUNTIFS|range1; condition1; [range2; condition2]; …|How many rows meet several conditions.</item>
+        <item>AVERAGEIF|range; condition; [cells to average]|The average of the cells that meet a condition.</item>
+        <item>AVERAGEIFS|cells to average; range1; condition1; [range2; condition2]; …|The average of the cells that meet several conditions.</item>
+        <item>MAXIFS|cells; range1; condition1; [range2; condition2]; …|The greatest number of the cells that meet conditions.</item>
+        <item>MINIFS|cells; range1; condition1; [range2; condition2]; …|The least number of the cells that meet conditions.</item>
+        <item>SUMPRODUCT|range1; [range2]; …|Multiplies ranges cell by cell and adds the results.</item>
+        <item>SUMSQ|number1; [number2]; …|Adds the squares of numbers.</item>
+        <item>VLOOKUP|value; table; column number; [nearest]|Finds a value in a table\'s first column and gives another column of its row. Write FALSE at the end for an exact match.</item>
+        <item>HLOOKUP|value; table; row number; [nearest]|Finds a value in a table\'s first row and gives another row of its column.</item>
+        <item>XLOOKUP|value; where to look; what to give; [if missing]; [match]; [order]|Finds a value in a range and gives what is at the same place of another.</item>
+        <item>LOOKUP|value; where to look; [what to give]|Finds a value in a sorted range.</item>
+        <item>MATCH|value; range; [type]|The place of a value in a range. Write 0 at the end for an exact match.</item>
+        <item>XMATCH|value; range; [match]; [order]|The place of a value in a range.</item>
+        <item>INDEX|range; row; [column]|The cell at a row and column of a range.</item>
+        <item>OFFSET|cell; rows; columns; [height]; [width]|A range some rows and columns away from a cell.</item>
+        <item>INDIRECT|text; [A1 style]|The cell a text names.</item>
+        <item>CHOOSE|number; value1; [value2]; …|The value at a place of a list.</item>
+        <item>ROW|[cell]|The number of a row.</item>
+        <item>COLUMN|[cell]|The number of a column.</item>
+        <item>ROWS|range|How many rows a range has.</item>
+        <item>COLUMNS|range|How many columns a range has.</item>
+        <item>TRANSPOSE|range|Turns rows into columns.</item>
+        <item>FILTER|range; condition; [if none]|The rows of a range that meet a condition.</item>
+        <item>SORT|range; [column]; [order]; [by column]|A range, sorted (order 1 up, -1 down).</item>
+        <item>SORTBY|range; by1; [order1]; …|A range, sorted by another one.</item>
+        <item>UNIQUE|range; [by column]; [only once]|The values of a range without repeats.</item>
+        <item>SEQUENCE|rows; [columns]; [start]; [step]|A list of numbers one after the other.</item>
+        <item>ROUND|number; decimals|Rounds a number.</item>
+        <item>ROUNDUP|number; decimals|Rounds a number up, away from zero.</item>
+        <item>ROUNDDOWN|number; decimals|Rounds a number down, toward zero.</item>
+        <item>MROUND|number; multiple|Rounds a number to a multiple of another.</item>
+        <item>CEILING|number; multiple|Rounds a number up to a multiple.</item>
+        <item>FLOOR|number; multiple|Rounds a number down to a multiple.</item>
+        <item>INT|number|The whole number below.</item>
+        <item>TRUNC|number; [decimals]|A number without its decimals.</item>
+        <item>MOD|number; divisor|What is left of a division.</item>
+        <item>QUOTIENT|number; divisor|The whole part of a division.</item>
+        <item>ABS|number|A number without its sign.</item>
+        <item>SQRT|number|The square root.</item>
+        <item>POWER|number; exponent|A number raised to a power.</item>
+        <item>EXP|number|e raised to a number.</item>
+        <item>LN|number|The natural logarithm.</item>
+        <item>LOG|number; [base]|A logarithm (base 10 if none is given).</item>
+        <item>LOG10|number|The logarithm in base 10.</item>
+        <item>PI||The number pi.</item>
+        <item>SIN|angle in radians|The sine of an angle.</item>
+        <item>COS|angle in radians|The cosine of an angle.</item>
+        <item>TAN|angle in radians|The tangent of an angle.</item>
+        <item>RADIANS|angle in degrees|Degrees as radians.</item>
+        <item>DEGREES|angle in radians|Radians as degrees.</item>
+        <item>ATAN2|x; y|The angle of a point, in radians.</item>
+        <item>FACT|number|The factorial.</item>
+        <item>RAND||A random number between 0 and 1.</item>
+        <item>RANDBETWEEN|least; greatest|A random whole number between two.</item>
+        <item>MEDIAN|number1; [number2]; …|The number in the middle.</item>
+        <item>MODE.SNGL|number1; [number2]; …|The number that repeats most.</item>
+        <item>STDEV.S|number1; [number2]; …|The standard deviation of a sample.</item>
+        <item>STDEV.P|number1; [number2]; …|The standard deviation of all the data.</item>
+        <item>VAR.S|number1; [number2]; …|The variance of a sample.</item>
+        <item>LARGE|range; place|The first, second, third… greatest number.</item>
+        <item>SMALL|range; place|The first, second, third… least number.</item>
+        <item>RANK.EQ|number; range; [order]|The place of a number in a list.</item>
+        <item>PERCENTILE.INC|range; part from 0 to 1|The value below which a part of the data is.</item>
+        <item>QUARTILE.INC|range; quartile from 0 to 4|A quartile of the data.</item>
+        <item>CORREL|range1; range2|How much two lists go together (-1 to 1).</item>
+        <item>FORECAST|x; known y; known x|The value a line through the data gives.</item>
+        <item>SLOPE|known y; known x|The slope of the line through the data.</item>
+        <item>INTERCEPT|known y; known x|Where the line through the data crosses the axis.</item>
+        <item>TODAY||Today\'s date.</item>
+        <item>NOW||The date and time now.</item>
+        <item>DATE|year; month; day|A date from its parts.</item>
+        <item>TIME|hour; minute; second|A time from its parts.</item>
+        <item>YEAR|date|The year of a date.</item>
+        <item>MONTH|date|The month of a date.</item>
+        <item>DAY|date|The day of a date.</item>
+        <item>HOUR|time|The hour of a time.</item>
+        <item>MINUTE|time|The minutes of a time.</item>
+        <item>WEEKDAY|date; [first day]|The day of the week, as a number (2: the week starts on Monday).</item>
+        <item>WEEKNUM|date; [first day]|The number of the week in the year.</item>
+        <item>DAYS|last date; first date|The days between two dates.</item>
+        <item>DATEDIF|first date; last date; unit|The time between two dates: \"Y\" years, \"M\" months, \"D\" days.</item>
+        <item>EDATE|date; months|A date some months later.</item>
+        <item>EOMONTH|date; months|The last day of a month.</item>
+        <item>NETWORKDAYS|first date; last date; [holidays]|The working days between two dates.</item>
+        <item>WORKDAY|date; days; [holidays]|A date some working days later.</item>
+        <item>CONCAT|text1; [text2]; …|Joins texts.</item>
+        <item>CONCATENATE|text1; [text2]; …|Joins texts.</item>
+        <item>TEXTJOIN|separator; skip empty ones; text1; [text2]; …|Joins texts with something between them.</item>
+        <item>TEXT|value; format|A number as text, in a format like \"0.00\".</item>
+        <item>VALUE|text|The number a text says.</item>
+        <item>LEFT|text; [letters]|The first letters of a text.</item>
+        <item>RIGHT|text; [letters]|The last letters of a text.</item>
+        <item>MID|text; start; letters|Letters from the middle of a text.</item>
+        <item>LEN|text|How many letters a text has.</item>
+        <item>FIND|what; text; [start]|Where a text is in another (capitals count).</item>
+        <item>SEARCH|what; text; [start]|Where a text is in another.</item>
+        <item>SUBSTITUTE|text; old; new; [which one]|Puts a text in place of another.</item>
+        <item>REPLACE|text; start; letters; new|Changes letters at a place of a text.</item>
+        <item>UPPER|text|A text in capitals.</item>
+        <item>LOWER|text|A text in small letters.</item>
+        <item>PROPER|text|A text with a capital in each word.</item>
+        <item>TRIM|text|A text without extra spaces.</item>
+        <item>REPT|text; times|A text again and again.</item>
+        <item>ISBLANK|cell|True if a cell is empty.</item>
+        <item>ISNUMBER|value|True if it is a number.</item>
+        <item>ISTEXT|value|True if it is text.</item>
+        <item>ISERROR|value|True if it is an error.</item>
+        <item>PMT|rate; payments; loan; [final value]; [type]|The payment of a loan with a fixed rate.</item>
+        <item>IPMT|rate; payment; payments; loan; [final value]; [type]|The interest in one payment of a loan.</item>
+        <item>PPMT|rate; payment; payments; loan; [final value]; [type]|The part of a payment that lowers the loan.</item>
+        <item>FV|rate; payments; payment; [present value]; [type]|What savings are worth in the end.</item>
+        <item>PV|rate; payments; payment; [final value]; [type]|What future payments are worth today.</item>
+        <item>NPER|rate; payment; present value; [final value]; [type]|How many payments a loan takes.</item>
+        <item>RATE|payments; payment; present value; [final value]; [type]; [guess]|The rate of a loan.</item>
+        <item>NPV|rate; value1; [value2]; …|The present value of a project.</item>
+        <item>IRR|values; [guess]|The internal rate of return of a project.</item>
+        <item>EFFECT|nominal rate; periods in a year|The effective yearly rate.</item>
+        <item>NOMINAL|effective rate; periods in a year|The nominal yearly rate.</item>
+        <item>CONVERT|number; from; to|A number in another unit, like \"m\" to \"ft\".</item>
+        <item>COMPLEX|real; imaginary; [letter]|A complex number, like 3+4i.</item>
+        <item>IMABS|complex number|The size of a complex number.</item>
+        <item>IMARGUMENT|complex number|The angle of a complex number, in radians.</item>
+        <item>IMSUM|number1; [number2]; …|Adds complex numbers.</item>
+        <item>IMPRODUCT|number1; [number2]; …|Multiplies complex numbers.</item>
+        <item>IMDIV|number; divisor|Divides complex numbers.</item>
+        <item>DEC2BIN|number; [digits]|A number in binary.</item>
+        <item>BIN2DEC|number|A binary number as a decimal one.</item>
+        <item>DEC2HEX|number; [digits]|A number in hexadecimal.</item>
+        <item>HEX2DEC|number|A hexadecimal number as a decimal one.</item>
+        <item>HYPERLINK|address; [text]|A link in a cell.</item>
+        <item>MMULT|range1; range2|Multiplies two matrices.</item>
+        <item>MINVERSE|range|The inverse of a matrix.</item>
+        <item>MDETERM|range|The determinant of a matrix.</item>
+    </string-array>
+</resources>

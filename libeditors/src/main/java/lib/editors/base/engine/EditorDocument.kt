@@ -538,6 +538,74 @@ interface EditorDocument : PagedDocument {
     /** The function [name] ("SUM", "AVERAGE", ...; English) of the numbers next to the active cell (else [SheetState.NO_NUMBERS]). */
     fun insertSum(name: String): EditorState = command("eoEngine.insertSum(${JSONObject.quote(name)})")
 
+    /** The condition of the active cell's column, or null without a filter there. */
+    fun filterCondition(): FilterCondition? = FilterCondition.parse(execute("eoEngine.getFilterCondition()"))
+
+    /** Shows the rows that meet [condition] in the active cell's column. */
+    fun setFilterCondition(condition: FilterCondition): EditorState = command("eoEngine.setFilterCondition(${condition.toJson()})")
+
+    /** What the selected cells take. */
+    fun limits(): CellLimits = CellLimits.parse(execute("eoEngine.getLimits()"))
+
+    fun setLimits(limits: CellLimits): EditorState = command("eoEngine.setLimits(${limits.toJson()})")
+
+    /** The list of the active cell, to choose from. */
+    fun cellChoices(): List<String> = jsonStrings(execute("eoEngine.getChoices()"))
+
+    /** The formats by value on the selected cells or on the [wholeSheet], those that count first first. */
+    fun rules(wholeSheet: Boolean): List<CellRule> = CellRule.parse(execute("eoEngine.getRules($wholeSheet)"))
+
+    fun rulePresets(): RulePresets = RulePresets.parse(execute("eoEngine.getRulePresets()"))
+
+    /** One of [rulePresets] for the selected cells: [kind] "bars", "scales" or "icons". */
+    fun addRulePreset(kind: String, index: Int): EditorState = command("eoEngine.addRulePreset(${JSONObject.quote(kind)}, $index)")
+
+    fun addRule(rule: CellRule): EditorState = command("eoEngine.addRule(${rule.toJson()})")
+
+    fun removeRule(id: String): EditorState = command("eoEngine.removeRule(${JSONObject.quote(id)})")
+
+    fun clearRules(wholeSheet: Boolean): EditorState = command("eoEngine.clearRules($wholeSheet)")
+
+    /** Small charts of the selected numbers, one for each row, beside them: [type] "line", "column" or "winLoss". */
+    fun addSparklines(type: String): EditorState = command("eoEngine.addSparklines(${JSONObject.quote(type)})")
+
+    fun removeSparklines(): EditorState = command("eoEngine.removeSparklines()")
+
+    fun hasSparklines(): Boolean = execute("eoEngine.hasSparklines()") == "true"
+
+    /** The table around the active cell, for a new pivot table. */
+    fun pivotSource(): PivotData = PivotData.parse(execute("eoEngine.pivotSource()"))!!
+
+    /** The pivot table the active cell is in, or null. */
+    fun pivot(): PivotData? = PivotData.parse(execute("eoEngine.getPivot()"))
+
+    /** A pivot table of the cells of [range] ([PivotData.range]) on a new sheet. */
+    fun insertPivot(range: String, sheetName: String, layout: PivotLayout): EditorState =
+        command("eoEngine.insertPivot(${JSONObject.quote(range)}, ${JSONObject.quote(sheetName)}, ${layout.toJson()})")
+
+    fun setPivot(layout: PivotLayout): EditorState = command("eoEngine.setPivot(${layout.toJson()})")
+
+    /** All pivot tables again, with what their data is now. */
+    fun refreshPivots(): EditorState = command("eoEngine.refreshPivots()")
+
+    /** The color of the tab of the sheet at [index], "RRGGBB" or null for none. */
+    fun setTabColor(index: Int, color: String?): EditorState = command("eoEngine.setTabColor($index, ${color?.let { JSONObject.quote(it) }})")
+
+    /**
+     * Numbers, dates and currency as the region of [tag] ("es-CO") writes them; [functionNames]: the
+     * functions' names in the language by their English ones, none for English.
+     */
+    fun setRegion(tag: String, functionNames: Map<String, String>, trueName: String, falseName: String): EditorState {
+        val names = if (functionNames.isEmpty()) null else JSONObject(functionNames).put(
+            "LocalFormulaOperands", JSONObject().put("CONST_TRUE_FALSE", JSONObject().put("t", trueName).put("f", falseName))
+        )
+        return command("eoEngine.setRegion(${JSONObject.quote(tag)}, $names)")
+    }
+
+    fun region(): SheetRegion = SheetRegion.parse(execute("eoEngine.getRegion()"))
+
+    fun functionGroups(): List<FunctionGroup> = FunctionGroup.parse(execute("eoEngine.getFunctionGroups()"))
+
     /** What the selected cells add up to. */
     fun selectionStats(): SelectionStats = SelectionStats.parse(execute("eoEngine.selectionStats()"))
 

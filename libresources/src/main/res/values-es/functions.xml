@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What the functions of spreadsheets are for: "ENGLISH NAME|arguments|help". In arguments, those in
+    brackets can be left out. The names are the ones users of the language know, "ENGLISH=NAME" each.
+-->
+<resources>
+    <string name="editors_function_names">ACCRINT=INT.ACUM ACCRINTM=INT.ACUM.V ADDRESS=DIRECCION AGGREGATE=AGREGAR AMORDEGRC=AMORTIZ.PROGRE AMORLINC=AMORTIZ.LIN AND=Y ARABIC=NUMERO.ARABE ASIN=ASENO ASINH=ASENOH AVEDEV=DESVPROM AVERAGE=PROMEDIO AVERAGEA=PROMEDIOA AVERAGEIF=PROMEDIO.SI AVERAGEIFS=PROMEDIO.SI.CONJUNTO BAHTTEXT=TEXTOBAHT BETA.DIST=DISTR.BETA.N BETA.INV=INV.BETA.N BETADIST=DISTR.BETA BETAINV=DISTR.BETA.INV BIN2DEC=BIN.A.DEC BIN2HEX=BIN.A.HEX BIN2OCT=BIN.A.OCT BINOM.DIST=DISTR.BINOM.N BINOM.DIST.RANGE=DISTR.BINOM.SERIE BINOM.INV=INV.BINOM BINOMDIST=DISTR.BINOM BITAND=BIT.Y BITLSHIFT=BIT.DESPLIZQDA BITOR=BIT.O BITRSHIFT=BIT.DESPLDCHA BITXOR=BIT.XO CEILING=MULTIPLO.SUPERIOR CEILING.MATH=MULTIPLO.SUPERIOR.MAT CEILING.PRECISE=MULTIPLO.SUPERIOR.EXACTO CELL=CELDA CHAR=CARACTER CHIDIST=DISTR.CHI CHIINV=PRUEBA.CHI.INV CHISQ.DIST=DISTR.CHICUAD CHISQ.DIST.RT=DISTR.CHICUAD.CD CHISQ.INV=INV.CHICUAD CHISQ.INV.RT=INV.CHICUAD.CD CHISQ.TEST=PRUEBA.CHICUAD CHITEST=PRUEBA.CHI CHOOSE=ELEGIR CHOOSECOLS=ELEGIRCOLS CHOOSEROWS=ELEGIRFILAS CLEAN=LIMPIAR CODE=CODIGO COLUMN=COLUMNA COLUMNS=COLUMNAS COMBIN=COMBINAT COMPLEX=COMPLEJO CONCATENATE=CONCATENAR CONFIDENCE=INTERVALO.CONFIANZA CONFIDENCE.NORM=INTERVALO.CONFIANZA.NORM CONFIDENCE.T=INTERVALO.CONFIANZA.T CONVERT=CONVERTIR CORREL=COEF.DE.CORREL COUNT=CONTAR COUNTA=CONTARA COUNTBLANK=CONTAR.BLANCO COUNTIF=CONTAR.SI COUNTIFS=CONTAR.SI.CONJUNTO COUPDAYBS=CUPON.DIAS.L1 COUPDAYS=CUPON.DIAS COUPDAYSNC=CUPON.DIAS.L2 COUPNCD=CUPON.FECHA.L2 COUPNUM=CUPON.NUM COUPPCD=CUPON.FECHA.L1 COVARIANCE.P=COVARIANZA.P COVARIANCE.S=COVARIANZA.M CRITBINOM=BINOM.CRIT CUMIPMT=PAGO.INT.ENTRE CUMPRINC=PAGO.PRINC.ENTRE DATE=FECHA DATEDIF=SIFECHA DATEVALUE=FECHANUMERO DAVERAGE=BDPROMEDIO DAY=DIA DAYS=DIAS DAYS360=DIAS360 DCOUNT=BDCONTAR DCOUNTA=BDCONTARA DEC2BIN=DEC.A.BIN DEC2HEX=DEC.A.HEX DEC2OCT=DEC.A.OCT DECIMAL=CONV.DECIMAL DEGREES=GRADOS DEVSQ=DESVIA2 DGET=BDEXTRAER DISC=TASA.DESC DMAX=BDMAX DMIN=BDMIN DOLLAR=MONEDA DOLLARDE=MONEDA.DEC DOLLARFR=MONEDA.FRAC DPRODUCT=BDPRODUCTO DROP=EXCLUIR DSTDEV=BDDESVEST DSTDEVP=BDDESVESTP DSUM=BDSUMA DURATION=DURACION DVAR=BDVAR DVARP=BDVARP EDATE=FECHA.MES EFFECT=INT.EFECTIVO EOMONTH=FIN.MES ERF=FUN.ERROR ERF.PRECISE=FUN.ERROR.EXACTO ERFC=FUN.ERROR.COMPL ERFC.PRECISE=FUN.ERROR.COMPL.EXACTO ERROR.TYPE=TIPO.DE.ERROR EVEN=REDONDEA.PAR EXACT=IGUAL EXPAND=EXPANDIR EXPON.DIST=DISTR.EXP.N EXPONDIST=DISTR.EXP F.DIST=DISTR.F.N F.DIST.RT=DISTR.F.CD F.INV=INV.F F.INV.RT=INV.F.CD F.TEST=PRUEBA.F.N FACTDOUBLE=FACT.DOBLE FALSE=FALSO FDIST=DISTR.F FILTER=FILTRAR FIND=ENCONTRAR FINDB=ENCONTRARB FINV=DISTR.F.INV FISHERINV=PRUEBA.FISHER.INV FIXED=DECIMAL FLOOR=MULTIPLO.INFERIOR FLOOR.MATH=MULTIPLO.INFERIOR.MAT FLOOR.PRECISE=MULTIPLO.INFERIOR.EXACTO FORECAST=PRONOSTICO FORECAST.ETS=PRONOSTICO.ETS FORECAST.ETS.CONFINT=PRONOSTICO.ETS.CONFINT FORECAST.ETS.SEASONALITY=PRONOSTICO.ETS.ESTACIONALIDAD FORECAST.ETS.STAT=PRONOSTICO.ETS.ESTADISTICA FORECAST.LINEAR=PRONOSTICO.LINEAL FORMULATEXT=FORMULATEXTO FREQUENCY=FRECUENCIA FTEST=PRUEBA.F FV=VF FVSCHEDULE=VF.PLAN GAMMA.DIST=DISTR.GAMMA.N GAMMA.INV=INV.GAMMA GAMMADIST=DISTR.GAMMA GAMMAINV=DISTR.GAMMA.INV GAMMALN=GAMMA.LN GAMMALN.PRECISE=GAMMA.LN.EXACTO GCD=M.C.D GEOMEAN=MEDIA.GEOM GESTEP=MAYOR.O.IGUAL GETPIVOTDATA=IMPORTARDATOSDINAMICOS GROWTH=CRECIMIENTO HARMEAN=MEDIA.ARMO HEX2BIN=HEX.A.BIN HEX2DEC=HEX.A.DEC HEX2OCT=HEX.A.OCT HLOOKUP=BUSCARH HOUR=HORA HSTACK=APILARH HYPERLINK=HIPERVINCULO HYPGEOM.DIST=DISTR.HIPERGEOM.N HYPGEOMDIST=DISTR.HIPERGEOM IF=SI IFERROR=SI.ERROR IFNA=SI.ND IFS=SI.CONJUNTO IMABS=IM.ABS IMAGINARY=IMAGINARIO IMARGUMENT=IM.ANGULO IMCONJUGATE=IM.CONJUGADA IMCOS=IM.COS IMCOSH=IM.COSH IMCOT=IM.COT IMCSC=IM.CSC IMCSCH=IM.CSCH IMDIV=IM.DIV IMEXP=IM.EXP IMLN=IM.LN IMLOG10=IM.LOG10 IMLOG2=IM.LOG2 IMPOWER=IM.POT IMPRODUCT=IM.PRODUCT IMREAL=IM.REAL IMSEC=IM.SEC IMSECH=IM.SECH IMSIN=IM.SENO IMSINH=IM.SENOH IMSQRT=IM.RAIZ2 IMSUB=IM.SUSTR IMSUM=IM.SUM IMTAN=IM.TAN INDEX=INDICE INDIRECT=INDIRECTO INT=ENTERO INTERCEPT=INTERSECCION.EJE INTRATE=TASA.INT IPMT=PAGOINT IRR=TIR ISBLANK=ESBLANCO ISERR=ESERR ISERROR=ESERROR ISEVEN=ES.PAR ISFORMULA=ESFORMULA ISLOGICAL=ESLOGICO ISNA=ESNOD ISNONTEXT=ESNOTEXTO ISNUMBER=ESNUMERO ISODD=ES.IMPAR ISOWEEKNUM=ISO.NUM.DE.SEMANA ISPMT=INT.PAGO.DIR ISREF=ESREF ISTEXT=ESTEXTO KURT=CURTOSIS LARGE=K.ESIMO.MAYOR LCM=M.C.M LEFT=IZQUIERDA LEFTB=IZQUIERDAB LEN=LARGO LENB=LARGOB LINEST=ESTIMACION.LINEAL LOGEST=ESTIMACION.LOGARITMICA LOGINV=DISTR.LOG.INV LOGNORM.DIST=DISTR.LOGNORM LOGNORM.INV=INV.LOGNORM LOGNORMDIST=DISTR.LOG.NORM LOOKUP=BUSCAR LOWER=MINUSC MATCH=COINCIDIR MAXIFS=MAX.SI.CONJUNTO MDURATION=DURACION.MODIF MEDIAN=MEDIANA MID=EXTRAE MIDB=EXTRAEB MINIFS=MIN.SI.CONJUNTO MINUTE=MINUTO MINVERSE=MINVERSA MIRR=TIRM MOD=RESIDUO MODE=MODA MODE.MULT=MODA.VARIOS MODE.SNGL=MODA.UNO MONTH=MES MROUND=REDOND.MULT MUNIT=M.UNIDAD NA=NOD NETWORKDAYS=DIAS.LAB NETWORKDAYS.INTL=DIAS.LAB.INTL NOMINAL=TASA.NOMINAL NORM.DIST=DISTR.NORM.N NORM.INV=INV.NORM NORM.S.DIST=DISTR.NORM.ESTAND.N NORM.S.INV=INV.NORM.ESTAND NORMDIST=DISTR.NORM NORMINV=DISTR.NORM.INV NORMSDIST=DISTR.NORM.ESTAND NORMSINV=DISTR.NORM.ESTAND.INV NOT=NO NOW=AHORA NPV=VNA NUMBERVALUE=VALOR.NUMERO OCT2BIN=OCT.A.BIN OCT2DEC=OCT.A.DEC OCT2HEX=OCT.A.HEX ODD=REDONDEA.IMPAR ODDFPRICE=PRECIO.PER.IRREGULAR.1 ODDFYIELD=RENDTO.PER.IRREGULAR.1 ODDLPRICE=PRECIO.PER.IRREGULAR.2 ODDLYIELD=RENDTO.PER.IRREGULAR.2 OFFSET=DESREF OR=O PDURATION=P.DURACION PERCENTILE=PERCENTIL PERCENTILE.EXC=PERCENTIL.EXC PERCENTILE.INC=PERCENTIL.INC PERCENTRANK=RANGO.PERCENTIL PERCENTRANK.EXC=RANGO.PERCENTIL.EXC PERCENTRANK.INC=RANGO.PERCENTIL.INC PERMUT=PERMUTACIONES PERMUTATIONA=PERMUTACIONES.A PHI=FI PHONETIC=FONETICO PMT=PAGO POWER=POTENCIA PPMT=PAGOPRIN PRICE=PRECIO PRICEDISC=PRECIO.DESCUENTO PRICEMAT=PRECIO.VENCIMIENTO PROB=PROBABILIDAD PRODUCT=PRODUCTO PROPER=NOMPROPIO PV=VA QUARTILE=CUARTIL QUARTILE.EXC=CUARTIL.EXC QUARTILE.INC=CUARTIL.INC QUOTIENT=COCIENTE RADIANS=RADIANES RAND=ALEATORIO RANDARRAY=MATRIZALEAT RANDBETWEEN=ALEATORIO.ENTRE RANK=JERARQUIA RANK.AVG=JERARQUIA.MEDIA RANK.EQ=JERARQUIA.EQV RATE=TASA RECEIVED=CANTIDAD.RECIBIDA REPLACE=REEMPLAZAR REPLACEB=REEMPLAZARB REPT=REPETIR RIGHT=DERECHA RIGHTB=DERECHAB ROMAN=NUMERO.ROMANO ROUND=REDONDEAR ROUNDDOWN=REDONDEAR.MENOS ROUNDUP=REDONDEAR.MAS ROW=FILA ROWS=FILAS RSQ=COEFICIENTE.R2 SEARCH=HALLAR SEARCHB=HALLARB SECOND=SEGUNDO SEQUENCE=SECUENCIA SERIESSUM=SUMA.SERIES SHEET=HOJA SHEETS=HOJAS SIGN=SIGNO SIN=SENO SINH=SENOH SKEW=COEFICIENTE.ASIMETRIA SKEW.P=COEFICIENTE.ASIMETRIA.P SLOPE=PENDIENTE SMALL=K.ESIMO.MENOR SORT=ORDENAR SORTBY=ORDENARPOR SQRT=RAIZ SQRTPI=RAIZ2PI STANDARDIZE=NORMALIZACION STDEV=DESVEST STDEV.P=DESVEST.P STDEV.S=DESVEST.M STDEVA=DESVESTA STDEVP=DESVESTP STDEVPA=DESVESTPA STEYX=ERROR.TIPICO.XY SUBSTITUTE=SUSTITUIR SUBTOTAL=SUBTOTALES SUM=SUMA SUMIF=SUMAR.SI SUMIFS=SUMAR.SI.CONJUNTO SUMPRODUCT=SUMAPRODUCTO SUMSQ=SUMA.CUADRADOS SUMX2MY2=SUMAX2MENOSY2 SUMX2PY2=SUMAX2MASY2 SUMXMY2=SUMAXMENOSY2 SWITCH=CAMBIAR SYD=SYD T.DIST=DISTR.T.N T.DIST.2T=DISTR.T.2C T.DIST.RT=DISTR.T.CD T.INV=INV.T T.INV.2T=INV.T.2C T.TEST=PRUEBA.T.N TAKE=TOMAR TBILLEQ=LETRA.DE.TES.EQV.A.BONO TBILLPRICE=LETRA.DE.TES.PRECIO TBILLYIELD=LETRA.DE.TES.RENDTO TDIST=DISTR.T TEXT=TEXTO TEXTAFTER=TEXTODESPUES TEXTBEFORE=TEXTOANTES TEXTJOIN=UNIRCADENAS TEXTSPLIT=DIVIDIRTEXTO TIME=NSHORA TIMEVALUE=HORANUMERO TINV=DISTR.T.INV TOCOL=ENCOL TODAY=HOY TOROW=ENFILA TRANSPOSE=TRANSPONER TREND=TENDENCIA TRIM=ESPACIOS TRIMMEAN=MEDIA.ACOTADA TRUE=VERDADERO TRUNC=TRUNCAR TTEST=PRUEBA.T TYPE=TIPO UNICHAR=UNICAR UNIQUE=UNICOS UPPER=MAYUSC VALUE=VALOR VDB=DVS VLOOKUP=BUSCARV VSTACK=APILARV WEEKDAY=DIASEM WEEKNUM=NUM.DE.SEMANA WEIBULL=DIST.WEIBULL WEIBULL.DIST=DISTR.WEIBULL WORKDAY=DIA.LAB WORKDAY.INTL=DIA.LAB.INTL WRAPCOLS=AJUSTARCOLS WRAPROWS=AJUSTARFILAS XIRR=TIR.NO.PER XLOOKUP=BUSCARX XMATCH=COINCIDIRX XNPV=VNA.NO.PER XOR=XO YEAR=AÑO YEARFRAC=FRAC.AÑO YIELD=RENDTO YIELDDISC=RENDTO.DESC YIELDMAT=RENDTO.VENCTO Z.TEST=PRUEBA.Z.N ZTEST=PRUEBA.Z</string>
+    <string-array name="editors_function_help">
+        <item>SUM|número1; [número2]; …|Suma números.</item>
+        <item>AVERAGE|número1; [número2]; …|El promedio de números.</item>
+        <item>COUNT|valor1; [valor2]; …|Cuántas celdas tienen números.</item>
+        <item>COUNTA|valor1; [valor2]; …|Cuántas celdas no están vacías.</item>
+        <item>COUNTBLANK|rango|Cuántas celdas están vacías.</item>
+        <item>MAX|número1; [número2]; …|El número mayor.</item>
+        <item>MIN|número1; [número2]; …|El número menor.</item>
+        <item>PRODUCT|número1; [número2]; …|Multiplica números.</item>
+        <item>SUBTOTAL|función; rango1; [rango2]; …|Un total que no cuenta las filas ocultas por un filtro (9 suma, 1 promedia).</item>
+        <item>IF|prueba; valor si es verdad; [valor si es falso]|Un valor si algo se cumple y otro si no.</item>
+        <item>IFS|prueba1; valor1; [prueba2; valor2]; …|El valor de la primera prueba que se cumple.</item>
+        <item>IFERROR|valor; valor si hay error|El valor, u otro si da error.</item>
+        <item>IFNA|valor; valor si no está|El valor, u otro si da #N/A.</item>
+        <item>SWITCH|valor; caso1; resultado1; [caso2; resultado2]; …; [si no]|El resultado del caso que es igual al valor.</item>
+        <item>AND|prueba1; [prueba2]; …|Verdadero si se cumplen todas las pruebas.</item>
+        <item>OR|prueba1; [prueba2]; …|Verdadero si se cumple alguna de las pruebas.</item>
+        <item>XOR|prueba1; [prueba2]; …|Verdadero si se cumple un número impar de pruebas.</item>
+        <item>NOT|prueba|Lo contrario de una prueba.</item>
+        <item>SUMIF|rango; condición; [celdas a sumar]|Suma las celdas que cumplen una condición.</item>
+        <item>SUMIFS|celdas a sumar; rango1; condición1; [rango2; condición2]; …|Suma las celdas que cumplen varias condiciones.</item>
+        <item>COUNTIF|rango; condición|Cuántas celdas cumplen una condición.</item>
+        <item>COUNTIFS|rango1; condición1; [rango2; condición2]; …|Cuántas filas cumplen varias condiciones.</item>
+        <item>AVERAGEIF|rango; condición; [celdas a promediar]|El promedio de las celdas que cumplen una condición.</item>
+        <item>AVERAGEIFS|celdas a promediar; rango1; condición1; [rango2; condición2]; …|El promedio de las celdas que cumplen varias condiciones.</item>
+        <item>MAXIFS|celdas; rango1; condición1; [rango2; condición2]; …|El mayor de las celdas que cumplen condiciones.</item>
+        <item>MINIFS|celdas; rango1; condición1; [rango2; condición2]; …|El menor de las celdas que cumplen condiciones.</item>
+        <item>SUMPRODUCT|rango1; [rango2]; …|Multiplica rangos celda por celda y suma los resultados.</item>
+        <item>SUMSQ|número1; [número2]; …|Suma los cuadrados de números.</item>
+        <item>VLOOKUP|valor; tabla; número de columna; [aproximado]|Busca un valor en la primera columna de una tabla y da otra columna de su fila. Escribe FALSO al final para que sea exacto.</item>
+        <item>HLOOKUP|valor; tabla; número de fila; [aproximado]|Busca un valor en la primera fila de una tabla y da otra fila de su columna.</item>
+        <item>XLOOKUP|valor; dónde buscar; qué dar; [si no está]; [coincidencia]; [orden]|Busca un valor en un rango y da lo que está en el mismo lugar de otro.</item>
+        <item>LOOKUP|valor; dónde buscar; [qué dar]|Busca un valor en un rango ordenado.</item>
+        <item>MATCH|valor; rango; [tipo]|El lugar de un valor en un rango. Escribe 0 al final para que sea exacto.</item>
+        <item>XMATCH|valor; rango; [coincidencia]; [orden]|El lugar de un valor en un rango.</item>
+        <item>INDEX|rango; fila; [columna]|La celda en una fila y columna de un rango.</item>
+        <item>OFFSET|celda; filas; columnas; [alto]; [ancho]|Un rango a cierta distancia de una celda.</item>
+        <item>INDIRECT|texto; [estilo A1]|La celda que nombra un texto.</item>
+        <item>CHOOSE|número; valor1; [valor2]; …|El valor que está en un lugar de una lista.</item>
+        <item>ROW|[celda]|El número de una fila.</item>
+        <item>COLUMN|[celda]|El número de una columna.</item>
+        <item>ROWS|rango|Cuántas filas tiene un rango.</item>
+        <item>COLUMNS|rango|Cuántas columnas tiene un rango.</item>
+        <item>TRANSPOSE|rango|Convierte filas en columnas.</item>
+        <item>FILTER|rango; condición; [si no hay]|Las filas de un rango que cumplen una condición.</item>
+        <item>SORT|rango; [columna]; [orden]; [por columnas]|Un rango ordenado (orden 1 de menor a mayor, -1 al revés).</item>
+        <item>SORTBY|rango; según1; [orden1]; …|Un rango ordenado según otro.</item>
+        <item>UNIQUE|rango; [por columnas]; [solo una vez]|Los valores de un rango sin repetir.</item>
+        <item>SEQUENCE|filas; [columnas]; [inicio]; [paso]|Una lista de números seguidos.</item>
+        <item>ROUND|número; decimales|Redondea un número.</item>
+        <item>ROUNDUP|número; decimales|Redondea hacia arriba, lejos de cero.</item>
+        <item>ROUNDDOWN|número; decimales|Redondea hacia abajo, hacia cero.</item>
+        <item>MROUND|número; múltiplo|Redondea al múltiplo más cercano.</item>
+        <item>CEILING|número; múltiplo|Redondea hacia arriba a un múltiplo.</item>
+        <item>FLOOR|número; múltiplo|Redondea hacia abajo a un múltiplo.</item>
+        <item>INT|número|El entero de abajo.</item>
+        <item>TRUNC|número; [decimales]|Un número sin sus decimales.</item>
+        <item>MOD|número; divisor|Lo que sobra de una división.</item>
+        <item>QUOTIENT|número; divisor|La parte entera de una división.</item>
+        <item>ABS|número|Un número sin su signo.</item>
+        <item>SQRT|número|La raíz cuadrada.</item>
+        <item>POWER|número; exponente|Un número elevado a una potencia.</item>
+        <item>EXP|número|e elevado a un número.</item>
+        <item>LN|número|El logaritmo natural.</item>
+        <item>LOG|número; [base]|Un logaritmo (base 10 si no se escribe otra).</item>
+        <item>LOG10|número|El logaritmo en base 10.</item>
+        <item>PI||El número pi.</item>
+        <item>SIN|ángulo en radianes|El seno de un ángulo.</item>
+        <item>COS|ángulo en radianes|El coseno de un ángulo.</item>
+        <item>TAN|ángulo en radianes|La tangente de un ángulo.</item>
+        <item>RADIANS|ángulo en grados|Pasa grados a radianes.</item>
+        <item>DEGREES|ángulo en radianes|Pasa radianes a grados.</item>
+        <item>ATAN2|x; y|El ángulo de un punto, en radianes.</item>
+        <item>FACT|número|El factorial.</item>
+        <item>RAND||Un número al azar entre 0 y 1.</item>
+        <item>RANDBETWEEN|menor; mayor|Un entero al azar entre dos.</item>
+        <item>MEDIAN|número1; [número2]; …|El número de la mitad.</item>
+        <item>MODE.SNGL|número1; [número2]; …|El número que más se repite.</item>
+        <item>STDEV.S|número1; [número2]; …|La desviación estándar de una muestra.</item>
+        <item>STDEV.P|número1; [número2]; …|La desviación estándar de todos los datos.</item>
+        <item>VAR.S|número1; [número2]; …|La varianza de una muestra.</item>
+        <item>LARGE|rango; lugar|El primero, segundo, tercero… de los mayores.</item>
+        <item>SMALL|rango; lugar|El primero, segundo, tercero… de los menores.</item>
+        <item>RANK.EQ|número; rango; [orden]|El puesto de un número en una lista.</item>
+        <item>PERCENTILE.INC|rango; parte de 0 a 1|El valor por debajo del cual está una parte de los datos.</item>
+        <item>QUARTILE.INC|rango; cuartil de 0 a 4|Un cuartil de los datos.</item>
+        <item>CORREL|rango1; rango2|Qué tanto se relacionan dos listas (de -1 a 1).</item>
+        <item>FORECAST|x; valores y; valores x|El valor que da la recta que sigue los datos.</item>
+        <item>SLOPE|valores y; valores x|La pendiente de la recta que sigue los datos.</item>
+        <item>INTERCEPT|valores y; valores x|Donde la recta que sigue los datos corta el eje.</item>
+        <item>TODAY||La fecha de hoy.</item>
+        <item>NOW||La fecha y la hora de ahora.</item>
+        <item>DATE|año; mes; día|Una fecha a partir de sus partes.</item>
+        <item>TIME|hora; minuto; segundo|Una hora a partir de sus partes.</item>
+        <item>YEAR|fecha|El año de una fecha.</item>
+        <item>MONTH|fecha|El mes de una fecha.</item>
+        <item>DAY|fecha|El día de una fecha.</item>
+        <item>HOUR|hora|La hora de un momento.</item>
+        <item>MINUTE|hora|Los minutos de una hora.</item>
+        <item>WEEKDAY|fecha; [primer día]|El día de la semana, en número (2: la semana empieza el lunes).</item>
+        <item>WEEKNUM|fecha; [primer día]|El número de la semana en el año.</item>
+        <item>DAYS|fecha final; fecha inicial|Los días entre dos fechas.</item>
+        <item>DATEDIF|fecha inicial; fecha final; unidad|El tiempo entre dos fechas: \"Y\" años, \"M\" meses, \"D\" días.</item>
+        <item>EDATE|fecha; meses|Una fecha unos meses después.</item>
+        <item>EOMONTH|fecha; meses|El último día de un mes.</item>
+        <item>NETWORKDAYS|fecha inicial; fecha final; [festivos]|Los días hábiles entre dos fechas.</item>
+        <item>WORKDAY|fecha; días; [festivos]|Una fecha unos días hábiles después.</item>
+        <item>CONCAT|texto1; [texto2]; …|Une textos.</item>
+        <item>CONCATENATE|texto1; [texto2]; …|Une textos.</item>
+        <item>TEXTJOIN|separador; saltar vacías; texto1; [texto2]; …|Une textos con algo entre ellos.</item>
+        <item>TEXT|valor; formato|Un número como texto, con un formato como \"0.00\".</item>
+        <item>VALUE|texto|El número que dice un texto.</item>
+        <item>LEFT|texto; [letras]|Las primeras letras de un texto.</item>
+        <item>RIGHT|texto; [letras]|Las últimas letras de un texto.</item>
+        <item>MID|texto; inicio; letras|Letras del medio de un texto.</item>
+        <item>LEN|texto|Cuántas letras tiene un texto.</item>
+        <item>FIND|qué; texto; [inicio]|Dónde está un texto dentro de otro (cuentan las mayúsculas).</item>
+        <item>SEARCH|qué; texto; [inicio]|Dónde está un texto dentro de otro.</item>
+        <item>SUBSTITUTE|texto; viejo; nuevo; [cuál]|Cambia un texto por otro.</item>
+        <item>REPLACE|texto; inicio; letras; nuevo|Cambia letras en un lugar de un texto.</item>
+        <item>UPPER|texto|Un texto en mayúsculas.</item>
+        <item>LOWER|texto|Un texto en minúsculas.</item>
+        <item>PROPER|texto|Un texto con mayúscula en cada palabra.</item>
+        <item>TRIM|texto|Un texto sin espacios de más.</item>
+        <item>REPT|texto; veces|Un texto repetido.</item>
+        <item>ISBLANK|celda|Verdadero si una celda está vacía.</item>
+        <item>ISNUMBER|valor|Verdadero si es un número.</item>
+        <item>ISTEXT|valor|Verdadero si es texto.</item>
+        <item>ISERROR|valor|Verdadero si es un error.</item>
+        <item>PMT|tasa; cuotas; préstamo; [valor final]; [tipo]|La cuota de un préstamo con tasa fija.</item>
+        <item>IPMT|tasa; cuota; cuotas; préstamo; [valor final]; [tipo]|Los intereses de una cuota de un préstamo.</item>
+        <item>PPMT|tasa; cuota; cuotas; préstamo; [valor final]; [tipo]|La parte de una cuota que baja la deuda.</item>
+        <item>FV|tasa; cuotas; cuota; [valor actual]; [tipo]|Lo que vale un ahorro al final.</item>
+        <item>PV|tasa; cuotas; cuota; [valor final]; [tipo]|Lo que valen hoy unos pagos futuros.</item>
+        <item>NPER|tasa; cuota; valor actual; [valor final]; [tipo]|Cuántas cuotas necesita un préstamo.</item>
+        <item>RATE|cuotas; cuota; valor actual; [valor final]; [tipo]; [estimación]|La tasa de un préstamo.</item>
+        <item>NPV|tasa; valor1; [valor2]; …|El valor presente neto de un proyecto.</item>
+        <item>IRR|valores; [estimación]|La tasa interna de retorno de un proyecto.</item>
+        <item>EFFECT|tasa nominal; periodos al año|La tasa efectiva anual.</item>
+        <item>NOMINAL|tasa efectiva; periodos al año|La tasa nominal anual.</item>
+        <item>CONVERT|número; de; a|Un número en otra unidad, como de \"m\" a \"ft\".</item>
+        <item>COMPLEX|real; imaginaria; [letra]|Un número complejo, como 3+4i.</item>
+        <item>IMABS|número complejo|El módulo de un número complejo.</item>
+        <item>IMARGUMENT|número complejo|El ángulo de un número complejo, en radianes.</item>
+        <item>IMSUM|número1; [número2]; …|Suma números complejos.</item>
+        <item>IMPRODUCT|número1; [número2]; …|Multiplica números complejos.</item>
+        <item>IMDIV|número; divisor|Divide números complejos.</item>
+        <item>DEC2BIN|número; [cifras]|Un número en binario.</item>
+        <item>BIN2DEC|número|Un número binario en decimal.</item>
+        <item>DEC2HEX|número; [cifras]|Un número en hexadecimal.</item>
+        <item>HEX2DEC|número|Un número hexadecimal en decimal.</item>
+        <item>HYPERLINK|dirección; [texto]|Un enlace en una celda.</item>
+        <item>MMULT|rango1; rango2|Multiplica dos matrices.</item>
+        <item>MINVERSE|rango|La inversa de una matriz.</item>
+        <item>MDETERM|rango|El determinante de una matriz.</item>
+    </string-array>
+</resources>
