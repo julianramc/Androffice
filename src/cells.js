@@ -1,3 +1,11 @@
+// sdkjs draws sheets and slides on a canvas that isn't there after some commands; its gradients have to be
+window["eoCanvas"] = function () {
+	var canvas = document.createElement("canvas").getContext("2d"), gradient = { addColorStop: function () {} };
+	["createLinearGradient", "createRadialGradient"].forEach(function (name) {
+		Object.getPrototypeOf(canvas)[name] = function () { return gradient; };
+	});
+};
+
 // What spreadsheets do with their data beyond sorting and filtering by values: filters by
 // condition, lists and limits for cells, formats by value, sparklines, pivot tables and the colors
 // of the sheets' tabs. All of it is sdkjs' own; this file gives the app plain commands for it.
@@ -6,11 +14,7 @@
 //   view(): the sheet shown (WorksheetView), edit(fn): fn as a command that changes the sheet,
 //   warn(id): tells the user, colorHex(color), ascColor(hex), filterAtCell(), filterOptions(filter)
 window["eoCells"] = function (engine, api, shared) {
-	// sdkjs draws the sheet on a canvas that isn't there after some commands; its gradients have to be
-	var canvas = document.createElement("canvas").getContext("2d"), gradient = { addColorStop: function () {} };
-	["createLinearGradient", "createRadialGradient"].forEach(function (name) {
-		Object.getPrototypeOf(canvas)[name] = function () { return gradient; };
-	});
+	window["eoCanvas"]();
 	var view = shared.view, edit = shared.edit, warn = shared.warn;
 	// Warnings of this file, as positive numbers (sdkjs' own ids are negative; 1 is engine.js')
 	var LIST_TOO_LONG = 2, NO_PLACE = 3, NO_HEADINGS = 4, OVER_CELLS = 5, COMMA_IN_LIST = 6;

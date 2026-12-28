@@ -1924,6 +1924,8 @@ window["eoStartEngine"] = function () {
 	var native = window["native"];
 	var isPresentation = api.editorId === AscCommon.c_oEditorId.Presentation;
 
+	window["eoCanvas"]();
+
 	// Lay out with timers, as the web editor does, instead of the whole document at once
 	window["NATIVE_EDITOR_ENJINE_SYNC_RECALC"] = false;
 
