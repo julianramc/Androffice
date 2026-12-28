@@ -25,7 +25,7 @@ sleep 3
 shot wide-screens-home
 [ "$(top 'text="Home"')" -lt "$(top 'text="Settings"')" ] || fail "the app's places aren't at the side"
 [ "$(left 'text="Settings"')" -lt 200 ] || fail "the app's places aren't at the start: $(left 'text="Settings"')"
-tap_text "On device"
+tap_text "On Device"
 sleep 3
 shot wide-screens-device
 tap_text "Settings"
