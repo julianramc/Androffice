@@ -662,9 +662,13 @@ interface EditorDocument : PagedDocument {
     /**
      * Makes the text, shapes and pictures of [page] editable, as text boxes, shapes and pictures
      * (the web PDF editor's "Edit text"), in one undo step. Their text is formatted as in
-     * presentations ([PdfState.textBox]).
+     * presentations ([PdfState.textBox]). A page it can't be done with stays as it is
+     * ([editPageProblem]).
      */
     fun editPage(page: Int): EditorState = command("eoEngine.editPage($page)")
+
+    /** Why the last [editPage] left the page as it was; null if it can be edited. */
+    fun editPageProblem(): PageEditProblem? = PageEditProblem.of(execute("eoEngine.editPageProblem()"))
 
     /**
      * While co-editing, [editPage] waits for the page's pictures to be uploaded: their names in

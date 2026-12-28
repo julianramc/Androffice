@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
@@ -58,6 +59,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -79,6 +81,7 @@ import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.SpellService
 import lib.editors.base.engine.DocumentResult
 import lib.editors.base.engine.FormField
+import lib.editors.base.engine.PageEditProblem
 import lib.editors.base.engine.PageSize
 import lib.editors.base.engine.PdfImage
 import lib.editors.base.engine.PdfMarkup
@@ -122,6 +125,7 @@ import lib.editors.gbase.ribbon.RibbonFormat
 import lib.editors.gbase.ribbon.RibbonKind
 import lib.editors.gbase.ribbon.RibbonTab
 import lib.editors.gbase.ribbon.RibbonTool
+import lib.editors.gbase.wait.EngineWait
 import lib.editors.gbase.window.EditorHandover
 import lib.editors.gbase.window.OpenEditor
 import lib.toolkit.base.managers.covers.Cover
@@ -546,7 +550,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         lifecycleScope.launch {
             var needsPassword = false
             var openedText: TextOptions? = null
-            val opened = withContext(EditorEngine.dispatcher) {
+            // Also what was open before may still keep the engine
+            val opened = waitForEngine(patienceMs = OPENING_PATIENCE_MS) { withContext(EditorEngine.dispatcher) {
                 var start = SystemClock.elapsedRealtime()
                 if (!EditorEngine.initialize(this@BaseEditorActivity)) return@withContext null
                 Log.i(TAG, "engine ready: ${SystemClock.elapsedRealtime() - start} ms")
@@ -567,7 +572,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 val pages = (0 until document.pageCount).map { document.pageSize(it) }
                 Log.i(TAG, "open + layout: ${SystemClock.elapsedRealtime() - start} ms, ${pages.size} pages")
                 Triple(document, pages, document.state())
-            }
+            } }
             if (needsPassword) {
                 askPassword(wrong = password.isNotEmpty()) { openDocument(uri, file, it, text) }
                 return@launch
@@ -2463,16 +2468,30 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // edited as on slides
     private fun editPageText() {
         val document = document ?: return
+        if (preparingPage?.isActive == true) return
         val page = documentView.visiblePage()
-        lifecycleScope.launch {
-            if (!withContext(EditorEngine.dispatcher) { document.canEditPage(page) }) {
+        // The changes so far are there again if this has to be ended
+        if (modified || isInkOnItsWay) keepDraft()
+        preparingPage = lifecycleScope.launch {
+            var already = false
+            val problem = waitForEngine(Resources.string.editors_pdf_edit_text_preparing) {
+                already = !withContext(EditorEngine.dispatcher) { document.canEditPage(page) }
+                if (already) return@waitForEngine null
+                edit { editPage(page) }
+                withContext(EditorEngine.dispatcher) { document.editPageProblem() }
+            }
+            if (already) {
                 toast(getString(Resources.string.editors_pdf_edit_text_already))
                 return@launch
             }
-            edit { editPage(page) }
-            // The file doesn't tell which letters its text has: the page stays as it is
-            if (withContext(EditorEngine.dispatcher) { document.canEditPage(page) }) {
-                toast(getString(Resources.string.editors_pdf_edit_text_unreadable), long = true)
+            // The page stays as it is
+            if (problem != null) {
+                val message = when (problem) {
+                    PageEditProblem.UNREADABLE -> Resources.string.editors_pdf_edit_text_unreadable
+                    PageEditProblem.SLOW -> Resources.string.editors_pdf_edit_text_slow
+                    PageEditProblem.FAILED -> Resources.string.editors_pdf_edit_text_failed
+                }
+                toast(getString(message), long = true)
                 return@launch
             }
             // Co-editing: the others get the page's pictures from the Document Server
@@ -2480,6 +2499,43 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             toast(getString(Resources.string.editors_pdf_edit_text_done))
         }
     }
+
+    private var preparingPage: Job? = null
+
+    // ---------------------------------------------------------------------------------
+    // Something the engine takes long for, or doesn't end: its thread can't be stopped, and
+    // everything waits for it, also other documents
+
+    private suspend fun <T> waitForEngine(label: Int? = null, patienceMs: Long = EngineWait.PATIENCE_MS, work: suspend () -> T): T =
+        EngineWait(
+            show = { label?.let { downloadIndicator.start(ENGINE_WAIT, getString(it), getString(it)) } },
+            hide = { if (label != null) downloadIndicator.end(ENGINE_WAIT) },
+            ask = ::askToWait,
+            reopen = ::reopenInNewProcess,
+            patienceMs = patienceMs
+        ).during(work)
+
+    // True to go on waiting
+    private suspend fun askToWait(): Boolean = suspendCancellableCoroutine { answer ->
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(Resources.string.editors_wait_title)
+            .setMessage(Resources.string.editors_wait_message)
+            .setPositiveButton(Resources.string.editors_wait_go_on) { _, _ -> answer.resume(true) }
+            .setNegativeButton(Resources.string.editors_wait_reopen) { _, _ -> answer.resume(false) }
+            .setOnCancelListener { answer.resume(true) }
+            .show()
+        answer.invokeOnCancellation { runOnUiThread { dialog.dismiss() } }
+    }
+
+    // This one's process ends once it is stopped (onStop): Android brings the editor back then
+    private fun reopenInNewProcess() {
+        endsProcess = true
+        startActivity(ReopenActivity.intent(this))
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    private var endsProcess = false
 
     // The pictures a page made editable waits for (EditorDocument.imageUploads), uploaded; one
     // that can't be keeps its name (the others don't see it)
@@ -2735,6 +2791,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         if (coEditingUi != null) document?.let { lifecycleScope.launch(EditorEngine.dispatcher) { runCatching { it.coFlush() } } }
         if (!isChangingConfigurations) keepCover()
+        // After the activity's state reached Android
+        if (endsProcess && !isChangingConfigurations) documentView.postDelayed({ Process.killProcess(Process.myPid()) }, STATE_KEPT_MS)
     }
 
     // The PDF with its changes, to go on with if the app is ended before they are saved
@@ -3329,6 +3387,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private companion object {
+        // The key of its indicator (waitForEngine)
+        const val ENGINE_WAIT = "engine"
+        const val OPENING_PATIENCE_MS = 60_000L
+        const val STATE_KEPT_MS = 500L
         const val TAG = "EditorViewer"
         const val VIEW_PREFERENCES = "editors_view"
         const val MOBILE_VIEW = "mobileView"
