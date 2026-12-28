@@ -16,15 +16,7 @@ sleep 1
 # Chooses a file of the Downloads folder
 pick() {
     tap_text "Load a file"
-    sleep 3
-    [ -n "$(center "text=\"$1\"")" ] || {
-        tap_desc "Show roots"
-        sleep 2
-        tap_text "Downloads"
-        sleep 3
-    }
-    shot ai-models-picker
-    tap_text "$1"
+    pick_file "$1"
 }
 pick "notes.task"
 wait_for 'text="This file is not a model the app can use' 20

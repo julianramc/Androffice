@@ -18,9 +18,10 @@ top() { center "$1" | cut -d ' ' -f 2; }
 # Taps the button in the part of the list that belongs to a file
 tap_of() {
     from=$(top "text=\"$1\"")
-    set -- $(screen | grep -F "text=\"$2\"" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -d 'bounds="[' | tr ']' ' ' |
+    button=$2
+    set -- $(screen | grep -F "text=\"$button\"" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -d 'bounds="[' | tr ']' ' ' |
         awk -F'[ ,]' -v from="$from" '($2+$4)/2 > from {print int(($1+$3)/2), int(($2+$4)/2); exit}')
-    [ $# -eq 2 ] && adb shell input tap "$1" "$2" || fail "not on screen: $2 of a file"
+    [ $# -eq 2 ] && adb shell input tap "$1" "$2" || fail "not on screen: $button of a file"
     sleep 1
 }
 

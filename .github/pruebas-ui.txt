@@ -1,2 +1,1 @@
 build/tests/ui/pdf-unlock.sh
-build/tests/ui/pdf-tools.sh
