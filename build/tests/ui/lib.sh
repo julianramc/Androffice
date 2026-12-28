@@ -11,7 +11,11 @@ fail() {
 }
 
 # Copies a document into the app's storage and opens it in its editor; waits until a page is drawn
+# With $OPEN_WITH, what else the intent has this time: READ_ONLY to read it
+READ_ONLY="--ei KEY_EDIT_ACCESS 1"
 open_document() {
+    WITH=${OPEN_WITH:-}
+    OPEN_WITH=
     NAME=$(basename "$1")
     adb push "$1" "/data/local/tmp/$NAME" > /dev/null 2>&1
     APP_UID=$(adb shell stat -c %u "/data/data/$PACKAGE" | tr -d '\r')
@@ -28,13 +32,13 @@ open_document() {
         *) ACTIVITY=lib.editors.gdocs.ui.activities.DocsActivity ;;
     esac
     adb logcat -c
-    adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" > /dev/null
+    adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" $WITH > /dev/null
     for i in $(seq 1 120); do
         adb logcat -d -s EditorViewer | grep -q "render page" && { sleep 3; return 0; }
         crashed && return 1
         # An emulator that has just started may go home after this
         [ "$i" = 45 ] && ! adb logcat -d -s EditorViewer | grep -q EditorViewer: &&
-            adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" > /dev/null
+            adb shell am start -n "$PACKAGE/$ACTIVITY" -d "file://$FILES_DIR/$NAME" $WITH > /dev/null
         sleep 2
     done
     fail "$NAME wasn't shown"

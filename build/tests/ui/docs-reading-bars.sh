@@ -1,5 +1,6 @@
 # Reading a long document: the bars go and come back, the pill with the page goes to any of them,
 # the colours of the pages change at once and selected text has its own actions
+OPEN_WITH=$READ_ONLY
 open_document /src/document-templates/sample/sample.docx || return
 wide=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); w=${wide%x*}; h=${wide#*x}
 top_of() { screen | grep -F "resource-id=\"$PACKAGE:$1\"" | grep -o 'bounds="\[[0-9]*,[0-9]*' | head -1 | cut -d , -f 2; }
@@ -41,8 +42,7 @@ adb shell input keyevent BACK
 sleep 1
 
 # Selected text, with what one does with it: highlighting it, from the pill
-tap_desc "Edit"
-sleep 4
+open_document /src/document-templates/sample/sample.docx || return
 set -- $(center 'text="Text Editors"')
 [ $# -eq 2 ] || fail "not on screen: the heading"
 adb shell input swipe "$1" "$2" "$1" "$2" 900
