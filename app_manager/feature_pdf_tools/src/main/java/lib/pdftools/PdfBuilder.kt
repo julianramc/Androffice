@@ -37,9 +37,10 @@ internal object PdfBuilder {
 
     /**
      * Leaves in the [file] a copy that opens without the [password] the user knows, or tells why it
-     * can't. The limits its author set still count (see [PdfUnlocker]).
+     * can't. The limits its author set still count (see [PdfUnlocker]): if they don't let its pages be
+     * used, that copy is left in [apart] and the file stays as it is, for the author's password.
      */
-    fun unlock(file: File, password: String, temporary: File): Lock? {
+    fun unlock(file: File, password: String, temporary: File, apart: File? = null): Lock? {
         val copy = File(temporary, file.name + ".open")
         try {
             return when (PdfUnlocker.unlock(file, password, copy, temporary)) {
@@ -47,7 +48,7 @@ internal object PdfBuilder {
                 UnlockResult.NEEDS_PASSWORD, UnlockResult.WRONG_PASSWORD -> Lock.WRONG
                 UnlockResult.NEEDS_OWNER_PASSWORD -> Lock.AUTHOR
                 UnlockResult.UNLOCKED, UnlockResult.UNLOCKED_KEEPING_RESTRICTIONS -> lock(copy, temporary).also {
-                    if (it == null) copy.copyTo(file, overwrite = true)
+                    if (it == null) copy.copyTo(file, overwrite = true) else apart?.let { target -> copy.copyTo(target, overwrite = true) }
                 }
             }
         } finally {

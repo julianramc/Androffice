@@ -9,12 +9,18 @@ internal enum class Lock {
     /** The one that was given isn't it. */
     WRONG,
     /** Its author doesn't let it be taken apart without theirs. */
-    AUTHOR
+    AUTHOR,
+    /** The one that was given isn't the author's. */
+    WRONG_AUTHOR;
+
+    val isAuthors get() = this == AUTHOR || this == WRONG_AUTHOR
+    val isWrong get() = this == WRONG || this == WRONG_AUTHOR
 }
 
 /**
  * One of the files for a new PDF. [pages]: which of them, as the user writes it. [turns]: how many
- * degrees each page was turned to the right. A picture is a page of its own.
+ * degrees each page was turned to the right. A picture is a page of its own. [apart]: a copy that opens
+ * without a password, of one whose author doesn't let it be with others.
  */
 internal data class PdfItem(
     val id: Int,
@@ -24,7 +30,8 @@ internal data class PdfItem(
     val isPicture: Boolean = false,
     val pages: String = "",
     val turns: Map<Int, Int> = emptyMap(),
-    val lock: Lock? = null
+    val lock: Lock? = null,
+    val apart: File? = null
 ) {
     /** Null if they are written wrong. */
     val chosen: Set<Int>? = PageRanges.parse(pages, pageCount)
@@ -46,6 +53,9 @@ internal data class PdfItem(
         return if (after.isEmpty()) this else copy(pages = PageRanges.format(after, pageCount))
     }
 
+    /** After trying a password, which left it with [result]. */
+    fun tried(result: Lock?): PdfItem = copy(lock = if (result != null && lock?.isAuthors == true) Lock.WRONG_AUTHOR else result)
+
     fun source(): PdfSource? = when {
         !isValid -> null
         isPicture -> PdfSource.Picture(file, turn(1))
@@ -58,4 +68,18 @@ internal fun List<PdfItem>.moved(id: Int, by: Int): List<PdfItem> {
     val from = indexOfFirst { it.id == id }
     val to = from + by
     return if (from < 0 || to !in indices) this else toMutableList().apply { add(to, removeAt(from)) }
+}
+
+/**
+ * What is given to another app: a PDF called [name] of the ones that can be [together], if any,
+ * and the ones that go [apart] as their author doesn't let them be with others.
+ */
+internal class Delivery(val together: List<PdfItem>, val apart: List<PdfItem>) {
+    val name: String get() = together.firstOrNull()?.name.orEmpty().replace(Regex("\\.(pdf|jpe?g|png|webp|heic|heif|gif|bmp)$", RegexOption.IGNORE_CASE), "") + ".pdf"
+}
+
+/** Null if there are none, or while one of them can't go. */
+internal fun List<PdfItem>.delivery(): Delivery? {
+    val (together, others) = partition { it.isValid }
+    return if (isEmpty() || others.any { it.lock?.isAuthors != true || it.apart == null }) null else Delivery(together, others)
 }

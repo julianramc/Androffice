@@ -55,10 +55,10 @@ import lib.compose.ui.theme.colorTextSecondary
 import lib.compose.ui.views.AppButton
 import lib.compose.ui.views.AppDivider
 import lib.compose.ui.views.AppTextButton
-import lib.pdftools.Lock
 import lib.pdftools.PdfItem
 import lib.pdftools.Quality
 import lib.pdftools.R
+import lib.pdftools.delivery
 
 @Composable
 internal fun PdfToolsScreen(
@@ -108,6 +108,12 @@ internal fun PdfToolsScreen(
             enabled = items.isNotEmpty() && items.all { it.isValid } && !state.working,
             onClick = onCreate
         )
+        AppTextButton(
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            title = R.string.pdf_create_share,
+            enabled = items.delivery() != null && !state.working,
+            onClick = viewModel::share
+        )
     }
 
     items.firstOrNull { it.id == state.asking }?.let { item ->
@@ -126,7 +132,7 @@ private fun Item(item: PdfItem, isFirst: Boolean, isLast: Boolean, enabled: Bool
                 Text(item.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                 Text(
                     when {
-                        item.lock == Lock.AUTHOR -> stringResource(R.string.pdf_locked_author)
+                        item.lock?.isAuthors == true -> stringResource(R.string.pdf_locked_author)
                         item.lock != null -> stringResource(R.string.pdf_locked)
                         item.isPicture -> stringResource(R.string.pdf_picture)
                         else -> pluralStringResource(R.plurals.pdf_pages, item.pageCount, item.pageCount)
@@ -137,7 +143,8 @@ private fun Item(item: PdfItem, isFirst: Boolean, isLast: Boolean, enabled: Bool
             }
         }
         if (item.lock != null) {
-            AppTextButton(title = R.string.pdf_enter_password, enabled = enabled) { viewModel.askPassword(item) }
+            val title = if (item.lock.isAuthors) R.string.pdf_enter_author_password else R.string.pdf_enter_password
+            AppTextButton(title = title, enabled = enabled) { viewModel.askPassword(item) }
         }
         if (item.pageCount > 1) {
             OutlinedTextField(
@@ -240,19 +247,19 @@ private fun PasswordDialog(item: PdfItem, isWorking: Boolean, onPassword: (Strin
         title = { Text(stringResource(R.string.pdf_enter_password)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(if (item.lock == Lock.AUTHOR) R.string.pdf_password_author else R.string.pdf_password_needed, item.name))
+                Text(stringResource(if (item.lock?.isAuthors == true) R.string.pdf_password_author else R.string.pdf_password_needed, item.name))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(stringResource(R.string.pdf_unlock_password)) },
                     singleLine = true,
-                    isError = item.lock == Lock.WRONG,
+                    isError = item.lock?.isWrong == true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (canOpen) onPassword(password) }),
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (item.lock == Lock.WRONG && !isWorking) Text(stringResource(R.string.pdf_unlock_wrong), color = MaterialTheme.colors.error)
+                if (item.lock?.isWrong == true && !isWorking) Text(stringResource(R.string.pdf_unlock_wrong), color = MaterialTheme.colors.error)
                 if (isWorking) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
         },

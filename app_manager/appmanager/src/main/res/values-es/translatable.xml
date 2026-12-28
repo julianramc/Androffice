@@ -1043,6 +1043,8 @@
     <string name="placeholder_no_dictionaries_desc">El inglés viene con la aplicación. Los editores descargan otros idiomas cuando un documento los necesita.</string>
 
     <!-- Files other apps open with or share to this one -->
+    <string name="incoming_unlock_pdf">Quitar la contraseña de un PDF</string>
+    <string name="incoming_merge_pdf">Unir varios PDF</string>
     <string name="incoming_private_file">No se puede abrir este archivo.</string>
     <string name="incoming_unsupported">Androffice no puede abrir este tipo de archivo.</string>
     <string name="incoming_already_open">Este documento ya está abierto en otra ventana.</string>

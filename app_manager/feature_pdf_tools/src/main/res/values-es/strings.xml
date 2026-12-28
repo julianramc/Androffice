@@ -24,11 +24,14 @@
     <string name="pdf_quality_light_about">Para enviar por correo o chat. Las imágenes pierden algo de detalle.</string>
     <string name="pdf_saved_size">El PDF se guardó: %1$s.</string>
     <string name="pdf_locked">Tiene contraseña</string>
-    <string name="pdf_locked_author">Su autor limita su uso</string>
+    <string name="pdf_locked_author">Su autor no deja unirlo a otros. Al compartir, va aparte</string>
     <string name="pdf_enter_password">Escribir la contraseña</string>
+    <string name="pdf_enter_author_password">Escribir la contraseña del autor</string>
     <string name="pdf_password_needed">%1$s tiene contraseña. Si la conoces, escríbela para usar sus páginas. El original sigue con su contraseña.</string>
     <string name="pdf_password_author">El autor de %1$s no deja usar sus páginas en otro PDF. Para eso hace falta la contraseña del autor.</string>
     <string name="pdf_create">Crear PDF</string>
+    <string name="pdf_create_share">Crear y compartir</string>
+    <string name="pdf_share">Compartir</string>
     <string name="pdf_new_name">Documento nuevo</string>
     <string name="pdf_saved">El PDF se guardó.</string>
     <string name="pdf_open">Abrir</string>
@@ -41,6 +44,7 @@
         <item quantity="other">%1$d páginas</item>
     </plurals>
     <string name="pdf_choose">Elegir PDF</string>
+    <string name="pdf_choose_another">Elegir otro PDF</string>
     <string name="pdf_error_open_any">No se pudo abrir ese PDF.</string>
     <string name="pdf_error_memory_any">No hay suficiente memoria para ese PDF.</string>
     <string name="pdf_sign_title">Firmar un PDF</string>
@@ -63,7 +67,7 @@
     <string name="pdf_sign_protected">Ese PDF tiene contraseña. Quítala primero con \"Quitar la contraseña de un PDF\".</string>
     <string name="pdf_unlock_title">Quitar la contraseña de un PDF</string>
     <string name="pdf_unlock_open">Quitar la contraseña de un PDF</string>
-    <string name="pdf_unlock_description">Guarda una copia del PDF sin la contraseña que tú conoces. No adivina contraseñas, y los límites del autor (imprimir, copiar) solo se quitan con la contraseña del autor.</string>
+    <string name="pdf_unlock_description">Hace una copia del PDF sin la contraseña que tú conoces, para compartirla o unirla con otros. No adivina contraseñas, y los límites del autor (imprimir, copiar) solo se quitan con la contraseña del autor.</string>
     <string name="pdf_unlock_password">Contraseña</string>
     <string name="pdf_unlock_action">Quitar contraseña</string>
     <string name="pdf_unlock_not_protected">Este PDF no tiene contraseña.</string>
@@ -74,5 +78,6 @@
     <string name="pdf_unlock_done_limits">Listo: la copia abre sin contraseña. Los límites del autor se mantienen: quitarlos necesita su contraseña.</string>
     <string name="pdf_unlock_failed">Algo falló con ese PDF.</string>
     <string name="pdf_unlock_save">Guardar sin contraseña</string>
+    <string name="pdf_unlock_merge">Unirlo con otros</string>
     <string name="pdf_unlock_new_name">%1$s sin contraseña</string>
 </resources>

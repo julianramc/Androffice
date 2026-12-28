@@ -24,11 +24,14 @@
     <string name="pdf_quality_light_about">To send by mail or chat. Pictures lose some detail.</string>
     <string name="pdf_saved_size">The PDF was saved: %1$s.</string>
     <string name="pdf_locked">It has a password</string>
-    <string name="pdf_locked_author">Its author limits its use</string>
+    <string name="pdf_locked_author">Its author doesn\'t let it be with others. When sharing, it goes on its own</string>
     <string name="pdf_enter_password">Enter the password</string>
+    <string name="pdf_enter_author_password">Enter the author\'s password</string>
     <string name="pdf_password_needed">%1$s has a password. If you know it, enter it to use its pages. The original keeps its password.</string>
     <string name="pdf_password_author">The author of %1$s doesn\'t let its pages be used in another PDF. That needs the author\'s password.</string>
     <string name="pdf_create">Create PDF</string>
+    <string name="pdf_create_share">Create and share</string>
+    <string name="pdf_share">Share</string>
     <string name="pdf_new_name">New document</string>
     <string name="pdf_saved">The PDF was saved.</string>
     <string name="pdf_open">Open</string>
@@ -40,6 +43,7 @@
         <item quantity="other">%1$d pages</item>
     </plurals>
     <string name="pdf_choose">Choose a PDF</string>
+    <string name="pdf_choose_another">Choose another PDF</string>
     <string name="pdf_error_open_any">That PDF couldn\'t be opened.</string>
     <string name="pdf_error_memory_any">There isn\'t enough memory for that PDF.</string>
     <string name="pdf_sign_title">Sign a PDF</string>
@@ -62,7 +66,7 @@
     <string name="pdf_sign_protected">That PDF has a password. Remove it first with \"Remove a PDF\'s password\".</string>
     <string name="pdf_unlock_title">Remove a PDF\'s password</string>
     <string name="pdf_unlock_open">Remove a PDF\'s password</string>
-    <string name="pdf_unlock_description">Saves a copy of a PDF without the password you know. It doesn\'t guess passwords, and the author\'s limits (printing, copying) only go with the author\'s password.</string>
+    <string name="pdf_unlock_description">Makes a copy of a PDF without the password you know, to share it or put it together with others. It doesn\'t guess passwords, and the author\'s limits (printing, copying) only go with the author\'s password.</string>
     <string name="pdf_unlock_password">Password</string>
     <string name="pdf_unlock_action">Remove password</string>
     <string name="pdf_unlock_not_protected">This PDF has no password.</string>
@@ -73,5 +77,6 @@
     <string name="pdf_unlock_done_limits">Done: the copy opens without a password. The author\'s limits stay: removing them needs their password.</string>
     <string name="pdf_unlock_failed">Something went wrong with that PDF.</string>
     <string name="pdf_unlock_save">Save without password</string>
+    <string name="pdf_unlock_merge">Put it together with others</string>
     <string name="pdf_unlock_new_name">%1$s without password</string>
 </resources>

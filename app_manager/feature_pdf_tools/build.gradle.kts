@@ -41,6 +41,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":libtoolkit"))
     implementation(project(":libcompose"))
 
     implementation(libs.ktx)
