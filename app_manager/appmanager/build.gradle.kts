@@ -158,9 +158,8 @@ android {
             // Without that key here the APK stays unsigned, for build/scripts/sign-apk.sh of the
             // monorepo to sign it: so the key isn't needed where it's built
             signingConfig = signingConfigs.getByName("eurooffice").takeIf { it.storeFile?.exists() == true }
-            ndk {
-                abiFilters.addAll(appAbis)
-            }
+            // Not both: the splits of the ABIs given have no universal APK that needs it
+            if (givenAbis == null) ndk { abiFilters.addAll(appAbis) }
         }
 
         debug {
@@ -168,7 +167,7 @@ android {
             // JaCoCo report of the unit tests (createDebugUnitTestCoverageReport) for the CI's
             // coverage check
             enableUnitTestCoverage = true
-            ndk {
+            if (givenAbis == null) ndk {
                 if (System.getProperty("os.arch") == "aarch64") {
                     abiFilters.add("arm64-v8a")
                 } else {
