@@ -1,0 +1,3 @@
+build/tests/ui/docs-pages.sh
+build/tests/ui/docs-toolbar.sh
+build/tests/ui/cells-tools.sh
