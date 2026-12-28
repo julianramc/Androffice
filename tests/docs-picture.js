@@ -1,12 +1,9 @@
 // document: editors-engine/tests/documents/picture.docx
 // save: docs-picture.docx
 // A picture as Word writes them (stretched over its whole frame, described in the text's drawing)
-var logicDocument = Asc.editor.WordControl.m_oLogicDocument;
 function crop() { return JSON.parse(eoEngine.getCrop()); }
 function near(a, b) { return Math.abs(a - b) < 0.05; }
-function select() {
-	logicDocument.DrawingObjects.selectById(logicDocument.GetAllDrawingObjects()[0].Get_Id(), 0);
-}
+function select() { click(0, 30, 30); }
 // Where the page's picture is drawn, whole: [x, y, width, height], in its frame
 function drawn() {
 	var graphics = AscCommon.CNativeGraphics.prototype, bounds = graphics.put_TextureBounds, last = null;
@@ -41,9 +38,14 @@ t.run("a picture of a file", function () {
 	eoEngine.undo();
 	t.eq("undone, nothing to save", t.state().modified, false);
 	t.eq("nor to undo", t.state().interface.CanUndo, false);
+	// In the text below the picture
+	click(0, 30, 124);
 	eoEngine.addBookmark("Place");
 	t.eq("a bookmark is a change to save", t.state().modified, true);
 	t.eq("nothing to do again", t.state().interface.CanRedo, false);
+	select();
+	eoEngine.addBookmark("Picture");
+	t.eq("one where a selected picture is", JSON.parse(eoEngine.getBookmarks()).sort().join(), "Picture,Place");
 	eoEngine.beforeSave();
 	eoEngine.afterSave(true);
 	t.eq("saved", t.state().modified, false);
