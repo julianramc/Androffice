@@ -107,4 +107,6 @@
         <item quantity="one">%1$d PDF was saved: %2$s.</item>
         <item quantity="other">%1$d PDFs were saved: %2$s.</item>
     </plurals>
+    <string name="pdf_clean_signed">This PDF has a digital signature, which a clean copy would lose. It wasn\'t shared.</string>
+    <string name="pdf_clean_failed">The clean copy can\'t be made. Nothing was shared.</string>
 </resources>

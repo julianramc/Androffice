@@ -55,6 +55,9 @@ object EditorsContract {
      */
     const val UNLOCK_CLASSNAME = "lib.pdftools.ui.UnlockPdfActivity"
     const val KEY_UNLOCK_PASSWORD = "KEY_UNLOCK_PASSWORD"
+    /** Sharing a copy of a PDF (the intent's data) without its author's data, and without its comments with [KEY_CLEAN_COMMENTS]. */
+    const val CLEAN_CLASSNAME = "lib.pdftools.ui.CleanPdfActivity"
+    const val KEY_CLEAN_COMMENTS = "KEY_CLEAN_COMMENTS"
 
     /**
      * Converting a file: the editor opens it (the intent's data), saves it in the format

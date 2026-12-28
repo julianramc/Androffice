@@ -16,5 +16,10 @@
             android:exported="false"
             android:theme="@style/NoActionBarTheme"
             android:windowSoftInputMode="adjustResize|stateHidden" />
+        <!-- Only shares: the document stays in view behind it -->
+        <activity
+            android:name="lib.pdftools.ui.CleanPdfActivity"
+            android:exported="false"
+            android:theme="@style/DialogCommonTheme" />
     </application>
 </manifest>

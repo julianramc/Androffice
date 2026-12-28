@@ -108,4 +108,6 @@
         <item quantity="one">Se guardó %1$d PDF: %2$s.</item>
         <item quantity="other">Se guardaron %1$d PDF: %2$s.</item>
     </plurals>
+    <string name="pdf_clean_signed">Este PDF tiene una firma digital, y una copia limpia la perdería. No se compartió.</string>
+    <string name="pdf_clean_failed">No se pudo hacer la copia limpia. No se compartió nada.</string>
 </resources>
