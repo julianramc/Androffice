@@ -48,6 +48,8 @@ Actualiza la sección "Estado" al terminar cada paso.
   - [ ] Antes de la etapa 1, los arreglos de su primera prueba en el celular (ver "Fase 8, arreglos del PDF: cómo quedó"): "Editar
     texto" en un PDF volvía ilegible la página, salir de la app reemplazaba el PDF sin preguntar y el nombre del archivo no cabía
     arriba. Falta que los pruebe en su celular.
+  - [ ] Etapa 1, mejoras rápidas (ver "Fase 8, etapa 1: cómo quedó"): colores de cada editor, lectura con toda la pantalla, mesa de
+    páginas en Herramientas PDF, asistente, inicio con portadas y carpetas fijadas, y fórmulas en colores. Falta que la pruebe.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -68,6 +70,8 @@ Los Releases (encima del PDF) están en las ramas `fase-7-releases` (raíz) y `f
 sigue en `fase-7-pdf-editores` y el motor en `fase-7-voz-motor`.
 Los arreglos del PDF (encima de los Releases) están en las ramas `fase-8-arreglos` (raíz), `fase-8-arreglos-editores`
 (`editors-android`) y `fase-8-arreglos-motor` (`editors-engine`); la app sigue en `fase-7-releases-app`.
+La etapa 1 (encima de los arreglos) está en las ramas `fase-8-etapa-1` (raíz), `fase-8-etapa-1-app` (`documents-app-android`),
+`fase-8-etapa-1-editores` (`editors-android`) y `fase-8-etapa-1-motor` (`editors-engine`).
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -102,7 +106,7 @@ Trato: español sencillo, pasos exactos, sin preguntas obvias.
 
 ```sh
 build/scripts/local-prepare.sh     # solo si falta build/out (en el PC del usuario ya está hecho)
-build/scripts/local-gradle.sh :core:testDebugUnitTest :libtoolkit:testDebugUnitTest :libgeditors:testDebugUnitTest :libeditors:testDebugUnitTest :appmanager:testDebugUnitTest :feature_local_ai:testDebugUnitTest :feature_pdf_tools:testDebugUnitTest :feature_ocr:testDebugUnitTest :feature_search:testDebugUnitTest :feature_convert:testDebugUnitTest :appmanager:assembleDebug
+build/scripts/local-gradle.sh :core:testDebugUnitTest :libtoolkit:testDebugUnitTest :libgeditors:testDebugUnitTest :libeditors:testDebugUnitTest :appmanager:testDebugUnitTest :feature_local_ai:testDebugUnitTest :feature_pdf_tools:testDebugUnitTest :feature_ocr:testDebugUnitTest :feature_search:testDebugUnitTest :feature_convert:testDebugUnitTest :feature_home:testDebugUnitTest :appmanager:assembleDebug
 ```
 
 - APK para el celular: `documents-app-android/app_manager/appmanager/build/outputs/apk/debug/androffice-*-arm64-v8a-debug.apk`.
@@ -639,3 +643,22 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - Pruebas: `tests/pdf-editpage-fonts.js`, `pdf-editpage-unreadable.js`, `*-savecopy.js` (motor, con PDF inventados: `subset-fonts.pdf` y
   `no-unicode.pdf`), `DraftStoreTest`, `FoldingTest` y `build/tests/ui/pdf-edit-text.sh`.
 - Nunca usar en pruebas ni subir los documentos del usuario ni sus capturas: el repositorio es público.
+
+## Fase 8, etapa 1: cómo quedó
+
+- Colores: cada editor tiene el suyo, claro y oscuro (`?attr/editorsAccent`, `EditorAccent`; en la app, `libcompose/.../Accent.kt` con
+  los mismos valores), y en modo oscuro el fondo es negro puro (AMOLED).
+- Lectura: con un documento abierto para leer, las barras se van al bajar y vuelven al subir o al tocar (`reader/ReadingBars.kt`,
+  `ui/activities/ReadingUi.kt`), una pastilla dice la página y al arrastrarla dice el capítulo, y al seleccionar texto sale otra con
+  copiar, resaltar, comentar y la IA. No se van con un lector de pantalla ni al editar.
+- Herramientas PDF: una mesa con todas las páginas (`LightTable.kt`, `ui/LightTableGrid.kt`): se arrastran, giran, quitan, separan y
+  vienen de varios archivos o fotos, con deshacer.
+- Asistente: dice que todo pasa en el celular, sobre qué texto se le pregunta y tiene tareas según el tipo de documento.
+- Inicio: módulo nuevo `app_manager/feature_home`. "Continuar trabajando" con la portada de cada documento y por dónde iba, y carpetas
+  fijadas con el selector de Android (del celular, Drive, OneDrive o cualquier app), sin cuentas ni claves. Las portadas las guarda el
+  editor al cerrar (`libtoolkit/.../covers/CoverStore.kt`, en `files/covers`): el nombre del archivo lleva la página y cuántas hay, o
+  0 y las milésimas que iban leídas si se leía en la vista de celular, que no tiene páginas.
+- Hojas: las referencias de la fórmula y sus celdas en colores (`formula/`), la barra se abre en varias líneas y una pastilla dice suma,
+  promedio y cuántas celdas de lo seleccionado (`eoEngine.selectionStats` en `editors-engine`).
+- Lo que el análisis pedía y ya estaba, en `comparacion-analisis.md` (no está en el repositorio). Nada de esto tocó `core` ni `sdkjs`.
+- Pruebas de pantalla nuevas: `app-home`, `cells-formulas` y `docs-reading-bars`; `pdf-tools`, `ai-assistant` y `docs-reading` cambiaron.
