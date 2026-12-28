@@ -1,0 +1,4 @@
+build/tests/ui/app-home.sh
+build/tests/ui/docs-toolbar.sh
+build/tests/ui/app-provider.sh
+build/tests/ui/app-templates.sh
