@@ -2,6 +2,7 @@ package lib.localai.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +14,7 @@ import lib.compose.ui.theme.AccentTheme
 import lib.localai.R
 import lib.localai.text.DocumentKind
 import lib.localai.text.HandedText
+import lib.localai.text.PagedText
 import lib.toolkit.base.managers.utils.EditorsContract
 import java.io.File
 
@@ -41,22 +43,26 @@ class AssistantActivity : AppCompatActivity() {
             finish()
             return
         }
-        val isSelection = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, false)
-        val isEditable = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, false)
-        val kind = DocumentKind.of(intent.getStringExtra(EditorsContract.KEY_ASSISTANT_KIND))
+        val handed = Handed(
+            document = PagedText.of(document),
+            kind = DocumentKind.of(intent.getStringExtra(EditorsContract.KEY_ASSISTANT_KIND)),
+            isSelection = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, false),
+            isEditable = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, false),
+            cell = intent.getStringExtra(EditorsContract.KEY_ASSISTANT_CELL).orEmpty(),
+            cells = intent.getStringExtra(EditorsContract.KEY_ASSISTANT_CELLS).orEmpty(),
+            hasFormula = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_HAS_FORMULA, false)
+        )
         setContentView(ComposeView(this).apply {
             setContent {
                 AccentTheme(Accent.ASSISTANT) {
                     AssistantPanel(
                         viewModel = viewModel,
                         models = models,
-                        document = document,
-                        kind = kind,
-                        isSelection = isSelection,
-                        isEditable = isEditable,
+                        handed = handed,
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onCopy = ::copy,
                         onInsert = ::insert,
+                        onPage = ::showPage,
                         onClose = ::finish
                     )
                 }
@@ -78,12 +84,17 @@ class AssistantActivity : AppCompatActivity() {
     private fun copy(text: String) =
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
 
-    private fun insert(result: String) {
+    private fun showPage(page: Int) {
+        setResult(EditorsContract.RESULT_ASSISTANT_PAGE, Intent().putExtra(EditorsContract.KEY_ASSISTANT_PAGE, page))
+        finish()
+    }
+
+    private fun insert(result: String, form: Form) {
         if (text?.giveBack(result) != true) {
             Toast.makeText(this, R.string.ai_no_room, Toast.LENGTH_LONG).show()
             return
         }
-        setResult(RESULT_OK)
+        setResult(RESULT_OK, Intent().putExtra(EditorsContract.KEY_ASSISTANT_RESULT, form.name))
         finish()
     }
 }

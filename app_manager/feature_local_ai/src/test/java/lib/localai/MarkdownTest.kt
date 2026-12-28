@@ -82,4 +82,14 @@ class MarkdownTest {
         val text = "Just a line.\n\nAnd 2 * 3."
         assertEquals(text, Markdown.withoutMarks(text))
     }
+
+    @Test
+    fun `as HTML, for a document`() {
+        assertEquals("<h2>Pagos &amp; fechas</h2><p>El <b>5 de marzo</b>, a &lt;Ana&gt;.</p>", Markdown.toHtml("## Pagos & fechas\nEl **5 de marzo**, a <Ana>."))
+        assertEquals(
+            "<ul><li>one<ol><li>a</li><li>b</li></ol></li><li>two</li></ul><ol><li>x</li></ol><p>end</p>",
+            Markdown.toHtml("- one\n  1. a\n  2. b\n- two\n1. x\n\nend")
+        )
+        assertEquals("<table border=\"1\"><tr><th>A</th><th>B</th></tr><tr><td>1</td><td><i>2</i></td></tr></table>", Markdown.toHtml("| A | B |\n|---|---|\n| 1 | *2* |"))
+    }
 }

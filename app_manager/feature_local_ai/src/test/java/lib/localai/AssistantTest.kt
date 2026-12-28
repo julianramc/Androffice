@@ -3,6 +3,7 @@ package lib.localai
 import kotlinx.coroutines.test.runTest
 import lib.localai.text.Assistant
 import lib.localai.text.TextGenerator
+import lib.localai.text.Tone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -125,5 +126,36 @@ class AssistantTest {
         assertTrue("| City | Sales |\n| Cali | 20 |" in generator.prompts.last())
         assistant.questions("Our plan for the year") { _, _, _ -> }
         assertTrue("Our plan for the year" in generator.prompts.last() && "five questions" in generator.prompts.last())
+    }
+
+    @Test
+    fun `another tone keeps the paragraphs and the language`() = runTest {
+        val generator = Generator { "ok" }
+        val letter = (1..40).joinToString(" ") { "Hola, mañana no puedo ir a la reunión." }
+        assertEquals("ok\n\nok", Assistant(generator, "English").tone("$letter\n\n$letter".take(2 * letter.length + 2), Tone.FORMAL) { _, _, _ -> }.replace("ok ok", "ok"))
+        assertTrue(generator.prompts.all { "Spanish" in it && "formal" in it })
+    }
+
+    @Test
+    fun `the facts of a long document are looked for until they are found`() = runTest {
+        val generator = Generator { prompt -> if ("word1 " in prompt) "Seller: Acme\nTotal: -" else if ("Total:" in prompt) "Total: 119\nSeller: Other" else "-" }
+        assertEquals("Seller: Acme\nTotal: 119", Assistant(generator, "Spanish").data(long, listOf("Seller", "Total", "Due date")) { _, _, _ -> })
+        assertTrue("Seller:" !in generator.prompts[1])
+    }
+
+    @Test
+    fun `a formula is asked for with the cells and what it should do`() = runTest {
+        val generator = Generator { "=SUM(B2:B9)" }
+        assertEquals("=SUM(B2:B9)", Assistant(generator, "Spanish").formula("Column B: Price", "the total of the prices") { _, _, _ -> })
+        assertTrue("Column B: Price" in generator.prompts.single() && generator.prompts.single().endsWith("the total of the prices"))
+        Assistant(generator, "Spanish").explainFormula("F2: =SUM(B2:B9)") { _, _, _ -> }
+        assertTrue("in Spanish" in generator.prompts.last())
+    }
+
+    @Test
+    fun `slides are made of what a long text says`() = runTest {
+        val generator = Generator { if ("Make the slides" in it) "# T\n## S\n- p" else "short" }
+        assertEquals("# T\n## S\n- p", Assistant(generator, "Spanish").outline(long) { _, _, _ -> })
+        assertTrue(generator.prompts.size > 2)
     }
 }

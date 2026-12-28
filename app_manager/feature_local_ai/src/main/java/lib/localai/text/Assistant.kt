@@ -107,10 +107,71 @@ class Assistant(private val generator: TextGenerator, private val language: Stri
         onProgress
     )
 
+    /** The text again in another [tone], in its own language. */
+    suspend fun tone(text: String, tone: Tone, onProgress: OnProgress): String {
+        val own = TextLanguage.of(text) ?: "the language of the text"
+        return rewrite(
+            text,
+            "You are an editor. You write texts again without changing what they say, their names, dates or amounts. You never translate.",
+            { "Text:\n$it\n\nWrite the text above in $own ${tone.request}. Write only the new text." },
+            onProgress, MAX_TONED_TOKENS
+        )
+    }
+
+    /** The facts with these [names] ("Total", "Due date"), a line each as "name: value". */
+    suspend fun data(text: String, names: List<String>, onProgress: OnProgress): String {
+        val found = linkedMapOf<String, String>()
+        val parts = split(text, READING_SHARE)
+        fun lines() = names.mapNotNull { name -> found[name]?.let { "$name: $it" } }.joinToString("\n")
+        for ((index, part) in parts.withIndex()) {
+            // What the first pages say of it counts, and isn't asked again
+            val missing = names.filter { it !in found }
+            if (missing.isEmpty()) break
+            val list = missing.joinToString("\n") { "$it:" }
+            val answer = generator.generate(
+                "You find facts in documents. You copy them as the text has them. You never make anything up.",
+                "Text:\n$part\n\nFill in this list with what the text above says. If it doesn't say it, write \"-\".\n$list"
+            ) { onProgress(listOf(lines(), it).filter(String::isNotEmpty).joinToString("\n"), index + 1, parts.size) }
+            FoundData.values(answer, missing).forEach { (name, value) -> found[name] = value }
+        }
+        return lines()
+    }
+
+    /** The slides of a presentation about the text, for [SlideOutline]. */
+    suspend fun outline(text: String, onProgress: OnProgress): String = condensed(
+        text,
+        "You make presentations. Write in $language. Use only facts from the text.",
+        "Summarize the main points of this text in $language:\n\n",
+        "Make the slides of a presentation in $language about the text below: four to eight slides, each with a title and three to five short points. " +
+            "Write them like this:\n# Title of the presentation\n## Title of the slide\n- point\n- point\n\nText:\n",
+        onProgress
+    )
+
+    /** A formula for what [request] describes. [cells]: what the sheet has and where the formula goes. */
+    suspend fun formula(cells: String, request: String, onProgress: OnProgress): String = generator.generate(
+        "You write formulas for Excel. You use English names of functions, commas between arguments, and only the cells you are given. " +
+            "You answer with one formula, which begins with =, and nothing else.",
+        "The total of column B, from row 2 to 9: =SUM(B2:B9)\n" +
+            "How many rows of column C say \"Paid\": =COUNTIF(C2:C9,\"Paid\")\n" +
+            "The total of column D where column A is \"North\": =SUMIF(A2:A9,\"North\",D2:D9)\n\n" +
+            "${fitting(cells)}\n\nWrite the formula for this: ${request.take(MAX_QUESTION_CHARS)}"
+    ) { onProgress(it, 1, 1) }
+
+    /** What the formula in the active cell does, which [cells] begins with. */
+    suspend fun explainFormula(cells: String, onProgress: OnProgress): String = generator.generate(
+        "You explain formulas of spreadsheets to people who don't know them. Write in $language, in simple words. Be brief.",
+        "${fitting(cells)}\n\nExplain in $language what the formula calculates and what each of its parts does."
+    ) { onProgress(it, 1, 1) }
+
+    // As much of it as fits, from the beginning
+    private fun fitting(text: String) = split(text, READING_SHARE).firstOrNull().orEmpty()
+
     // In short parts, as small models copy or shorten long ones instead. What is between them, spaces
     // or the end of a paragraph, stays as it was
-    private suspend fun rewrite(text: String, system: String, prompt: (String) -> String, onProgress: OnProgress): String {
-        val ranges = TextParts.ranges(text, minOf((generator.maxTokens * REWRITING_SHARE).toInt(), MAX_REWRITTEN_TOKENS), generator::countTokens)
+    private suspend fun rewrite(
+        text: String, system: String, prompt: (String) -> String, onProgress: OnProgress, most: Int = MAX_REWRITTEN_TOKENS
+    ): String {
+        val ranges = TextParts.ranges(text, minOf((generator.maxTokens * REWRITING_SHARE).toInt(), most), generator::countTokens)
         val gaps = ranges.zipWithNext { one, next -> text.substring(one.end, next.start) }
         return inParts(ranges.map { text.substring(it.start, it.end) }, system, prompt, onProgress) { gaps[it] }
     }
@@ -139,6 +200,8 @@ class Assistant(private val generator: TextGenerator, private val language: Stri
         const val READING_SHARE = 0.6
         const val REWRITING_SHARE = 0.35
         const val MAX_REWRITTEN_TOKENS = 100
+        // Another tone needs more around it than a correction
+        const val MAX_TONED_TOKENS = 250
         const val PARTS_PER_ANSWER = 4
         const val MAX_ROUNDS = 4
         const val MIN_SHORTENING = 0.8

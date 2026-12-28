@@ -78,4 +78,64 @@
         <item quantity="many">%1$d cambios. Toca uno para descartarlo.</item>
         <item quantity="other">%1$d cambios. Toca uno para descartarlo.</item>
     </plurals>
+    <string name="ai_tone">Tono</string>
+    <string name="ai_tone_formal">Formal</string>
+    <string name="ai_tone_friendly">Amigable</string>
+    <string name="ai_tone_short">Más corto</string>
+    <string name="ai_tone_long">Más largo</string>
+    <string name="ai_tone_clear">Más sencillo</string>
+    <string name="ai_data">Sacar sus datos</string>
+    <string name="ai_outline">Hacer diapositivas</string>
+    <string name="ai_formula">Crear una fórmula</string>
+    <string name="ai_explain_formula">Explicar la fórmula</string>
+    <string name="ai_formula_hint">¿Qué debe calcular?</string>
+    <string name="ai_formula_create">Crear</string>
+    <string name="ai_formula_example">Por ejemplo: el total de ventas de Bello</string>
+    <string name="ai_formula_put">Ponerla en %1$s</string>
+    <string name="ai_formula_none">La IA no escribió una fórmula. Dilo con otras palabras o nombra las columnas.</string>
+    <string name="ai_formula_broken">Esta fórmula no está completa. Inténtalo de nuevo.</string>
+    <string name="ai_formula_circular">Esta fórmula contaría su propia celda, %1$s. Ve a una celda vacía e inténtalo de nuevo.</string>
+    <string name="ai_about_cell">Sobre la celda %1$s y las que la rodean</string>
+    <string name="ai_about_cells">Sobre las celdas seleccionadas</string>
+    <string name="ai_sources">Dónde lo dice</string>
+    <string name="ai_page">Página %1$d</string>
+    <string name="ai_not_in_text">Revísalo: el documento no lo tiene escrito así</string>
+    <string name="ai_data_none">El documento no trae ninguno de estos datos.</string>
+    <string name="ai_slides_insert">Insertar las diapositivas</string>
+    <string name="ai_slides_create">Crear la presentación</string>
+    <string name="ai_slides_count">%1$d diapositivas</string>
+    <string name="ai_slides_none">La IA no escribió diapositivas. Inténtalo de nuevo o usa el modelo recomendado.</string>
+    <string name="ai_memory">Este teléfono tiene %1$d GB de memoria, con %2$s libres ahora.</string>
+    <string name="ai_memory_good">Cabe bien en este teléfono</string>
+    <string name="ai_memory_tight">En este teléfono puede ir lento o cerrarse solo</string>
+    <string name="ai_memory_too_large">Demasiado grande para este teléfono</string>
+    <string name="ai_memory_best">Sugerido para este teléfono</string>
+    <!-- What is looked for in invoices and contracts -->
+    <string-array name="ai_data_invoice">
+        <item>Vendedor</item>
+        <item>NIT del vendedor</item>
+        <item>Comprador</item>
+        <item>NIT del comprador</item>
+        <item>Número de factura</item>
+        <item>Fecha</item>
+        <item>Fecha de vencimiento</item>
+        <item>Subtotal</item>
+        <item>IVA</item>
+        <item>Total</item>
+        <item>Moneda</item>
+        <item>Forma de pago</item>
+    </string-array>
+    <string-array name="ai_data_contract">
+        <item>Tipo de contrato</item>
+        <item>Primera parte</item>
+        <item>Segunda parte</item>
+        <item>Objeto</item>
+        <item>Fecha de inicio</item>
+        <item>Fecha de terminación</item>
+        <item>Valor</item>
+        <item>Forma de pago</item>
+        <item>Preaviso para terminarlo</item>
+        <item>Multas</item>
+        <item>Lugar y fecha de firma</item>
+    </string-array>
 </resources>

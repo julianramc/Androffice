@@ -3,12 +3,18 @@ package lib.localai
 import lib.localai.text.AssistantTask
 import lib.localai.text.AssistantTask.ASK
 import lib.localai.text.AssistantTask.CORRECT
+import lib.localai.text.AssistantTask.DATA
 import lib.localai.text.AssistantTask.EXPLAIN
+import lib.localai.text.AssistantTask.EXPLAIN_FORMULA
 import lib.localai.text.AssistantTask.FACTS
+import lib.localai.text.AssistantTask.FORMULA
 import lib.localai.text.AssistantTask.INSIGHTS
+import lib.localai.text.AssistantTask.OUTLINE
 import lib.localai.text.AssistantTask.QUESTIONS
 import lib.localai.text.AssistantTask.SUMMARIZE
+import lib.localai.text.AssistantTask.TONE
 import lib.localai.text.AssistantTask.TRANSLATE
+import lib.localai.text.DataKind
 import lib.localai.text.DocumentKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,11 +29,13 @@ class AssistantTaskTest {
         assertTrue(AssistantTask.TRANSLATE.canInsert(isSelection = true))
         assertFalse(AssistantTask.SUMMARIZE.canInsert(isSelection = true))
         assertFalse(AssistantTask.ASK.canInsert(isSelection = true))
+        assertTrue(AssistantTask.TONE.canInsert(isSelection = true))
     }
 
     @Test
     fun `without a selection everything can be inserted`() {
-        assertTrue(AssistantTask.entries.all { it.canInsert(isSelection = false) })
+        // Except what a formula does: it goes in no cell
+        assertEquals(listOf(EXPLAIN_FORMULA), AssistantTask.entries.filter { !it.canInsert(isSelection = false) })
     }
 
     @Test
@@ -39,10 +47,12 @@ class AssistantTaskTest {
 
     @Test
     fun `each kind of document has the tasks that make sense for it`() {
-        assertEquals(listOf(SUMMARIZE, CORRECT, TRANSLATE, FACTS, EXPLAIN), AssistantTask.of(DocumentKind.TEXT))
-        assertEquals(listOf(SUMMARIZE, FACTS, EXPLAIN, TRANSLATE, CORRECT), AssistantTask.of(DocumentKind.PDF))
-        assertEquals(listOf(INSIGHTS, EXPLAIN, SUMMARIZE, TRANSLATE, CORRECT), AssistantTask.of(DocumentKind.CELLS))
-        assertEquals(listOf(SUMMARIZE, QUESTIONS, CORRECT, TRANSLATE, EXPLAIN), AssistantTask.of(DocumentKind.SLIDES))
+        assertEquals(listOf(SUMMARIZE, CORRECT, TONE, TRANSLATE, FACTS, EXPLAIN, OUTLINE), AssistantTask.of(DocumentKind.TEXT))
+        assertEquals(listOf(SUMMARIZE, FACTS, EXPLAIN, TRANSLATE, OUTLINE, CORRECT), AssistantTask.of(DocumentKind.PDF))
+        assertEquals(listOf(FORMULA, EXPLAIN_FORMULA, INSIGHTS, EXPLAIN, SUMMARIZE, TRANSLATE, CORRECT), AssistantTask.of(DocumentKind.CELLS))
+        assertEquals(listOf(SUMMARIZE, QUESTIONS, OUTLINE, CORRECT, TONE, TRANSLATE, EXPLAIN), AssistantTask.of(DocumentKind.SLIDES))
+        // A bill is opened for its amounts
+        assertEquals(listOf(DATA, SUMMARIZE, EXPLAIN), AssistantTask.of(DocumentKind.PDF, DataKind.INVOICE).take(3))
         // Questions are written, not tapped
         assertTrue(DocumentKind.entries.none { ASK in AssistantTask.of(it) })
     }

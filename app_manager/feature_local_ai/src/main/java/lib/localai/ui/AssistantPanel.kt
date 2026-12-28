@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -60,19 +62,18 @@ import lib.localai.model.InstalledModel
 import lib.localai.text.AssistantTask
 import lib.localai.text.DocumentKind
 import lib.localai.text.Markdown
+import lib.localai.text.Tone
 import java.util.Locale
 
 @Composable
 internal fun AssistantPanel(
     viewModel: AssistantViewModel,
     models: ModelsViewModel,
-    document: String,
-    kind: DocumentKind,
-    isSelection: Boolean,
-    isEditable: Boolean,
+    handed: Handed,
     onImport: () -> Unit,
     onCopy: (String) -> Unit,
-    onInsert: (String) -> Unit,
+    onInsert: (String, Form) -> Unit,
+    onPage: (Int) -> Unit,
     onClose: () -> Unit
 ) {
     val modelsState by models.state.collectAsState()
@@ -110,7 +111,7 @@ internal fun AssistantPanel(
                 when {
                     isLooking -> Unit
                     active == null || choosesModel -> ModelsScreen(models, onImport)
-                    else -> Tasks(viewModel, active, document, kind, isSelection, isEditable, ::showModels, onCopy, onInsert)
+                    else -> Tasks(viewModel, active, handed, ::showModels, onCopy, onInsert, onPage)
                 }
             }
         }
@@ -121,34 +122,54 @@ internal fun AssistantPanel(
 private fun Tasks(
     viewModel: AssistantViewModel,
     model: InstalledModel,
-    document: String,
-    kind: DocumentKind,
-    isSelection: Boolean,
-    isEditable: Boolean,
+    handed: Handed,
     onShowModels: () -> Unit,
     onCopy: (String) -> Unit,
-    onInsert: (String) -> Unit
+    onInsert: (String, Form) -> Unit,
+    onPage: (Int) -> Unit
 ) {
+    val document = handed.document.text
     val state by viewModel.state.collectAsState()
     val focus = LocalFocusManager.current
     var question by rememberSaveable { mutableStateOf("") }
-    var choosesLanguage by remember { mutableStateOf(false) }
+    // The task whose choices (languages, tones) are open
+    var choosing by remember { mutableStateOf<AssistantTask?>(null) }
+    // What is written in the field is a question, or what a formula should calculate
+    var writesFormula by rememberSaveable { mutableStateOf(document.isBlank()) }
+    val field = remember { FocusRequester() }
     // The changes of a correction that the user doesn't want, by their number
     var leftOut by remember(state.revision) { mutableStateOf(emptySet<Int>()) }
 
     fun run(task: AssistantTask, argument: String = "") {
         focus.clearFocus()
-        viewModel.run(task, document, argument)
+        viewModel.run(task, handed, argument)
     }
 
     fun ask() {
-        if (question.isNotBlank() && !state.running) run(AssistantTask.ASK, question)
+        if (question.isNotBlank() && !state.running) run(if (writesFormula) AssistantTask.FORMULA else AssistantTask.ASK, question)
+    }
+
+    fun tapped(task: AssistantTask) {
+        if (task != AssistantTask.FORMULA) writesFormula = false
+        when {
+            task == AssistantTask.TRANSLATE || task == AssistantTask.TONE -> choosing = task
+            task != AssistantTask.FORMULA -> run(task)
+            question.isNotBlank() && writesFormula -> ask()
+            else -> {
+                writesFormula = true
+                field.requestFocus()
+            }
+        }
     }
 
     Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(if (isSelection) R.string.ai_about_selection else R.string.ai_about_document),
+                when {
+                    handed.cells.isNotEmpty() && (writesFormula || document.isBlank()) -> stringResource(R.string.ai_about_cell, handed.cell)
+                    handed.kind == DocumentKind.CELLS -> stringResource(R.string.ai_about_cells)
+                    else -> stringResource(if (handed.isSelection) R.string.ai_about_selection else R.string.ai_about_document)
+                },
                 style = MaterialTheme.typography.body2,
                 color = MaterialTheme.colors.colorTextSecondary,
                 modifier = Modifier.weight(1f)
@@ -156,16 +177,16 @@ private fun Tasks(
             AppTextButton(title = stringResource(R.string.ai_model_button, name(model)), onClick = onShowModels)
         }
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistantTask.of(kind).forEach { task ->
+            handed.tasks.forEach { task ->
                 Box {
-                    TaskChip(task, isChosen = state.task == task, enabled = !state.running) { if (task == AssistantTask.TRANSLATE) choosesLanguage = true else run(task) }
-                    if (task == AssistantTask.TRANSLATE) DropdownMenu(expanded = choosesLanguage, onDismissRequest = { choosesLanguage = false }) {
-                        LANGUAGES.forEach { code ->
+                    TaskChip(task, isChosen = if (writesFormula) task == AssistantTask.FORMULA else state.task == task, enabled = !state.running) { tapped(task) }
+                    DropdownMenu(expanded = choosing == task, onDismissRequest = { choosing = null }) {
+                        choices(task).forEach { (argument, name) ->
                             DropdownMenuItem(onClick = {
-                                choosesLanguage = false
-                                run(AssistantTask.TRANSLATE, code)
+                                choosing = null
+                                run(task, argument)
                             }) {
-                                Text(Locale.forLanguageTag(code).displayLanguage.replaceFirstChar { it.titlecase() })
+                                Text(name)
                             }
                         }
                     }
@@ -176,13 +197,16 @@ private fun Tasks(
             OutlinedTextField(
                 value = question,
                 onValueChange = { question = it },
-                placeholder = { Text(stringResource(R.string.ai_question_hint)) },
+                placeholder = { Text(stringResource(if (writesFormula) R.string.ai_formula_hint else R.string.ai_question_hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { ask() }),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).focusRequester(field)
             )
-            AppTextButton(title = R.string.ai_ask, enabled = question.isNotBlank() && !state.running, onClick = ::ask)
+            AppTextButton(title = if (writesFormula) R.string.ai_formula_create else R.string.ai_ask, enabled = question.isNotBlank() && !state.running, onClick = ::ask)
+        }
+        if (writesFormula && state.task == null) {
+            Text(stringResource(R.string.ai_formula_example), style = MaterialTheme.typography.body2, color = MaterialTheme.colors.colorTextSecondary)
         }
         if (state.running) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -207,6 +231,8 @@ private fun Tasks(
             }
         }
         val revision = state.revision
+        val outcome = state.outcome
+        val showPage = onPage.takeIf { handed.document.pages > 1 && !handed.isSelection }
         val scroll = rememberScrollState()
         // What is being written stays in sight, unless one scrolled up to read
         LaunchedEffect(state.text) {
@@ -216,13 +242,18 @@ private fun Tasks(
             state.question?.let { Asked(it) }
             when {
                 revision != null -> RevisionView(revision, leftOut::contains) { leftOut = if (it in leftOut) leftOut - it else leftOut + it }
-                state.task == AssistantTask.TRANSLATE && state.done != null -> SelectionContainer { BeforeAndAfter(document, state.text) }
+                outcome is Outcome.Formula -> FormulaView(outcome.answer, handed.cell)
+                outcome is Outcome.Facts -> FactsView(outcome.facts, hasPages = handed.document.pages > 1, showPage)
+                outcome is Outcome.Slides && outcome.outline != null -> OutlineView(outcome.outline)
+                (state.task == AssistantTask.TRANSLATE || state.task == AssistantTask.TONE) && state.done != null -> SelectionContainer { BeforeAndAfter(document, state.text) }
                 state.task?.hasMarks == true -> SelectionContainer { MarkdownView(state.text, isGrowing = state.running, onCopy) }
                 else -> SelectionContainer { Text(state.text, style = MaterialTheme.typography.body1) }
             }
+            if (outcome is Outcome.Slides && outcome.outline == null) Text(stringResource(R.string.ai_slides_none), color = MaterialTheme.colors.error)
+            if (state.sources.isNotEmpty()) SourcesView(state.sources, showPage)
         }
         if (state.text.isNotEmpty() && !state.running) {
-            val result = revision?.result { it !in leftOut } ?: if (state.task?.hasMarks == true) Markdown.withoutMarks(state.text) else state.text
+            val result = result(state, revision?.result { it !in leftOut })
             val done = state.done?.let {
                 stringResource(if (it.engine == Engine.GPU) R.string.ai_done_gpu else R.string.ai_done_processor, it.ms / 1000f)
             }
@@ -233,15 +264,64 @@ private fun Tasks(
             )
             Row {
                 AppTextButton(title = R.string.ai_copy) { onCopy(result) }
-                if (isEditable && state.canInsert(isSelection)) {
-                    AppTextButton(title = if (isSelection) R.string.ai_replace else R.string.ai_insert, enabled = revision == null || result != document) {
-                        onInsert(result)
-                    }
+                insertion(state, handed, result)?.let { (text, form) ->
+                    AppTextButton(
+                        title = when {
+                            form == Form.FORMULA -> stringResource(R.string.ai_formula_put, handed.cell)
+                            form == Form.SLIDES -> stringResource(if (handed.kind == DocumentKind.SLIDES && handed.isEditable) R.string.ai_slides_insert else R.string.ai_slides_create)
+                            else -> stringResource(if (handed.isSelection) R.string.ai_replace else R.string.ai_insert)
+                        },
+                        enabled = revision == null || result != document
+                    ) { onInsert(text, form) }
                 }
             }
         }
     }
 }
+
+/** What goes back to the editor: how its text is meant (EditorsContract.KEY_ASSISTANT_RESULT). */
+internal enum class Form { TEXT, HTML, FORMULA, SLIDES }
+
+// The result to copy
+private fun result(state: AssistantState, corrected: String?): String = when (val outcome = state.outcome) {
+    is Outcome.Formula -> outcome.answer?.formula ?: state.text
+    is Outcome.Facts -> outcome.facts.joinToString("\n") { "${it.name}\t${it.value}" }
+    else -> corrected ?: if (state.task?.hasMarks == true) Markdown.withoutMarks(state.text) else state.text
+}
+
+// What can be put in the document, or made of it, and how
+private fun insertion(state: AssistantState, handed: Handed, result: String): Pair<String, Form>? {
+    val task = state.task ?: return null
+    if (!state.canInsert(handed.isSelection)) return null
+    return when (val outcome = state.outcome) {
+        // A new presentation needs no document to write in
+        is Outcome.Slides -> outcome.outline?.let { it.toJson() to Form.SLIDES }
+        is Outcome.Formula -> outcome.answer?.takeIf { it.isUsable && handed.isEditable }?.let { it.formula to Form.FORMULA }
+        is Outcome.Facts -> if (!handed.isEditable || outcome.facts.isEmpty()) null else Markdown.table(outcome.facts.map { listOf(it.name, it.value) }) to Form.HTML
+        null -> when {
+            // The text of cells is no text to put somewhere
+            !handed.isEditable || handed.kind == DocumentKind.CELLS -> null
+            task.hasMarks && handed.kind == DocumentKind.TEXT -> Markdown.toHtml(state.text) to Form.HTML
+            else -> result to Form.TEXT
+        }
+    }
+}
+
+@Composable
+private fun choices(task: AssistantTask): List<Pair<String, String>> = when (task) {
+    AssistantTask.TRANSLATE -> LANGUAGES.map { code -> code to Locale.forLanguageTag(code).displayLanguage.replaceFirstChar { it.titlecase() } }
+    AssistantTask.TONE -> Tone.entries.map { it.name to stringResource(it.title) }
+    else -> emptyList()
+}
+
+private val Tone.title
+    get() = when (this) {
+        Tone.FORMAL -> R.string.ai_tone_formal
+        Tone.FRIENDLY -> R.string.ai_tone_friendly
+        Tone.SHORT -> R.string.ai_tone_short
+        Tone.LONG -> R.string.ai_tone_long
+        Tone.CLEAR -> R.string.ai_tone_clear
+    }
 
 private fun message(error: AssistantError) = when (error) {
     AssistantError.MEMORY -> R.string.ai_error_memory
@@ -310,6 +390,11 @@ private val AssistantTask.title
         AssistantTask.EXPLAIN -> R.string.ai_explain
         AssistantTask.INSIGHTS -> R.string.ai_insights
         AssistantTask.QUESTIONS -> R.string.ai_questions
+        AssistantTask.TONE -> R.string.ai_tone
+        AssistantTask.DATA -> R.string.ai_data
+        AssistantTask.OUTLINE -> R.string.ai_outline
+        AssistantTask.FORMULA -> R.string.ai_formula
+        AssistantTask.EXPLAIN_FORMULA -> R.string.ai_explain_formula
     }
 
 private val LOCAL = Color(0xFF0B7A4B)

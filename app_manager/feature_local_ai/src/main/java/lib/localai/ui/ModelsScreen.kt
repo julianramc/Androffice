@@ -1,5 +1,6 @@
 package lib.localai.ui
 
+import android.app.ActivityManager
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -46,6 +48,7 @@ import lib.localai.model.GpuCheck
 import lib.localai.model.InstalledModel
 import lib.localai.model.ModelState
 import lib.localai.model.ModelStore
+import lib.localai.model.PhoneMemory
 
 /** The models to download, load, choose and delete, and what runs them. [onImport]: picks a file. */
 @Composable
@@ -68,8 +71,14 @@ internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, modi
             color = MaterialTheme.colors.colorTextSecondary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
+        val memory = rememberMemory()
+        MemoryItem(memory)
+        AppDivider()
+        val best = remember(memory) { memory.best(AiModel.entries.map { it.memoryGb to it.size }) }
         AiModel.entries.forEach { model ->
             OfferedModel(
+                fit = memory.fit(model.memoryGb, model.size),
+                isBest = model.ordinal == best,
                 store = viewModel.store,
                 model = model,
                 isActive = state.active?.offered == model,
@@ -89,7 +98,15 @@ internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, modi
 }
 
 @Composable
-private fun OfferedModel(store: ModelStore, model: AiModel, isActive: Boolean, onChoose: () -> Unit, onChanged: () -> Unit) {
+private fun OfferedModel(
+    fit: PhoneMemory.Fit,
+    isBest: Boolean,
+    store: ModelStore,
+    model: AiModel,
+    isActive: Boolean,
+    onChoose: () -> Unit,
+    onChanged: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<ModelState?>(null) }
@@ -140,6 +157,7 @@ private fun OfferedModel(store: ModelStore, model: AiModel, isActive: Boolean, o
             style = MaterialTheme.typography.body2,
             color = MaterialTheme.colors.colorTextSecondary
         )
+        FitText(fit, isBest)
         when (val current = state) {
             is ModelState.Downloading -> {
                 LinearProgressIndicator(progress = current.bytes.toFloat() / model.size, modifier = Modifier.fillMaxWidth())
@@ -184,6 +202,46 @@ private fun OfferedModel(store: ModelStore, model: AiModel, isActive: Boolean, o
         )
     }
 }
+
+// How full the phone's memory is, read again now and then: what it has free changes with every app
+@Composable
+private fun rememberMemory(): PhoneMemory {
+    val context = LocalContext.current
+    fun read() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        .let { PhoneMemory(it.totalMem, it.availMem) }
+    val memory by produceState(remember { read() }) {
+        while (true) {
+            delay(MEMORY_MS)
+            value = read()
+        }
+    }
+    return memory
+}
+
+@Composable
+private fun MemoryItem(memory: PhoneMemory) {
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.ai_memory, memory.gigabytes, Formatter.formatShortFileSize(LocalContext.current, memory.freeBytes)),
+            style = MaterialTheme.typography.body2
+        )
+        LinearProgressIndicator(progress = memory.used, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun FitText(fit: PhoneMemory.Fit, isBest: Boolean) = Text(
+    stringResource(
+        when {
+            isBest && fit == PhoneMemory.Fit.GOOD -> R.string.ai_memory_best
+            fit == PhoneMemory.Fit.GOOD -> R.string.ai_memory_good
+            fit == PhoneMemory.Fit.TIGHT -> R.string.ai_memory_tight
+            else -> R.string.ai_memory_too_large
+        }
+    ),
+    style = MaterialTheme.typography.body2,
+    color = if (fit == PhoneMemory.Fit.GOOD) MaterialTheme.colors.primary else MaterialTheme.colors.error
+)
 
 @Composable
 private fun OwnModel(model: InstalledModel, isActive: Boolean, onChoose: () -> Unit, onDelete: () -> Unit) {
@@ -304,5 +362,6 @@ private fun name(model: AiModel) = stringResource(if (model == AiModel.LIGHT) R.
 private enum class Question { METERED, DELETE }
 
 private const val POLL_MS = 1000L
+private const val MEMORY_MS = 3000L
 // With room for the answer
 private const val TOKENS_PER_WORD = 2

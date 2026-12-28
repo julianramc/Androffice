@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import lib.localai.text.Assistant
 import lib.localai.text.AssistantTask
+import lib.localai.text.Tone
 import lib.localai.text.GrowingText
 import java.util.concurrent.Executors
 
@@ -111,6 +112,11 @@ class ModelService : Service() {
         AssistantTask.EXPLAIN -> assistant.explain(document, onProgress)
         AssistantTask.INSIGHTS -> assistant.insights(document, onProgress)
         AssistantTask.QUESTIONS -> assistant.questions(document, onProgress)
+        AssistantTask.TONE -> assistant.tone(document, Tone.of(argument), onProgress)
+        AssistantTask.DATA -> assistant.data(document, argument.lines(), onProgress)
+        AssistantTask.OUTLINE -> assistant.outline(document, onProgress)
+        AssistantTask.FORMULA -> assistant.formula(document, argument, onProgress)
+        AssistantTask.EXPLAIN_FORMULA -> assistant.explainFormula(document, onProgress)
     }
 
     // Again only if another model was chosen, or the GPU was switched on or off

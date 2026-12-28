@@ -175,5 +175,60 @@ internal object Markdown {
         return result.toString()
     }
 
+    /** For the documents, with their own headings, lists and tables. */
+    fun toHtml(text: String): String {
+        val html = StringBuilder()
+        // The lists that are open, by their tag
+        val lists = ArrayDeque<String>()
+        fun leaveLists(level: Int) {
+            while (lists.size > level) html.append("</li></").append(lists.removeLast()).append('>')
+        }
+        for (block in blocks(text)) {
+            if (block !is Block.Item) leaveLists(0)
+            when (block) {
+                is Block.Paragraph -> html.append("<p>").append(html(block.spans)).append("</p>")
+                is Block.Heading -> html.append("<h${block.level}>").append(html(block.spans)).append("</h${block.level}>")
+                is Block.Quote -> html.append("<blockquote>").append(html(block.spans)).append("</blockquote>")
+                is Block.Code -> html.append("<pre>").append(escaped(block.text)).append("</pre>")
+                is Block.Table -> block.rows.forEachIndexed { index, row ->
+                    val cell = if (index == 0) "th" else "td"
+                    if (index == 0) html.append("<table border=\"1\">")
+                    html.append("<tr>")
+                    row.forEach { html.append("<$cell>").append(html(it)).append("</$cell>") }
+                    html.append("</tr>")
+                    if (index == block.rows.lastIndex) html.append("</table>")
+                }
+                is Block.Item -> {
+                    val tag = if (block.number == null) "ul" else "ol"
+                    // Not deeper than one more than there are
+                    val level = minOf(block.level, lists.size)
+                    leaveLists(level + 1)
+                    if (lists.size == level + 1 && lists.last() != tag) leaveLists(level)
+                    if (lists.size == level) {
+                        lists += tag
+                        html.append('<').append(tag).append("><li>")
+                    } else {
+                        html.append("</li><li>")
+                    }
+                    html.append(html(block.spans))
+                }
+                Block.Rule -> html.append("<hr>")
+            }
+        }
+        leaveLists(0)
+        return html.toString()
+    }
+
+    /** The [rows] of a table without a heading, as [toHtml] writes them. */
+    fun table(rows: List<List<String>>): String =
+        rows.joinToString("", "<table border=\"1\">", "</table>") { row -> row.joinToString("", "<tr>", "</tr>") { "<td>${escaped(it)}</td>" } }
+
+    private fun html(spans: List<Span>) = spans.joinToString("") { span ->
+        val tags = listOfNotNull("b".takeIf { span.bold }, "i".takeIf { span.italic }, "s".takeIf { span.strike }, "code".takeIf { span.code })
+        tags.joinToString("") { "<$it>" } + escaped(span.text) + tags.reversed().joinToString("") { "</$it>" }
+    }
+
+    private fun escaped(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
     private fun List<Span>.words() = joinToString("") { it.text }
 }

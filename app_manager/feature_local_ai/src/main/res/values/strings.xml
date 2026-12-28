@@ -77,4 +77,64 @@
         <item quantity="one">%1$d change. Tap it to leave it out.</item>
         <item quantity="other">%1$d changes. Tap one to leave it out.</item>
     </plurals>
+    <string name="ai_tone">Tone</string>
+    <string name="ai_tone_formal">Formal</string>
+    <string name="ai_tone_friendly">Friendly</string>
+    <string name="ai_tone_short">Shorter</string>
+    <string name="ai_tone_long">Longer</string>
+    <string name="ai_tone_clear">Simpler</string>
+    <string name="ai_data">Find its data</string>
+    <string name="ai_outline">Make slides</string>
+    <string name="ai_formula">Create a formula</string>
+    <string name="ai_explain_formula">Explain the formula</string>
+    <string name="ai_formula_hint">What should it calculate?</string>
+    <string name="ai_formula_create">Create</string>
+    <string name="ai_formula_example">For example: the total of sales in Bello</string>
+    <string name="ai_formula_put">Put it in %1$s</string>
+    <string name="ai_formula_none">The AI didn\'t write a formula. Say it with other words, or name the columns.</string>
+    <string name="ai_formula_broken">This formula isn\'t complete. Try again.</string>
+    <string name="ai_formula_circular">This formula would count its own cell, %1$s. Go to an empty cell and try again.</string>
+    <string name="ai_about_cell">About cell %1$s and the cells around it</string>
+    <string name="ai_about_cells">About the selected cells</string>
+    <string name="ai_sources">Where it says so</string>
+    <string name="ai_page">Page %1$d</string>
+    <string name="ai_not_in_text">Check it: the document doesn\'t have it written like this</string>
+    <string name="ai_data_none">The document doesn\'t tell any of these data.</string>
+    <string name="ai_slides_insert">Insert the slides</string>
+    <string name="ai_slides_create">Create the presentation</string>
+    <string name="ai_slides_count">%1$d slides</string>
+    <string name="ai_slides_none">The AI didn\'t write slides. Try again, or use the recommended model.</string>
+    <string name="ai_memory">This phone has %1$d GB of memory, with %2$s free now.</string>
+    <string name="ai_memory_good">Fits well in this phone</string>
+    <string name="ai_memory_tight">It may be slow or close by itself on this phone</string>
+    <string name="ai_memory_too_large">Too large for this phone</string>
+    <string name="ai_memory_best">Suggested for this phone</string>
+    <!-- What is looked for in invoices and contracts -->
+    <string-array name="ai_data_invoice">
+        <item>Seller</item>
+        <item>Seller\'s tax ID</item>
+        <item>Buyer</item>
+        <item>Buyer\'s tax ID</item>
+        <item>Invoice number</item>
+        <item>Date</item>
+        <item>Due date</item>
+        <item>Subtotal</item>
+        <item>Tax</item>
+        <item>Total</item>
+        <item>Currency</item>
+        <item>How to pay</item>
+    </string-array>
+    <string-array name="ai_data_contract">
+        <item>Kind of contract</item>
+        <item>First party</item>
+        <item>Second party</item>
+        <item>Subject</item>
+        <item>Start date</item>
+        <item>End date</item>
+        <item>Amount</item>
+        <item>How it\'s paid</item>
+        <item>Notice to end it</item>
+        <item>Penalties</item>
+        <item>Place and date of signature</item>
+    </string-array>
 </resources>
