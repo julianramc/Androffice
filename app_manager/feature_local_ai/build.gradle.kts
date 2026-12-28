@@ -52,5 +52,7 @@ dependencies {
     implementation(libs.mediapipe.genai)
 
     testImplementation(libs.junit)
+    // Android's org.json is only a stub on the JVM
+    testImplementation("org.json:json:20260814")
     testImplementation(libs.kotlin.coroutines.test)
 }
