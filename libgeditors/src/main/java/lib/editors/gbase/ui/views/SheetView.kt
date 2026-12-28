@@ -436,6 +436,8 @@ class SheetView @JvmOverloads constructor(
     init {
         isFocusable = true
         isFocusableInTouchMode = true
+        // With a keyboard, Android darkens the whole view that has the focus: here the cursor tells
+        defaultFocusHighlightEnabled = false
     }
 
     fun setRenderer(renderer: DocumentView.Renderer, scope: CoroutineScope) {
