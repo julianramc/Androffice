@@ -459,6 +459,15 @@ internal class SpreadsheetUi(
         activity.getSystemService(InputMethodManager::class.java)?.restartInput(cellText)
     }
 
+    /** What is typed in the active cell before the cursor. */
+    val textBeforeCursor get() = if (cellText.hasFocus()) cellText.text.take(cellText.selectionStart.coerceAtLeast(0)).toString() else ""
+
+    /** [insertText], where each new line is the cell below. */
+    fun insertLines(text: String) = text.split('\n').forEachIndexed { index, line ->
+        if (index > 0) confirm()
+        if (line.isNotEmpty()) insertText(line)
+    }
+
     private fun isEditingFormula() = cellText.hasFocus() && cellText.text.startsWith("=")
 
     // Selecting another cell enters what was typed first, as in desktop spreadsheets. While a

@@ -150,6 +150,15 @@ interface EditorDocument : PagedDocument {
 
     fun finishComposingText(): EditorState = command("eoEngine.finishComposingText()")
 
+    /** What the paragraph with the cursor has before it. */
+    fun textBeforeCursor(): String = execute("eoEngine.getTextContext()").takeIf { it.startsWith("{") }
+        ?.let { JSONObject(it) }?.let { it.getString("text").take(it.getInt("start")) }.orEmpty()
+
+    /** What was said, with its lines; [undoDictated] takes it back as a whole. */
+    fun dictate(text: String): EditorState = command("eoEngine.dictate(${JSONObject.quote(text)})")
+
+    fun undoDictated(): EditorState = command("eoEngine.undoDictated()")
+
     fun setBold(value: Boolean): EditorState = command("eoEngine.setBold($value)")
 
     fun setItalic(value: Boolean): EditorState = command("eoEngine.setItalic($value)")

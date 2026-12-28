@@ -1338,6 +1338,7 @@
         <item>resumen agrupar informe cruzada</item>
         <item>minigráficos tendencia</item>
         <item>ayuda fórmula fx buscarv si</item>
+        <item>voz micrófono hablar escribir hablando</item>
     </string-array>
     <string name="editors_command">Buscar una función</string>
     <string name="editors_command_hint">¿Qué quieres hacer?</string>
@@ -1638,4 +1639,17 @@
     <string name="editors_presentation_name">%1$s, presentación</string>
     <string name="editors_presentation_failed">No se pudo crear la presentación. Inténtalo de nuevo.</string>
     <string name="editors_presentation_other">Cierra el otro documento que está abierto e inténtalo de nuevo.</string>
+    <string name="editors_dictate">Dictar</string>
+    <string name="editors_dictate_listening">Habla…</string>
+    <string name="editors_dictate_paused">En pausa. Toca el micrófono para seguir.</string>
+    <string name="editors_dictate_pause">Pausar el dictado</string>
+    <string name="editors_dictate_go_on">Seguir dictando</string>
+    <string name="editors_dictate_stop">Terminar el dictado</string>
+    <string name="editors_dictate_language">Idioma</string>
+    <string name="editors_dictate_preparing">Preparando…</string>
+    <string name="editors_dictate_downloading">El teléfono está descargando este idioma…</string>
+    <string name="editors_dictate_no_language">Este teléfono no entiende este idioma sin internet. Elige otro.</string>
+    <string name="editors_dictate_failed">El dictado se detuvo. Inténtalo de nuevo.</string>
+    <string name="editors_dictate_denied">Para dictar se necesita el micrófono. Puedes permitirlo en los ajustes de la app en el teléfono.</string>
+    <string name="editors_dictate_unavailable">Este teléfono no puede pasar la voz a texto sin internet, y Androffice no envía tu voz a ninguna parte. El micrófono de tu teclado puede escribir por ti.</string>
 </resources>

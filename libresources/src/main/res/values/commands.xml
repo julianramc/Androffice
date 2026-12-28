@@ -69,5 +69,6 @@
         <item>@string/editors_pivot</item>
         <item>@string/editors_sparklines</item>
         <item>@string/editors_functions</item>
+        <item>@string/editors_dictate</item>
     </array>
 </resources>

@@ -118,6 +118,7 @@ import lib.editors.gbase.theme.EditorAccent
 import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.speech.DocumentSpeech
 import lib.editors.gbase.ui.speech.PagesSpeech
+import lib.editors.gbase.ui.speech.Dictation
 import lib.editors.gbase.ui.speech.ReadAloud
 import lib.editors.gbase.ui.speech.ReadAloudSecondService
 import lib.editors.gbase.ui.speech.ReadAloudService
@@ -1118,6 +1119,47 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             val root = findViewById<ViewGroup>(R.id.editorRoot)
             root.addView(it.bar.view, root.indexOfChild(findViewById(R.id.editorToolbar)))
         }
+    }
+
+    // Dictating, on phones that understand speech without the Internet
+    private var dictation: Dictation? = null
+
+    private val canDictate get() = editing && document != null && !isPdfEditor
+
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) dictate() else toast(getString(Resources.string.editors_dictate_denied), long = true)
+    }
+
+    private fun dictate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !Dictation.isAvailable(this)) {
+            EditorDialog(this)
+                .setTitle(Resources.string.editors_dictate)
+                .setMessage(Resources.string.editors_dictate_unavailable)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        if (readAloudCreated && readAloud.isShown) readAloud.stop()
+        val dictation = dictation ?: Dictation(this, viewPreferences, isSpreadsheet, object : Dictation.Host {
+            override fun write(said: (String) -> String) {
+                if (!canDictate) return
+                val spreadsheet = spreadsheetUi.takeIf { appliedState?.cursor == null }
+                if (spreadsheet != null) spreadsheet.insertLines(said(spreadsheet.textBeforeCursor))
+                else edit { said(textBeforeCursor()).let { if (isSpreadsheet) commitText(it) else dictate(it) } }
+            }
+
+            override fun undo() = edit { if (isSpreadsheet) undo() else undoDictated() }
+            override fun tell(message: String) = toast(message, long = true)
+        }).also {
+            dictation = it
+            val root = findViewById<ViewGroup>(R.id.editorRoot)
+            root.addView(it.bar.view, root.indexOfChild(findViewById(R.id.editorToolbar)))
+        }
+        dictation.start()
     }
 
     private val canReadAloud get() = document != null || drawingDocument != null
@@ -2383,6 +2425,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 documentUi?.addStatistics(menu)
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { showSearch() }
                 if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
+                if (canDictate) item(Resources.string.editors_dictate, Resources.drawable.ic_editor_mic) { dictate() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
             }
         }
@@ -2908,6 +2951,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dictation?.stop()
         // The app may be closed in the background: keep the edits (co-editing: the server keeps
         // them, once they are sent)
         val typed = !isChangingConfigurations && spreadsheetUi?.enterPendingText() == true
@@ -3229,6 +3273,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 addFoldedButtons(menu)
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { showSearch() }
                 if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
+                if (canDictate) item(Resources.string.editors_dictate, Resources.drawable.ic_editor_mic) { dictate() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
                 if (ocrIntent != null) {
                     if (scannedPdf != null) item(Resources.string.editors_ocr_pdf, Resources.drawable.ic_editor_ocr) { showOcr() }

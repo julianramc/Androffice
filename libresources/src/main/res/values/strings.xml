@@ -1360,6 +1360,7 @@
         <item>summary group report cross tab</item>
         <item>sparklines trend mini charts</item>
         <item>formula help fx vlookup if</item>
+        <item>voice microphone speak speech talk write</item>
     </string-array>
     <string name="editors_command">Search for a function</string>
     <string name="editors_command_hint">What do you want to do?</string>
@@ -1660,4 +1661,17 @@
     <string name="editors_presentation_name">%1$s, presentation</string>
     <string name="editors_presentation_failed">The presentation couldn\'t be made. Try again.</string>
     <string name="editors_presentation_other">Close the other document that is open and try again.</string>
+    <string name="editors_dictate">Dictate</string>
+    <string name="editors_dictate_listening">Speak…</string>
+    <string name="editors_dictate_paused">Paused. Tap the microphone to go on.</string>
+    <string name="editors_dictate_pause">Pause dictation</string>
+    <string name="editors_dictate_go_on">Go on dictating</string>
+    <string name="editors_dictate_stop">Stop dictating</string>
+    <string name="editors_dictate_language">Language</string>
+    <string name="editors_dictate_preparing">Preparing…</string>
+    <string name="editors_dictate_downloading">The phone is downloading this language…</string>
+    <string name="editors_dictate_no_language">This phone doesn\'t understand this language without the Internet. Choose another one.</string>
+    <string name="editors_dictate_failed">The dictation stopped. Try again.</string>
+    <string name="editors_dictate_denied">Dictating needs the microphone. You can allow it in the app\'s settings of the phone.</string>
+    <string name="editors_dictate_unavailable">This phone can\'t turn speech into text without the Internet, and Androffice doesn\'t send your voice anywhere. The microphone of your keyboard can type for you.</string>
 </resources>

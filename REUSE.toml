@@ -194,6 +194,7 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_objects_down.xml",
     "libresources/src/main/res/drawable/ic_editor_animation.xml",
     "libresources/src/main/res/drawable/ic_editor_pictures.xml",
+    "libresources/src/main/res/drawable/ic_editor_mic.xml",
     "libresources/src/main/res/drawable/ic_editor_history.xml"
 ]
 SPDX-FileCopyrightText = "Google LLC"
