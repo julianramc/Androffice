@@ -748,6 +748,8 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - Documentos: color, bordes y marca de agua de las páginas, marcadores y enlaces a títulos, recortar imágenes, guardar como Markdown
   y convertir desde él (`markdown.js`), y versiones anteriores en el celular (`draft/VersionStore.kt`): al guardar encima
   se conserva cómo estaba antes de empezar a cambiarlo. De la bóveda no se guarda ninguna.
+- Las imágenes recortadas de Word se veían aplastadas: sdkjs ponía la imagen entera en el sitio de la parte (`drawFillStroke` en `engine.js`).
+  Poner un marcador o recortar no avisaba que hubo cambios y al cerrar se perdía: `getState` mira el último punto del historial.
 - Los bordes de página son de una línea: sdkjs lee los dobles pero no los guarda. Es el único punto que pediría tocar sdkjs, y
   es opcional.
 - Presentaciones (`slides.js`, `show/`): las animaciones de los objetos se ven al presentar, vista del presentador en el celular con las
