@@ -166,4 +166,14 @@ class EditorStateTest {
         assertEquals(DocumentStructure(inTable = true, inEquation = true, inContents = true, table = parsed.structure?.table), parsed.structure)
         assertNull(EditorState.parse(state(""", "structure": {"inTable": false, "table": null}""")).structure?.table)
     }
+
+    @Test
+    fun `why a page's text can't be made editable`() {
+        assertEquals(PageEditProblem.UNREADABLE, PageEditProblem.of("unreadable"))
+        assertEquals(PageEditProblem.SLOW, PageEditProblem.of("slow"))
+        assertEquals(PageEditProblem.FAILED, PageEditProblem.of("failed"))
+        assertEquals("another one", PageEditProblem.FAILED, PageEditProblem.of("locked"))
+        assertNull(PageEditProblem.of(""))
+        assertNull(PageEditProblem.of(null))
+    }
 }
