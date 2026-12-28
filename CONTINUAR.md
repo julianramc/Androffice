@@ -780,6 +780,8 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - Tachar datos (`RedactUi.kt`, `redact` en `pdf.js`): por selección, por área o por texto. Borra lo que hay debajo, y la app vuelve a escribir
   el archivo sin lo que tenía antes (`ForgetProvider.kt`); si no puede, no guarda nada. Las versiones anteriores guardadas en el celular
   antes de tachar se conservan: hay que borrarlas aparte.
+- El texto de las páginas giradas en el archivo (`/Rotate`) se busca, selecciona, resalta y tacha donde se ve (`textAsInFile` en `pdf.js`):
+  el lector de core da sus renglones como se ven y sdkjs los espera como están en el archivo.
 - Escaneos y PDF a Word y Excel (`feature_ocr/.../office/`, `text/ScanLayout.kt`, `TableFinder.kt`): títulos, párrafos, listas y tablas según
   dónde están los renglones; en Excel los números quedan como números.
 - No se agregó un segundo motor para leer escaneos: el que hay ya lee español sin internet y otro sumaría decenas de megas.
