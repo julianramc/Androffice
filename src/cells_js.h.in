@@ -1,0 +1,4 @@
+#pragma once
+
+// Generated from cells.js by CMake
+static const char* const kCellsJs = R"EOJS(@CELLS_JS@)EOJS";

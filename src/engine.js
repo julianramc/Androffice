@@ -400,7 +400,7 @@ function preloadImage(api, name, width, height) {
 var pendingImages = [];
 var imageCount = 0;
 function imageFile(url, prefix) {
-	var type = /^data:image\/(png|jpeg|gif|bmp)/.exec(url);
+	var type = /^data:image\/(png|jpeg|gif|bmp|svg)/.exec(url);
 	var name = (prefix || "scan") + "-" + Date.now().toString(36) + "-" + (++imageCount) + "." + (type ? type[1].replace("jpeg", "jpg") : "png");
 	pendingImages.push({ name: name, data: url.substring(url.indexOf(",") + 1) });
 	window["eoImages"] = true;
@@ -5363,6 +5363,7 @@ function spreadsheetEngine(window, api) {
 		sheet["frozenRow"] = frozen ? frozen.getRow0() : 0;
 		sheet["warning"] = lastWarning;
 		sheet["filter"] = filterState();
+		addCellsState(sheet);
 		lastWarning = null;
 		// A chart, picture or shape is selected: formatting goes to its text, not to the cells
 		var textPr = view().isSelectOnShape ? drawingController().getParagraphTextPr() || null : null;
@@ -5700,6 +5701,12 @@ function spreadsheetEngine(window, api) {
 	});
 	engine["clearFilter"] = edit(function () {
 		api.asc_clearFilter();
+	});
+
+	// Filters by condition, lists for cells, formats by value, sparklines, pivot tables (cells.js)
+	var addCellsState = window["eoCells"](engine, api, {
+		view: view, edit: edit, warn: function (id) { lastWarning = id; }, colorHex: colorHex, ascColor: ascColor,
+		filterAtCell: filterAtCell, filterOptions: filterOptions
 	});
 
 	// A sum (or another function of a range, by its English name): in an empty cell of the numbers
