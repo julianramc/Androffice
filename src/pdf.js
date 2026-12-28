@@ -1764,7 +1764,12 @@ function pdfEngine(api) {
 		engine["endFind"]();
 		return found;
 	};
-	engine["clearRedactions"] = function () { api.RemoveAllRedact(); };
+	engine["clearRedactions"] = function () {
+		// Not api.RemoveAllRedact: it skips the mark after each one it takes out
+		doc.DoAction(function () {
+			pendingRedactions().forEach(function (annot) { doc.RemoveAnnot(annot.GetId()); });
+		}, AscDFH.historydescription_Pdf_ContextMenuRemove);
+	};
 	engine["applyRedactions"] = function () {
 		finishComposing();
 		if (!pendingRedactions().length)

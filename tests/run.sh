@@ -41,7 +41,8 @@ check() {
         *)
             echo "FAIL $name: ${result:-no result}"
             # The engine's own output helps with exceptions thrown outside of t.run
-            printf '%s\n' "$output" | grep -iE "error|exception" | head -5 | sed 's/^/     /'
+            printf '%s\n' "$output" | grep -iE "error|exception" | grep -v "namespace error" | head -5 | sed 's/^/     /'
+            [ -n "$result" ] || printf '%s\n' "$output" | tail -3 | cut -c1-600 | sed 's/^/     /'
             failed=$((failed + 1))
             ;;
     esac
