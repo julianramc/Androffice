@@ -204,7 +204,8 @@ internal class VaultViewModel(application: Application) : AndroidViewModel(appli
     private fun canBeDeleted(uri: Uri): Boolean = runCatching {
         val context = getApplication<Application>()
         // Whether a file can go isn't always known before (it doesn't have to be writable): what happened is told
-        fileOf(uri)?.exists() ?: DocumentsContract.isDocumentUri(context, uri) &&
+        fileOf(uri)?.let { return@runCatching it.exists() }
+        DocumentsContract.isDocumentUri(context, uri) &&
             context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use {
                 it.moveToFirst() && it.getInt(0) and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0
             } == true
