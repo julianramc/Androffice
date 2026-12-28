@@ -281,6 +281,10 @@
         <item name="android:background">@color/colorSurface</item>
     </style>
 
+    <style name="Widget.Common.NavigationRailView" parent="Widget.MaterialComponents.NavigationRailView">
+        <item name="android:background">@color/colorSurface</item>
+    </style>
+
     <style name="Widget.Common.Toolbar" parent="ThemeOverlay.MaterialComponents.Toolbar.Primary">
         <item name="colorOnPrimary">@color/colorPrimary</item>
         <item name="elevationOverlayEnabled">false</item>

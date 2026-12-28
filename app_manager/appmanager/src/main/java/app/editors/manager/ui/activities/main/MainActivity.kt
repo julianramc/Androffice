@@ -741,7 +741,8 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
             presenter.setCheckVPN(true)
             showSnackBar(
                 resource = R.string.cloud_vpn_warning,
-                anchor = viewBinding.bottomNavigation
+                // At the side of a wide screen it is as high as the screen: nothing goes above it
+                anchor = viewBinding.bottomNavigation as? BottomNavigationView
             )
         }
     }
