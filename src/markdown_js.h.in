@@ -1,0 +1,4 @@
+#pragma once
+
+// Generated from markdown.js by CMake
+static const char* const kMarkdownJs = R"EOJS(@MARKDOWN_JS@)EOJS";

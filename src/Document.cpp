@@ -2,6 +2,7 @@
 #include "DrawingDocument.h"
 
 #include "cells_js.h"
+#include "markdown_js.h"
 #include "pages_js.h"
 #include "engine_js.h"
 #include "html_js.h"
@@ -406,7 +407,7 @@ namespace eo
 		std::wstring extension = path.substr(path.find_last_of(L'.') + 1);
 		std::transform(extension.begin(), extension.end(), extension.begin(), ::towlower);
 		// An empty text file: x2t converts none, so a copy with one empty line
-		if (TextFile::IsTextFormat(extension) && IsEmptyFile(openPath))
+		if ((TextFile::IsTextFormat(extension) || extension == L"md") && IsEmptyFile(openPath))
 		{
 			std::wstring blank = tempDir + L"/empty." + extension;
 			NSDirectory::CreateDirectories(tempDir);
@@ -451,7 +452,9 @@ namespace eo
 		std::wstring htmlJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kHtmlJs);
 		std::wstring cellsJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kCellsJs);
 		std::wstring pagesJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kPagesJs);
-		if (!m_private->Run(htmlJs) || !m_private->Run(cellsJs) || !m_private->Run(pagesJs) || !m_private->Run(engineJs))
+		std::wstring markdownJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kMarkdownJs);
+		if (!m_private->Run(htmlJs) || !m_private->Run(cellsJs) || !m_private->Run(pagesJs) ||
+			!m_private->Run(markdownJs) || !m_private->Run(engineJs))
 		{
 			Close();
 			return -1;
@@ -533,7 +536,7 @@ namespace eo
 		if (m_private->isPdf)
 			return extension == L"pdf" ? SavePdf(path) : -1;
 		// PDF and other exports aren't encrypted with the document's password
-		bool keepsPassword = extension != L"pdf" && extension != L"txt" && extension != L"csv" && extension != L"html";
+		bool keepsPassword = extension != L"pdf" && extension != L"txt" && extension != L"csv" && extension != L"html" && extension != L"md";
 		return SaveWithPassword(path, extension, keepsPassword ? m_private->password : L"");
 	}
 
@@ -560,6 +563,7 @@ namespace eo
 			{ L"html", AVS_OFFICESTUDIO_FILE_DOCUMENT_HTML },
 			{ L"epub", AVS_OFFICESTUDIO_FILE_DOCUMENT_EPUB },
 			{ L"fb2", AVS_OFFICESTUDIO_FILE_DOCUMENT_FB2 },
+			{ L"md", AVS_OFFICESTUDIO_FILE_DOCUMENT_MD },
 			{ L"pptx", AVS_OFFICESTUDIO_FILE_PRESENTATION_PPTX },
 			{ L"pptm", AVS_OFFICESTUDIO_FILE_PRESENTATION_PPTM },
 			{ L"ppsx", AVS_OFFICESTUDIO_FILE_PRESENTATION_PPSX },
@@ -584,6 +588,8 @@ namespace eo
 			return -1;
 		if (key == L"pdf")
 			return ExportPdf(path, password);
+		if (key == L"md")
+			return ExportMarkdown(path);
 		int formatType = format->second;
 		m_private->Run(L"eoEngine.beforeSave();");
 		std::wstring params = password.empty() ? L"" : L"<m_sSavePassword>" + XmlEscape(password) + L"</m_sSavePassword>";
@@ -594,6 +600,19 @@ namespace eo
 		int error = m_private->builder->SaveFile(formatType, path.c_str(), params.empty() ? nullptr : params.c_str());
 		m_private->Run(std::wstring(L"eoEngine.afterSave(") + (error == 0 ? L"true" : L"false") + L");");
 		return error;
+	}
+
+	// x2t would write it from HTML, which it can't make on Android (see ExportPdf)
+	int Document::ExportMarkdown(const std::wstring& path)
+	{
+		// Begins with a line break of its own: nothing at all is a failure, which must not empty the file
+		std::string text = Execute(L"eoEngine.toMarkdown ? eoEngine.toMarkdown() : ''");
+		NSFile::CFileBinary file;
+		if (text.empty() || !file.CreateFileW(path))
+			return -1;
+		bool written = text.size() == 1 || file.WriteFile((const BYTE*)text.data() + 1, (DWORD)(text.size() - 1));
+		file.CloseFile();
+		return written ? 0 : -1;
 	}
 
 	// PDFs of documents, spreadsheets and presentations, as x2t writes them: sdkjs draws the pages

@@ -4901,6 +4901,10 @@ window["eoStartEngine"] = function () {
 		return paragraph && start < end ? areasOf(paragraph, start, end, logicDocument.CurPage) : "[]";
 	};
 
+	// The document as Markdown (see eoMarkdown) after a line break, for Document::ExportMarkdown
+	if (!isPresentation)
+		engine["toMarkdown"] = function () { return "\n" + eoMarkdown["of"](logicDocument); };
+
 	// Reading aloud: the paragraphs that start on a page (0-based; on a slide), in order, with the
 	// text boxes after the paragraph they belong to: [{id, label, text, top, bottom}]. The text as
 	// in getTextContext, without what was deleted with tracked changes; label: the number of a

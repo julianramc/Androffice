@@ -16,6 +16,8 @@ The apps talk to the engine through `eo::Document` (C++) and the commands of `en
 | `src/engine.js` | Runs in sdkjs after opening (embedded as `engine_js.h`): leaves docbuilder's builder mode, lays out the document, draws tiles |
 | `src/pdf.js` | Runs after `engine.js` for PDFs (embedded as `pdf_js.h`): sdkjs' PDF editor in the engine, see [PDFs](#pdfs) |
 | `src/html.js` | Runs before `engine.js` (embedded as `html_js.h`): the clipboard as HTML, see [Clipboard](#clipboard) |
+| `src/cells.js`, `src/pages.js` | Run before `engine.js`: commands for the data tools of spreadsheets, and for pictures and the pages of text documents |
+| `src/markdown.js` | Runs before `engine.js`: a text document as Markdown, which x2t can't write on Android |
 | `src/DrawingDocument.h/.cpp` | `eo::DrawingDocument`: PDF, XPS and DjVu through core's readers (PdfFile, XpsFile, DjVuFile), no sdkjs: pages, tiles, PDF passwords; the pages under sdkjs' PDF editor and saving its changes |
 | `tools/render.cpp` | Desktop check: renders page 1 whole and from tiles, compares both and saves PNGs |
 

@@ -83,6 +83,7 @@ namespace eo
 		int OpenPdf(const std::wstring& path, const std::wstring& tempDir, const std::wstring& password);
 		int SavePdf(const std::wstring& path);
 		int ExportPdf(const std::wstring& path, const std::wstring& password);
+		int ExportMarkdown(const std::wstring& path);
 		void ReopenPdf();
 		void WriteImages();
 		bool AttachTile(unsigned char* pixels, int width, int height, bool rgba);
