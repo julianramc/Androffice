@@ -23,3 +23,12 @@ fi
 editor_shown || fail "the editor closed"
 app_crashed && { fail "the app crashed"; crash_trace; }
 close_and_pull
+
+# The app's shortcut for a dictated note: a new document that asks for the same at once
+adb shell appops set $PACKAGE MANAGE_EXTERNAL_STORAGE allow
+adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS
+adb shell am force-stop $PACKAGE
+adb shell am start -n $PACKAGE/app.editors.manager.ui.activities.main.MainActivity --es create_type docx --ez KEY_DICTATE true > /dev/null
+wait_for '(turn speech into text without the Internet|content-desc="Stop dictating"|text="While using the app")' 90
+shot docs-dictation-note
+adb shell am force-stop $PACKAGE
