@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
@@ -422,7 +423,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             documentView.pill = SelectionPill(documentView, ::highlightColors, ::highlight, ::pillActions)
             reading = ReadingUi(this, lifecycleScope, documentView, ::isReading, ::chapters)
         }
-        BackPreview.install(this, closes = { searchBar?.isShown != true && inkUi?.isShown != true }, onBack = ::onBack)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            BackPreview.install(this, closes = { searchBar?.isShown != true && inkUi?.isShown != true }, onBack = ::onBack)
+        }
 
         findViewById<View>(R.id.toolClose).setOnClickListener { onBack() }
         linkBar = createLinkBar()

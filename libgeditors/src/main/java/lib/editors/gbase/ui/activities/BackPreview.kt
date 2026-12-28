@@ -57,7 +57,6 @@ internal class BackPreview private constructor(
 
         /** [closes]: whether going back would leave the document now; [onBack] goes back. */
         fun install(activity: Activity, closes: () -> Boolean, onBack: () -> Unit) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
             val content = activity.findViewById<View>(android.R.id.content)
             val preview = BackPreview(content, closes, onBack)
             content.outlineProvider = object : ViewOutlineProvider() {
