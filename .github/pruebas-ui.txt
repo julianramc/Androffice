@@ -1,0 +1,8 @@
+build/tests/ui/cells-tools.sh
+build/tests/ui/cells-spanish.sh
+build/tests/ui/cells-data.sh
+build/tests/ui/cells-formulas.sh
+build/tests/ui/cells-typing.sh
+build/tests/ui/cells-keyboard.sh
+build/tests/ui/cells-ribbon.sh
+build/tests/ui/cells-window.sh
