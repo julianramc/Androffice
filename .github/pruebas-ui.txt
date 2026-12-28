@@ -1,0 +1,2 @@
+build/tests/ui/app-home.sh
+build/tests/ui/app-vault.sh
