@@ -22,6 +22,7 @@ import androidx.core.content.IntentCompat
 import androidx.core.os.BundleCompat
 import androidx.lifecycle.lifecycleScope
 import app.documents.core.model.cloud.Access
+import app.documents.core.model.cloud.Recent
 import app.editors.manager.R
 import app.editors.manager.app.App
 import app.editors.manager.app.appComponent
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lib.pdftools.ui.PdfToolsActivity
 import lib.pdftools.ui.UnlockPdfActivity
+import lib.toolkit.base.managers.covers.DocumentCovers
 import lib.toolkit.base.managers.tools.FileExtensions
 import lib.toolkit.base.managers.tools.LocalContentTools
 import lib.toolkit.base.managers.utils.ActivitiesUtils
@@ -190,6 +192,8 @@ class IncomingFileActivity : BaseAppActivity() {
                 runCatching { receive(uri) }.onFailure { Log.e(TAG, "can't read the file", it) }.getOrNull()
             } ?: return@launch fail(R.string.errors_open_document)
 
+            remember(uri, incoming.file.name)
+
             // An exported document can't take the file back: the user chooses where to save it
             val isWritable = isWritable(uri) && !incoming.isExport
             if (isWritable && withContext(Dispatchers.IO) { displayName(uri) } == incoming.file.name) {
@@ -201,6 +205,20 @@ class IncomingFileActivity : BaseAppActivity() {
                 openCopy(incoming)
             }
         }
+    }
+
+    // Listed on the first screen to go on with, if it can be opened again: a file on the device, or a
+    // document picked or in a pinned folder of another app
+    private suspend fun remember(uri: Uri, name: String) = withContext(Dispatchers.IO) {
+        runCatching {
+            val file = DocumentCovers.addresses(this@IncomingFileActivity).path(uri.toString())?.let(::File)?.takeIf { it.canRead() }
+            val clouds = CloudRecents(this@IncomingFileActivity)
+            if (file != null) {
+                appComponent.recentDataSource.insertOrUpdate(Recent(path = file.path, name = file.name, size = file.length()))
+            } else if (contentResolver.persistedUriPermissions.isNotEmpty() && clouds.keepsAccess(uri)) {
+                clouds.add(uri, name)
+            }
+        }.onFailure { Log.w(TAG, "can't list the document", it) }
     }
 
     private fun openText(text: String) {

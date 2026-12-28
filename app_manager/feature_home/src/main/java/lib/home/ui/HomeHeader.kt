@@ -1,0 +1,246 @@
+package lib.home.ui
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.Icon
+import androidx.compose.material.LinearProgressIndicator
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import lib.compose.ui.theme.Accent
+import lib.compose.ui.theme.colorTextSecondary
+import lib.home.DocumentKind
+import lib.home.PinnedFolders
+import lib.home.R
+
+/** A document to go on with; [page] of [pages] is where it was left, 0 where that's not known. */
+data class WorkItem(val address: String, val name: String, val openedAt: Long, val page: Int = 0, val pages: Int = 0, val coverAt: Long = 0)
+
+data class HomeState(
+    val documents: List<WorkItem> = emptyList(),
+    val folders: List<PinnedFolders.Folder> = emptyList(),
+    /** Whether documents are listed below the header. */
+    val hasRecent: Boolean = false
+)
+
+enum class HomeAction { DOCUMENT, SPREADSHEET, PRESENTATION, SCAN, PDF_TOOLS, OPEN }
+
+interface HomeListener {
+    fun onDocument(document: WorkItem)
+    fun onAction(action: HomeAction)
+    fun onFolder(folder: PinnedFolders.Folder)
+    fun onPinFolder()
+    fun onUnpin(folder: PinnedFolders.Folder)
+}
+
+/** The first screen above its list: what to go on with, new documents and tools, and the pinned folders. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun HomeHeader(state: HomeState, listener: HomeListener) {
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics { testTagsAsResourceId = true }) {
+        if (state.documents.isNotEmpty()) {
+            Title(R.string.home_continue)
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(state.documents, key = { it.address }) { DocumentCard(it) { listener.onDocument(it) } }
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.home_empty),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.body1,
+                color = MaterialTheme.colors.onBackground
+            )
+        }
+        Title(R.string.home_new)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HomeAction.entries.forEach { action -> ActionTile(action) { listener.onAction(action) } }
+        }
+        Title(R.string.home_folders)
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(state.folders, key = { it.uri }) { folder ->
+                FolderChip(folder, onOpen = { listener.onFolder(folder) }, onUnpin = { listener.onUnpin(folder) })
+            }
+            item { PinChip(listener::onPinFolder) }
+        }
+        if (state.folders.isEmpty()) {
+            Text(
+                text = stringResource(R.string.home_pin_hint),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.caption,
+                color = MaterialTheme.colors.colorTextSecondary
+            )
+        }
+        if (state.hasRecent) Title(R.string.home_recent)
+    }
+}
+
+@Composable
+private fun Title(text: Int) = Text(
+    text = stringResource(text),
+    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp).semantics { heading() },
+    fontSize = 16.sp,
+    fontWeight = FontWeight.Medium,
+    color = MaterialTheme.colors.onBackground
+)
+
+@Composable
+private fun DocumentCard(document: WorkItem, onOpen: () -> Unit) {
+    val kind = DocumentKind.of(document.name)
+    val hasPlace = document.page > 0 && document.pages > 1
+    val place = if (hasPlace) stringResource(R.string.home_page_of, document.page, document.pages) else ago(document.openedAt)
+    Column(
+        modifier = Modifier
+            .width(132.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onOpen)
+    ) {
+        DocumentCover(
+            address = document.address,
+            name = document.name,
+            kind = kind,
+            version = document.coverAt,
+            modifier = Modifier.width(132.dp).height(168.dp)
+        )
+        // Kept also where there is none, so that the cards' names are level
+        LinearProgressIndicator(
+            progress = if (hasPlace) document.page.toFloat() / document.pages else 0f,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(3.dp).clip(RoundedCornerShape(2.dp)),
+            color = kind.color(),
+            backgroundColor = if (hasPlace) kind.color().copy(alpha = 0.18f) else Color.Transparent
+        )
+        Text(
+            text = document.name.substringBeforeLast('.').ifEmpty { document.name },
+            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 6.dp),
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colors.onBackground
+        )
+        Text(
+            text = place,
+            modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 4.dp),
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colors.colorTextSecondary
+        )
+    }
+}
+
+@Composable
+private fun ActionTile(action: HomeAction, onClick: () -> Unit) {
+    val (text, icon, accent) = when (action) {
+        HomeAction.DOCUMENT -> Triple(R.string.home_document, R.drawable.ic_home_docs, Accent.DOCS)
+        HomeAction.SPREADSHEET -> Triple(R.string.home_spreadsheet, R.drawable.ic_home_cells, Accent.CELLS)
+        HomeAction.PRESENTATION -> Triple(R.string.home_presentation, R.drawable.ic_home_slides, Accent.SLIDES)
+        HomeAction.SCAN -> Triple(R.string.home_scan, R.drawable.ic_home_scan, Accent.PDF)
+        HomeAction.PDF_TOOLS -> Triple(R.string.home_pdf_tools, R.drawable.ic_home_pdf, Accent.PDF)
+        HomeAction.OPEN -> Triple(R.string.home_open, R.drawable.ic_home_open, Accent.ASSISTANT)
+    }
+    val color = accent.color(MaterialTheme.colors.isLight)
+    Column(
+        modifier = Modifier
+            .widthIn(min = 88.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(color.copy(alpha = 0.10f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = color)
+        Text(text = stringResource(text), fontSize = 13.sp, maxLines = 1, color = MaterialTheme.colors.onBackground)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FolderChip(folder: PinnedFolders.Folder, onOpen: () -> Unit, onUnpin: () -> Unit) {
+    var isMenuShown by remember { mutableStateOf(false) }
+    val unpin = stringResource(R.string.home_unpin)
+    Chip(
+        icon = R.drawable.ic_home_folder,
+        text = folder.name,
+        modifier = Modifier.combinedClickable(role = Role.Button, onLongClickLabel = unpin, onLongClick = { isMenuShown = true }, onClick = onOpen)
+    )
+    DropdownMenu(expanded = isMenuShown, onDismissRequest = { isMenuShown = false }) {
+        DropdownMenuItem(onClick = {
+            isMenuShown = false
+            onUnpin()
+        }) { Text(unpin) }
+    }
+}
+
+@Composable
+private fun PinChip(onPin: () -> Unit) =
+    Chip(R.drawable.ic_home_folder_add, stringResource(R.string.home_pin_folder), Modifier.clickable(role = Role.Button, onClick = onPin))
+
+@Composable
+private fun Chip(icon: Int, text: String, modifier: Modifier) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colors.onSurface.copy(alpha = 0.06f))
+            .then(modifier)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) { contentDescription = text },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colors.primary)
+        Text(
+            text = text,
+            modifier = Modifier.widthIn(max = 180.dp),
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colors.onBackground
+        )
+    }
+}
+
+internal fun ago(time: Long): String =
+    DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()

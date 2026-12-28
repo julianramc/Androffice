@@ -19,7 +19,8 @@ include(
     ":feature_pdf_tools",
     ":feature_ocr",
     ":feature_search",
-    ":feature_convert"
+    ":feature_convert",
+    ":feature_home"
 )
 
 //  Check the existence of editor modules before connecting

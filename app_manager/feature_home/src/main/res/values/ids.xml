@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What CoverViews is showing in an image view -->
+    <item name="home_cover" type="id" />
+</resources>

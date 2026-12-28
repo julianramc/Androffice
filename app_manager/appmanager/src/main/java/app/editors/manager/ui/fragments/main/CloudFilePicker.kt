@@ -3,7 +3,10 @@ package app.editors.manager.ui.fragments.main
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Process
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import android.widget.Toast
@@ -167,8 +170,17 @@ class CloudRecents(context: Context) {
         write(before, RecentCloudFiles())
     }
 
-    fun canRead(uri: Uri): Boolean =
-        context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+    /** Its own access or the one of its pinned folder. */
+    fun canRead(uri: Uri): Boolean = PackageManager.PERMISSION_GRANTED ==
+            context.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    /** Whether the access lasts: the document was picked, or it's in a pinned folder. */
+    fun keepsAccess(uri: Uri): Boolean {
+        val kept = context.contentResolver.persistedUriPermissions
+        if (kept.any { it.uri == uri }) return true
+        val tree = runCatching { DocumentsContract.buildTreeDocumentUri(uri.authority, DocumentsContract.getTreeDocumentId(uri)) }.getOrNull()
+        return tree != null && kept.any { it.uri == tree }
+    }
 
     private fun write(before: RecentCloudFiles, after: RecentCloudFiles) {
         preferences.edit().putString(KEY_RECENT, after.encode()).apply()

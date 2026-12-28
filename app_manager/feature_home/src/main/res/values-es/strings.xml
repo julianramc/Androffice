@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_continue">Continuar trabajando</string>
+    <string name="home_page_of">Página %1$d de %2$d</string>
+    <string name="home_new">Nuevo</string>
+    <string name="home_document">Documento</string>
+    <string name="home_spreadsheet">Hoja</string>
+    <string name="home_presentation">Presentación</string>
+    <string name="home_scan">Escanear</string>
+    <string name="home_pdf_tools">Herramientas PDF</string>
+    <string name="home_open">Abrir</string>
+    <string name="home_folders">Carpetas fijadas</string>
+    <string name="home_pin_folder">Fijar una carpeta</string>
+    <string name="home_pin_hint">Fija una carpeta del teléfono, de Google Drive, de OneDrive o de otra app que tengas, y abre y guarda sus documentos desde aquí.</string>
+    <string name="home_pin_choose">Elige una carpeta y luego "Usar esta carpeta"</string>
+    <string name="home_pin_failed">Esa app no deja fijar sus carpetas</string>
+    <string name="home_pin_full">Hay %1$d carpetas fijadas: quita una primero</string>
+    <string name="home_pin_this">Fijar esta carpeta</string>
+    <string name="home_pinned">Quedó fijada en el inicio</string>
+    <string name="home_unpin">Dejar de fijar</string>
+    <string name="home_unpinned">Ya no está fijada. La carpeta y sus documentos siguen donde estaban</string>
+    <string name="home_recent">Recientes</string>
+    <string name="home_empty">Abre cualquier archivo o crea tu primer documento. Sin cuenta ni internet.</string>
+    <string name="home_folder_empty">Aquí no hay documentos ni carpetas que esta app abra</string>
+    <string name="home_folder_others">Sin mostrar: %1$d de otros tipos</string>
+    <string name="home_folder_failed">No se puede leer la carpeta. Quizás la movieron o la borraron, o su app necesita que inicies sesión o internet.</string>
+    <string name="home_try_again">Intentar otra vez</string>
+    <string name="home_sort">Ordenar</string>
+    <string name="home_sort_name">Por nombre</string>
+    <string name="home_sort_date">Más nuevos primero</string>
+    <string name="home_new_here">Nuevo documento aquí</string>
+    <string name="home_new_failed">No se puede crear el documento en esta carpeta</string>
+    <string name="home_new_document_name">Documento</string>
+    <string name="home_new_spreadsheet_name">Hoja de cálculo</string>
+    <string name="home_new_presentation_name">Presentación</string>
+</resources>

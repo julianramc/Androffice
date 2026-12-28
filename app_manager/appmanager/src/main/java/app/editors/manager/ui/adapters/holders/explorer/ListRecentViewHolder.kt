@@ -43,7 +43,7 @@ class ListRecentViewHolder(
                     )
                     val canvas = Canvas(bitmap)
                     image.draw(canvas)
-                    contextListener?.invoke(item.toRecent(), absoluteAdapterPosition, bitmap)
+                    contextListener?.invoke(item.toRecent(), bindingAdapterPosition, bitmap)
                 }
                 image.setImageResource(
                     ManagerUiUtils.getFileThumbnail(

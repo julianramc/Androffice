@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.view.MenuItem
 import android.view.View
 import androidx.activity.result.ActivityResultLauncher
@@ -104,6 +105,8 @@ interface IMainActivity {
         fileId: String?,
         onResultListener: ((Int, Intent?) -> Unit)? = null
     )
+    /** Asks for the name of a new document of this kind ([extension]) among the ones on the device. */
+    fun createDocument(extension: String)
 }
 
 class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBottomDialogCloseListener,
@@ -288,13 +291,19 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
 
         val hasAccount = accountOnline != null
         if (hasAccount) viewBinding.appBarToolbar.bind()
+        val isShortcut = intent?.extras?.contains(DocsOnDeviceFragment.KEY_SHORTCUT) == true
         val isCloudStart = AppConfig.isCloudStart(
             hasAccount = hasAccount,
-            isShortcut = intent?.extras?.contains("create_type") == true,
+            isShortcut = isShortcut,
             isAfterLogin = intent?.getBooleanExtra(STARTED_FROM_SHOW_KEY, false) == true
         )
         viewBinding.bottomNavigation.selectedItemId =
-            if (isCloudStart) R.id.menu_item_cloud else R.id.menu_item_on_device
+            when {
+                isCloudStart -> R.id.menu_item_cloud
+                // A shortcut makes a document among the ones on the device
+                isShortcut -> R.id.menu_item_on_device
+                else -> R.id.menu_item_home
+            }
 
         checkNotification()
     }
@@ -362,6 +371,13 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
             providers = null,
             deeplink = uri
         )
+    }
+
+    override fun createDocument(extension: String) {
+        // Without the access to the files the screen asks for it first
+        val hasAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+        if (hasAccess) intent.putExtra(DocsOnDeviceFragment.KEY_SHORTCUT, extension)
+        viewBinding.bottomNavigation.selectedItemId = R.id.menu_item_on_device
     }
 
     override fun showActionButton(isShow: Boolean) {
@@ -527,7 +543,7 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
         }.commit()
     }
 
-    private fun showRecentFragment() {
+    private fun showHomeFragment() {
         if (supportFragmentManager.findFragmentByTag(DocsRecentFragment.TAG) != null) {
             return
         }
@@ -735,7 +751,7 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
 
     private fun navigate(itemId: Int) {
         when (itemId) {
-            R.id.menu_item_recent -> showRecentFragment()
+            R.id.menu_item_home -> showHomeFragment()
             R.id.menu_item_on_device -> showOnDeviceFragment()
             R.id.menu_item_settings -> showSettingsFragment()
             R.id.menu_item_cloud -> {

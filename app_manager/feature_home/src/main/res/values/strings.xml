@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_continue">Continue working</string>
+    <string name="home_page_of">Page %1$d of %2$d</string>
+    <string name="home_new">New</string>
+    <string name="home_document">Document</string>
+    <string name="home_spreadsheet">Spreadsheet</string>
+    <string name="home_presentation">Presentation</string>
+    <string name="home_scan">Scan</string>
+    <string name="home_pdf_tools">PDF tools</string>
+    <string name="home_open">Open</string>
+    <string name="home_folders">Pinned folders</string>
+    <string name="home_pin_folder">Pin a folder</string>
+    <string name="home_pin_hint">Pin a folder of the phone, Google Drive, OneDrive or another app you have, and open and save its documents from here.</string>
+    <string name="home_pin_choose">Choose a folder, then "Use this folder"</string>
+    <string name="home_pin_failed">This app doesn\'t let its folders be pinned</string>
+    <string name="home_pin_full">There are %1$d folders pinned: unpin one first</string>
+    <string name="home_pin_this">Pin this folder</string>
+    <string name="home_pinned">Pinned to the first screen</string>
+    <string name="home_unpin">Unpin</string>
+    <string name="home_unpinned">Unpinned. The folder and its documents are still where they were</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_empty">Open any file or create your first document. No account or Internet needed.</string>
+    <string name="home_folder_empty">There are no documents or folders here that this app opens</string>
+    <string name="home_folder_others">Not shown: %1$d of other types</string>
+    <string name="home_folder_failed">The folder can\'t be read. It may have been moved or deleted, or its app needs you to sign in or the Internet.</string>
+    <string name="home_try_again">Try again</string>
+    <string name="home_sort">Sort</string>
+    <string name="home_sort_name">By name</string>
+    <string name="home_sort_date">Newest first</string>
+    <string name="home_new_here">New document here</string>
+    <string name="home_new_failed">The document can\'t be created in this folder</string>
+    <string name="home_new_document_name">Document</string>
+    <string name="home_new_spreadsheet_name">Spreadsheet</string>
+    <string name="home_new_presentation_name">Presentation</string>
+</resources>

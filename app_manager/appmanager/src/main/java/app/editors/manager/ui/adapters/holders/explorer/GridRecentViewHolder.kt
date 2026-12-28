@@ -9,6 +9,7 @@ import app.editors.manager.databinding.LayoutExplorerGridFileBinding
 import app.editors.manager.managers.utils.ManagerUiUtils.getFileThumbnail
 import app.editors.manager.mvp.models.ui.RecentUI
 import app.editors.manager.mvp.models.ui.toRecent
+import lib.home.ui.CoverViews
 import lib.toolkit.base.managers.utils.StringUtils.getExtensionFromPath
 import lib.toolkit.base.ui.adapters.holder.BaseViewHolder
 import lib.toolkit.base.ui.adapters.holder.ViewType
@@ -28,7 +29,7 @@ class GridRecentViewHolder(
             with(binding) {
                 title.text = item.name
                 subtitle.text = item.source ?: view.context.getString(R.string.this_device)
-                image.setImageResource(icon)
+                if (item.source == null) CoverViews.show(image, item.path, item.name, icon) else CoverViews.clear(image, icon)
                 root.setCardBackgroundColor(null)
                 root.setOnClickListener { itemListener?.invoke(item.toRecent()) }
                 root.setOnLongClickListener {
@@ -39,7 +40,7 @@ class GridRecentViewHolder(
                     )
                     val canvas = Canvas(bitmap)
                     image.draw(canvas)
-                    contextListener?.invoke(item.toRecent(), layoutPosition, bitmap)
+                    contextListener?.invoke(item.toRecent(), bindingAdapterPosition, bitmap)
                     return@setOnLongClickListener false
                 }
             }

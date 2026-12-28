@@ -8,21 +8,28 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.FileObserver
 import android.provider.Settings
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.ConcatAdapter
 import app.documents.core.model.cloud.Recent
 import app.documents.core.network.common.contracts.ApiContract
 import app.documents.core.network.manager.models.explorer.CloudFile
 import app.editors.manager.R
+import app.editors.manager.managers.tools.HomeDocuments
 import app.editors.manager.mvp.presenters.main.DocsRecentPresenter
 import app.editors.manager.mvp.presenters.main.RecentState
 import app.editors.manager.mvp.views.main.DocsRecentView
 import app.editors.manager.ui.activities.main.IMainActivity
+import app.editors.manager.ui.activities.main.IncomingFileActivity
 import app.editors.manager.ui.activities.main.MainActivity
+import app.editors.manager.ui.adapters.HomeHeaderAdapter
 import app.editors.manager.ui.adapters.RecentAdapter
 import app.editors.manager.ui.adapters.holders.factory.RecentHolderFactory
 import app.editors.manager.ui.dialogs.explorer.ExplorerContextItem
@@ -30,8 +37,20 @@ import app.editors.manager.ui.dialogs.explorer.ExplorerContextState
 import app.editors.manager.ui.views.custom.PlaceholderViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import lib.home.PinnedFolders
+import lib.home.engine.PinnedFolderStore
+import lib.home.ui.FolderActivity
+import lib.home.ui.HomeAction
+import lib.home.ui.HomeListener
+import lib.home.ui.WorkItem
+import lib.ocr.scan.ui.ScanActivity
+import lib.pdftools.ui.PdfToolsActivity
+import lib.toolkit.base.managers.covers.DocumentCovers
+import lib.toolkit.base.managers.tools.LocalContentTools
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.FileUtils.toByteArray
 import lib.toolkit.base.managers.utils.RequestPermissions
@@ -41,7 +60,11 @@ import lib.toolkit.base.ui.dialogs.common.CommonDialog
 import moxy.presenter.InjectPresenter
 import java.util.Date
 
-class DocsRecentFragment : DocsBaseFragment(), DocsRecentView {
+/**
+ * The first screen: what to go on with, new documents and tools and the pinned folders (HomeHeader),
+ * and below them the documents opened last.
+ */
+class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
 
     @InjectPresenter
     override lateinit var presenter: DocsRecentPresenter
@@ -49,6 +72,25 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView {
     private var activity: IMainActivity? = null
     private var adapter: RecentAdapter? = null
     private var clearItem: MenuItem? = null
+
+    private val header = HomeHeaderAdapter(this)
+    private var loadingHome: Job? = null
+    private val cloudFiles = CloudFilePicker(this) { message -> showSnackBar(message) }
+
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        tree?.let(::pinFolder)
+    }
+
+    // The editor keeps a document's cover some time after it's left
+    @Suppress("DEPRECATION")
+    private val covers by lazy {
+        val directory = DocumentCovers.directory(requireContext()).apply { mkdirs() }
+        object : FileObserver(directory.path, MOVED_TO) {
+            override fun onEvent(event: Int, path: String?) {
+                recyclerView?.post { showHome(hasNewCovers = true) }
+            }
+        }
+    }
 
     private val recentListener: (recent: Recent) -> Unit = { recent ->
         Debounce.perform(1000L) { presenter.openRecent(recent, EditType.Edit()) }
@@ -138,7 +180,7 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView {
             RecentHolderFactory(recentListener, contextListener)
         )
         recyclerView?.let {
-            it.adapter = adapter
+            it.adapter = ConcatAdapter(ConcatAdapter.Config.Builder().setIsolateViewTypes(false).build(), header, adapter)
             it.setPadding(
                 resources.getDimensionPixelSize(lib.toolkit.base.R.dimen.screen_left_right_padding),
                 resources.getDimensionPixelSize(lib.toolkit.base.R.dimen.screen_top_bottom_padding),
@@ -148,8 +190,93 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView {
         }
         swipeRefreshLayout?.isEnabled = false
         checkStorage()
-        setActionBarTitle(getString(R.string.fragment_recent_title))
+        setActionBarTitle(getString(R.string.fragment_home_title))
     }
+
+    override fun onResume() {
+        super.onResume()
+        covers.startWatching()
+        // Opened or changed elsewhere in the app meanwhile; what was searched for stays
+        if (header.isShown) presenter.getRecentFiles()
+    }
+
+    override fun onPause() {
+        covers.stopWatching()
+        super.onPause()
+    }
+
+    // ---------------------------------------------------------------------------------
+    // The header
+
+    private fun showHome(hasNewCovers: Boolean = false) {
+        if (view == null) return
+        loadingHome?.cancel()
+        loadingHome = viewLifecycleOwner.lifecycleScope.launch {
+            val home = HomeDocuments(requireContext(), presenter.recentDataSource).read()
+            header.show(home.copy(hasRecent = adapter?.isEmpty() == false))
+            if (hasNewCovers) adapter?.run { notifyItemRangeChanged(0, itemCount) }
+        }
+    }
+
+    override fun onDocument(document: WorkItem) {
+        Debounce.perform(1000L) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val recent = presenter.recentDataSource.getRecentList().firstOrNull { it.isLocal && it.path == document.address }
+                if (recent != null) presenter.openRecent(recent, EditType.Edit())
+                else IncomingFileActivity.show(requireContext(), Uri.parse(document.address))
+            }
+        }
+    }
+
+    override fun onAction(action: HomeAction) {
+        when (action) {
+            HomeAction.DOCUMENT -> activity?.createDocument(LocalContentTools.DOCX_EXTENSION)
+            HomeAction.SPREADSHEET -> activity?.createDocument(LocalContentTools.XLSX_EXTENSION)
+            HomeAction.PRESENTATION -> activity?.createDocument(LocalContentTools.PPTX_EXTENSION)
+            HomeAction.SCAN -> ScanActivity.show(requireContext())
+            HomeAction.PDF_TOOLS -> PdfToolsActivity.show(requireContext())
+            HomeAction.OPEN -> cloudFiles.open()
+        }
+    }
+
+    override fun onFolder(folder: PinnedFolders.Folder) = FolderActivity.show(requireContext(), folder)
+
+    override fun onPinFolder() {
+        if (PinnedFolderStore(requireContext()).read().isFull) {
+            showSnackBar(getString(lib.home.R.string.home_pin_full, PinnedFolders.MAX))
+            return
+        }
+        try {
+            folderPicker.launch(null)
+            Toast.makeText(requireContext(), lib.home.R.string.home_pin_choose, Toast.LENGTH_LONG).show()
+        } catch (_: ActivityNotFoundException) {
+            showSnackBar(R.string.errors_unknown_error)
+        }
+    }
+
+    override fun onUnpin(folder: PinnedFolders.Folder) {
+        PinnedFolderStore(requireContext()).unpin(folder.uri)
+        showSnackBar(lib.home.R.string.home_unpinned)
+        showHome()
+    }
+
+    private fun pinFolder(tree: Uri) {
+        val context = requireContext().applicationContext
+        lifecycleScope.launch {
+            // A cloud app is asked for the folder's name
+            val result = withContext(Dispatchers.IO) { PinnedFolderStore(context).pin(tree) }
+            showSnackBar(
+                when (result) {
+                    PinnedFolderStore.Result.PINNED -> getString(lib.home.R.string.home_pinned)
+                    PinnedFolderStore.Result.FULL -> getString(lib.home.R.string.home_pin_full, PinnedFolders.MAX)
+                    PinnedFolderStore.Result.NOT_ALLOWED -> getString(lib.home.R.string.home_pin_failed)
+                }
+            )
+            showHome()
+        }
+    }
+
+    // ---------------------------------------------------------------------------------
 
     override fun onAcceptClick(dialogs: CommonDialog.Dialogs?, value: String?, tag: String?) {
         requestManage()
@@ -188,6 +315,7 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView {
             placeholderViews?.setTemplatePlaceholder(PlaceholderViews.Type.SEARCH)
             updateMenu(false)
         }
+        showHome()
     }
 
     override fun onSetGridView(isGrid: Boolean) {
@@ -235,14 +363,18 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView {
         presenter.updateFiles(recent)
     }
 
+    // The header tells what to begin with
     private fun setEmpty() {
         setMenuVisibility(false)
-        placeholderViews?.setTemplatePlaceholder(PlaceholderViews.Type.EMPTY)
+        adapter?.setRecent(emptyList())
+        placeholderViews?.setVisibility(false)
+        showHome()
     }
 
     override fun onStateUpdateFilter(isFilter: Boolean, value: String?) {
         super.onStateUpdateFilter(isFilter, value)
         activity?.showNavigationButton(isFilter)
+        header.isShown = !isFilter
     }
 
     object Debounce {

@@ -15,6 +15,7 @@ import app.editors.manager.managers.utils.ManagerUiUtils
 import app.editors.manager.mvp.models.ui.UiFormFillingStatus
 import app.editors.manager.ui.adapters.ExplorerAdapter
 import app.editors.manager.ui.views.badge.setFormStatus
+import lib.home.ui.CoverViews
 
 
 class GridFileViewHolder(view: View, adapter: ExplorerAdapter) :
@@ -69,17 +70,16 @@ class GridFileViewHolder(view: View, adapter: ExplorerAdapter) :
             }
 
             ApiContract.ThumbnailStatus.ERROR, ApiContract.ThumbnailStatus.NOT_REQUIRED -> {
-                binding.image.setImageResource(
-                    ManagerUiUtils.getFileThumbnail(
-                        element.fileExst,
-                        true
-                    )
-                )
+                // The documents on the device show their first page
+                val icon = ManagerUiUtils.getFileThumbnail(element.fileExst, true)
+                if (element.webUrl.startsWith('/')) CoverViews.show(binding.image, element.webUrl, element.title, icon)
+                else CoverViews.clear(binding.image, icon)
                 binding.image.isVisible = true
                 binding.previewLoading.isVisible = false
             }
 
             ApiContract.ThumbnailStatus.CREATED -> {
+                CoverViews.clear(binding.image)
                 binding.image.setFileThumbnailFromUrl(element.thumbnailUrl, element.fileExst)
                 val fileTypeBadgeRes = ManagerUiUtils.getFileBadge(element.fileExst)
                 if (fileTypeBadgeRes != 0) {

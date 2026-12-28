@@ -262,6 +262,7 @@ dependencies {
     implementation(project(":feature_ocr"))
     implementation(project(":feature_search"))
     implementation(project(":feature_convert"))
+    implementation(project(":feature_home"))
     // Dynamic connection of editors
     if (withEditors) {
         val editorModules = listOf(

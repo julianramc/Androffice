@@ -132,7 +132,7 @@ FROM editors-sources AS editors-unit-tests-run
             :libeditors:testDebugUnitTest :libgeditors:testDebugUnitTest \
             :core:testDebugUnitTest :libtoolkit:testDebugUnitTest :appmanager:testDebugUnitTest \
             :feature_local_ai:testDebugUnitTest :feature_pdf_tools:testDebugUnitTest :feature_ocr:testDebugUnitTest \
-            :feature_search:testDebugUnitTest :feature_convert:testDebugUnitTest \
+            :feature_search:testDebugUnitTest :feature_convert:testDebugUnitTest :feature_home:testDebugUnitTest \
             :libeditors:lintDebug :libgeditors:lintDebug > /out/gradle.log 2>&1; \
           echo $? > /out/result; } && \
         for module in /src/editors-android/libeditors /src/editors-android/libgeditors \

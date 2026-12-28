@@ -116,6 +116,7 @@
     <string name="fragment_on_device_title">En dispositivo</string>
     <string name="fragment_profile_title">Perfil</string>
     <string name="fragment_recent_title">Reciente</string>
+    <string name="fragment_home_title">Inicio</string>
     <string name="list_action_doc">Documento de texto</string>
     <string name="list_action_folder">Carpeta</string>
     <string name="list_action_photo">Tomar foto</string>

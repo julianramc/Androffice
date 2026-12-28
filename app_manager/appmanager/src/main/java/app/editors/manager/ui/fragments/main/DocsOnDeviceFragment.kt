@@ -418,7 +418,8 @@ class DocsOnDeviceFragment : DocsBaseFragment(), DocsOnDeviceView, ActionButtonF
 
         private const val TAG_STORAGE_ACCESS = "TAG_STORAGE_ACCESS"
 
-        private const val KEY_SHORTCUT = "create_type"
+        /** Of the launcher's shortcuts (res/xml/shortcut.xml) and the first screen: the new document's extension. */
+        const val KEY_SHORTCUT = "create_type"
 
         fun newInstance(): DocsOnDeviceFragment {
             return DocsOnDeviceFragment()

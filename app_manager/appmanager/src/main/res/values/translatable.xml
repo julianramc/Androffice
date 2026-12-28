@@ -283,6 +283,7 @@
     <string name="fragment_clouds_storage_title">Connect to storage</string>
     <string name="fragment_clouds_eurooffice_item">Euro-Office</string>
     <string name="fragment_recent_title">Recent</string>
+    <string name="fragment_home_title">Home</string>
     <string name="fragment_on_device_title">On Device</string>
     <string name="fragment_profile_title">Profile</string>
     <string name="fragment_templates_title">Templates</string>
