@@ -10,9 +10,10 @@ class ConversionsTest {
 
     @Test
     fun documentsGoToTheOtherTextFormats() {
-        assertEquals(listOf("pdf", "odt", "rtf", "txt"), formats("Informe.docx"))
-        assertEquals(listOf("pdf", "docx", "rtf", "txt"), formats("notas.ODT"))
-        assertEquals(listOf("pdf", "docx", "odt", "rtf", "txt"), formats("viejo.doc"))
+        assertEquals(listOf("pdf", "odt", "rtf", "txt", "md"), formats("Informe.docx"))
+        assertEquals(listOf("pdf", "docx", "rtf", "txt", "md"), formats("notas.ODT"))
+        assertEquals(listOf("pdf", "docx", "odt", "rtf", "txt", "md"), formats("viejo.doc"))
+        assertEquals(listOf("pdf", "docx", "odt", "rtf", "txt"), formats("apuntes.md"))
         assertTrue(Conversions.targets("Informe.docx").all { it.way == Way.EDITOR && it.editor == Editor.DOCUMENTS })
     }
 
@@ -50,6 +51,7 @@ class ConversionsTest {
         assertEquals("application/pdf", Conversions.mimeType("pdf"))
         assertEquals("application/vnd.openxmlformats-officedocument.wordprocessingml.document", Conversions.mimeType("docx"))
         assertEquals("text/csv", Conversions.mimeType("csv"))
+        assertEquals("text/markdown", Conversions.mimeType("md"))
         assertEquals("application/octet-stream", Conversions.mimeType("xyz"))
     }
 }

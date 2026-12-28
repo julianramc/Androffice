@@ -19,12 +19,12 @@ data class Target(val format: String, val way: Way, val editor: Editor? = null)
 /** What each kind of file can be converted to, on the device. */
 object Conversions {
 
-    private val DOCUMENTS = setOf("docx", "docm", "dotx", "doc", "dot", "odt", "ott", "rtf", "txt")
+    private val DOCUMENTS = setOf("docx", "docm", "dotx", "doc", "dot", "odt", "ott", "rtf", "txt", "md")
     private val SPREADSHEETS = setOf("xlsx", "xlsm", "xltx", "xls", "ods", "ots", "csv")
     private val SLIDES = setOf("pptx", "ppsx", "potx", "ppt", "pps", "odp", "otp")
 
     // PDF first: it's what most people convert to
-    private val DOCUMENT_FORMATS = listOf("pdf", "docx", "odt", "rtf", "txt")
+    private val DOCUMENT_FORMATS = listOf("pdf", "docx", "odt", "rtf", "txt", "md")
     private val SPREADSHEET_FORMATS = listOf("pdf", "xlsx", "ods", "csv")
     private val SLIDE_FORMATS = listOf("pdf", "pptx", "odp")
 
@@ -34,6 +34,7 @@ object Conversions {
         "odt" to "application/vnd.oasis.opendocument.text",
         "rtf" to "application/rtf",
         "txt" to "text/plain",
+        "md" to "text/markdown",
         "xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "ods" to "application/vnd.oasis.opendocument.spreadsheet",
         "csv" to "text/csv",
