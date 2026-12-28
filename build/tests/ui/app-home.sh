@@ -83,14 +83,14 @@ sleep 2
 key KEYCODE_CTRL_LEFT KEYCODE_A
 adb shell input text "Final%sreport"
 sleep 1
-tap_text "Rename"
+tap_last "Rename"
 wait_for 'text="Final report.docx"' 20
 adb shell "ls '/sdcard/Documents/$FOLDER'" | grep -q "Final report.docx" || fail "the file has its old name"
 tap_desc "New folder"
 sleep 2
 adb shell input text "Bills"
 sleep 1
-tap_text "New folder"
+tap_last "New folder"
 wait_for 'text="Bills"' 20
 hold "Bills"
 tap_text "Delete"
