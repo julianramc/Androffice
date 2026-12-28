@@ -700,6 +700,11 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
   donde iba, con los cambios que tenía (el borrador se guarda antes de preparar la página, porque después el motor ya no responde). Queda un informe en el registro de fallas de la app (`CrashLog.report`) con el paso en
   que se quedó el motor (`EngineSteps`): nombres de funciones y tiempos, nada del documento. La app lo ofrece al volver a entrar.
 - De paso: los enlaces de un PDF ya no salen en la lista de comentarios (`getComments`).
+- Con la etapa 2 van dos arreglos más de "Editar texto". Las páginas giradas en el archivo (`/Rotate`) quedaban de lado o al revés: el lector
+  de `core` da sus objetos como se ven y sdkjs los giraba otra vez (`turnAsInFile`). Y la app compara cómo se ve la página antes y
+  después (`page/PageLook.kt`): si algo se movió, desapareció o cambió de color, la deja como estaba y lo dice
+  (`eoEngine.leavePage`). Pasa, por ejemplo, con máscaras de transparencia. Pruebas: `tests/pdf-editpage-turned.js`,
+  `tests/pdf-editpage-leave.js`, `PageLookTest` y `build/tests/ui/pdf-edit-look.sh`.
 - Pruebas: `tests/pdf-editpage-limits.js`, `tests/pdf-links.js` (motor), `EngineWaitTest`, `EngineStepsTest`, `EditorStateTest` y
   `build/tests/ui/pdf-edit-wait.sh`.
 
@@ -765,6 +770,9 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - Firmar con certificado (`feature_pdf_tools/.../sign/`): PAdES básico con un archivo .p12 o .pfx, hecho en el celular con el PDFBox que ya
   estaba; ni el certificado ni su clave se guardan. No lleva sello de tiempo ni comprueba con la entidad que lo emitió: las dos cosas
   piden internet. En "Firmar un PDF", uno ya firmado dice quién lo firmó y si lo cambiaron después (`SignatureCheck.kt`).
+- Las firmas y los sellos de un PDF ahora se ven también en el editor: sdkjs los dibuja con la imagen que traen en el archivo y su
+  versión para celular no maneja píxeles, así que un PDF firmado se veía sin firma. Los dibuja el motor
+  (`DrawingDocument::DrawAppearances`, `pictureFields` en `pdf.js`).
 - Tachar datos (`RedactUi.kt`, `redact` en `pdf.js`): por selección, por área o por texto. Borra lo que hay debajo, y la app vuelve a escribir
   el archivo sin lo que tenía antes (`ForgetProvider.kt`); si no puede, no guarda nada. Las versiones anteriores guardadas en el celular
   antes de tachar se conservan: hay que borrarlas aparte.
