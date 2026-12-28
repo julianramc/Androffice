@@ -183,7 +183,8 @@ path = [
     "libresources/src/main/res/drawable/ic_editor_clean.xml",
     "libresources/src/main/res/drawable/ic_editor_delete.xml",
     "libresources/src/main/res/drawable/ic_editor_to_front.xml",
-    "libresources/src/main/res/drawable/ic_editor_to_back.xml"
+    "libresources/src/main/res/drawable/ic_editor_to_back.xml",
+    "libresources/src/main/res/drawable/ic_editor_history.xml"
 ]
 SPDX-FileCopyrightText = "Google LLC"
 SPDX-License-Identifier = "Apache-2.0"

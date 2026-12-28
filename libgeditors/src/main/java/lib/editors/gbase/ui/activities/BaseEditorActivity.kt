@@ -97,6 +97,7 @@ import lib.editors.gbase.clipboard.CopyStore
 import lib.editors.gbase.clipboard.withoutPictures
 import lib.editors.gbase.command.Command
 import lib.editors.gbase.draft.DraftStore
+import lib.editors.gbase.draft.VersionStore
 import lib.editors.gbase.formula.FunctionCatalog
 import lib.editors.gbase.formula.FunctionHelp
 import lib.editors.gbase.formula.functionNames
@@ -234,6 +235,17 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // A document of the vault: nothing of it stays behind
     private val isPrivate by lazy { intent.getBooleanExtra(EditorsContract.KEY_PRIVATE, false) }
     private val workDir: File get() = if (isPrivate) File(cacheDir, EditorsContract.PRIVATE_FOLDER) else cacheDir
+    private val versionsUi by lazy {
+        VersionsUi(
+            this, panels, VersionStore(File(filesDir, "editor-versions")), { File(workDir, "editor-output") }, { documentUri }, { baseName }, ::deliverCopy,
+            saveFirst = { then -> withTypedText { if (modified) save { error -> if (error == 0) then() else toast(saveErrorMessage(error)) } else then() } },
+            reopen = {
+                // The app sends it to where it's from
+                documentSaved = true
+                reopenWith(null)
+            }
+        )
+    }
     private val drafts by lazy { DraftStore(File(if (isPrivate) workDir else filesDir, "editor-drafts")) }
     private val covers by lazy { CoverKeeper(this) }
     private var leftPlace: LeftPlace? = null
@@ -2987,11 +2999,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             val uri = documentUri
             pdfEdited = false
             lifecycleScope.launch {
-                val written = withContext(Dispatchers.IO) {
-                    runCatching {
-                        contentResolver.openOutputStream(uri!!, "wt")?.use { output -> file!!.inputStream().use { it.copyTo(output) } }
-                    }.getOrNull() != null
-                }
+                val written = withContext(Dispatchers.IO) { uri != null && file != null && versionsUi.replace(uri, file, extension, keeps = !isPrivate) }
                 if (written) {
                     draftKey?.let(drafts::remove)
                     finish()
@@ -3070,9 +3078,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         file.delete()
         val error = document.save(file.path, extension)
         if (error != 0) return error
-        val written = runCatching {
-            contentResolver.openOutputStream(uri, "wt")?.use { output -> file.inputStream().use { it.copyTo(output) } }
-        }.getOrNull() != null
+        val written = versionsUi.replace(uri, file, extension, keeps = !isPrivate)
         if (written && draftKey != null) {
             // The file is another one now
             draftKey?.let(drafts::remove)
@@ -3101,7 +3107,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val common = when (editorsType) {
             EditorsType.CELLS -> listOf("xlsx", "ods", "csv", "pdf")
             EditorsType.PRESENTATION -> listOf("pptx", "odp", "pdf")
-            else -> listOf("docx", "odt", "rtf", "txt", "pdf")
+            else -> listOf("docx", "odt", "rtf", "txt", "md", "pdf")
         }
         return (listOfNotNull(extension.takeIf { it in WRITABLE_FORMATS }) + common).distinct()
     }
@@ -3207,6 +3213,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 }
                 if (besideIntent != null) item(Resources.string.editors_open_beside, Resources.drawable.ic_editor_beside) { openBeside() }
                 if (canSave()) item(Resources.string.editors_save, Resources.drawable.ic_editor_save) { saveNow() }.isEnabled = modified
+                // Documents of the vault leave none outside of it
+                if (canSave() && !isPrivate && extension in WRITABLE_FORMATS) {
+                    item(Resources.string.editors_versions, Resources.drawable.ic_editor_history) { versionsUi.show() }
+                }
                 if (canSave() && !isPdfEditor && extension in ENCRYPTABLE_FORMATS) {
                     val label = if (documentPassword.isEmpty()) Resources.string.editors_password_protect else Resources.string.editors_password_change
                     item(label, Resources.drawable.ic_editor_lock) { askNewPassword() }
@@ -3503,14 +3513,14 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // Plain text read with other options: the editor starts again on the file with them, and
     // gives the app its result (FLAG_ACTIVITY_FORWARD_RESULT) with what was saved before
-    private fun reopenWith(text: TextOptions) {
+    private fun reopenWith(text: TextOptions?) {
         val opened = document ?: return
         document = null
         lifecycleScope.launch {
             withContext(EditorEngine.dispatcher) { opened.close() }
             val restart = Intent(intent)
-                .putExtra(EXTRA_TEXT_ENCODING, text.encoding)
-                .putExtra(EXTRA_TEXT_DELIMITER, text.delimiter)
+                .putExtra(EXTRA_TEXT_ENCODING, text?.encoding ?: -1)
+                .putExtra(EXTRA_TEXT_DELIMITER, text?.delimiter ?: -1)
                 .putExtra(EXTRA_REOPEN_SAVED, documentSaved)
                 .putParcelableArrayListExtra(EXTRA_REOPEN_COPIES, ArrayList(savedCopies))
                 .putExtra(EXTRA_REOPEN_EDITING, editing)

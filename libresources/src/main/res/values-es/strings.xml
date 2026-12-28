@@ -1545,4 +1545,16 @@
     <string name="editors_link_place_start">Inicio del documento</string>
     <string name="editors_link_place_headings">Títulos</string>
     <string name="editors_link_place_text">¿Qué debe decir el enlace?</string>
+    <string name="editors_versions">Versiones anteriores</string>
+    <string name="editors_versions_help">Cada vez que guardas, lo que el archivo era antes queda en este celular, hasta por 60 días. Toca una para recuperarla.</string>
+    <string name="editors_versions_none">Todavía no hay. Cada vez que guardes, lo que el archivo era antes quedará aquí, solo en este celular.</string>
+    <string name="editors_versions_until">Hasta el %1$s, %2$s</string>
+    <string name="editors_versions_restore">Recuperar</string>
+    <string name="editors_versions_restore_message">El documento queda como estaba entonces. Lo de ahora sigue entre las versiones.</string>
+    <string name="editors_versions_copy">Guardar como copia</string>
+    <string name="editors_versions_copy_name">%1$s (%2$s)</string>
+    <string name="editors_versions_forget">Borrar estas versiones</string>
+    <string name="editors_versions_forget_message">Se borran de este celular las versiones anteriores de este documento. El documento queda como está.</string>
+    <string name="editors_versions_restored">El documento quedó como estaba</string>
+    <string name="editors_versions_failed">No se pudo recuperar esta versión</string>
 </resources>

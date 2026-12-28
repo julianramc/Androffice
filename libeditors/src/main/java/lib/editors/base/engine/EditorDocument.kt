@@ -1308,7 +1308,7 @@ data class ClipboardContent(val text: String, val internal: String, val html: St
 
 /** Formats documents can be saved in, by extension; others (doc, ...) can only be opened. */
 val WRITABLE_FORMATS = setOf(
-    "docx", "docm", "dotx", "dotm", "docxf", "oform", "odt", "ott", "rtf", "txt", "html", "epub", "fb2",
+    "docx", "docm", "dotx", "dotm", "docxf", "oform", "odt", "ott", "rtf", "txt", "html", "epub", "fb2", "md",
     "pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "odp", "otp",
     "xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "csv",
     "pdf"

@@ -1567,4 +1567,16 @@
     <string name="editors_link_place_start">Beginning of the document</string>
     <string name="editors_link_place_headings">Headings</string>
     <string name="editors_link_place_text">What should the link say?</string>
+    <string name="editors_versions">Previous versions</string>
+    <string name="editors_versions_help">Each time you save, what the file was before is kept on this device, for up to 60 days. Tap one to bring it back.</string>
+    <string name="editors_versions_none">There are none yet. Each time you save, what the file was before will be kept here, only on this device.</string>
+    <string name="editors_versions_until">Until %1$s, %2$s</string>
+    <string name="editors_versions_restore">Bring back</string>
+    <string name="editors_versions_restore_message">The document will be as it was then. What it is now stays among the versions.</string>
+    <string name="editors_versions_copy">Save as a copy</string>
+    <string name="editors_versions_copy_name">%1$s (%2$s)</string>
+    <string name="editors_versions_forget">Delete these versions</string>
+    <string name="editors_versions_forget_message">The previous versions of this document will be deleted from this device. The document stays as it is.</string>
+    <string name="editors_versions_restored">The document is as it was</string>
+    <string name="editors_versions_failed">This version couldn\'t be brought back</string>
 </resources>
