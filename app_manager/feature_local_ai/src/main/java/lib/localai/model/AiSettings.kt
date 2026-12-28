@@ -4,12 +4,9 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.util.Properties
 
-/** What the assistant was working with. */
-data class Running(val id: String, val engine: Engine)
-
 /**
- * The settings of the AI on the device. In a file that is read each time, as the app's settings and
- * the assistant are in processes of their own, and shared preferences don't reach another one.
+ * The settings of the AI on the device. In a file that is read each time, as the app and the models
+ * are in processes of their own, and shared preferences don't reach another one.
  *
  * [device]: changes with the device's system. A new one can bring another driver for the GPU, so
  * that models are tried there again.
@@ -24,14 +21,6 @@ class AiSettings(private val file: File, private val device: String) {
     var chosen: String?
         get() = read().getProperty(CHOSEN)
         set(value) = change { set(CHOSEN, value) }
-
-    /** Stays there if the assistant's process dies: see [Closing]. */
-    var running: Running?
-        get() = read().getProperty(RUNNING)?.let { text ->
-            val engine = Engine.entries.firstOrNull { it.name == text.substringBefore(' ') } ?: return null
-            Running(text.substringAfter(' '), engine)
-        }
-        set(value) = change { set(RUNNING, value?.let { "${it.engine} ${it.id}" }) }
 
     /** How the model did on this device's GPU, or null if it wasn't tried. */
     fun check(id: String): GpuCheck? {
@@ -71,7 +60,6 @@ class AiSettings(private val file: File, private val device: String) {
     private companion object {
         const val GPU = "gpu"
         const val CHOSEN = "chosen"
-        const val RUNNING = "running"
         const val CHECK = "gpu.check."
         val LOCK = Any()
     }

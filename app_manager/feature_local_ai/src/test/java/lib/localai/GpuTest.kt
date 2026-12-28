@@ -12,6 +12,8 @@ import lib.localai.model.Engine
 import lib.localai.model.FallbackGenerator
 import lib.localai.model.GpuCheck
 import lib.localai.model.GpuTrial
+import lib.localai.model.ProcessDied
+import lib.localai.model.withProcessor
 import lib.localai.text.TextGenerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,5 +149,31 @@ class GpuTest {
         val generator = fallback { if (it == Engine.GPU) Model(it, 1) { throw CancellationException("by the library") } else right(it) }
         assertEquals("Lima.", generator.generate("", "") {})
         assertEquals(1, fallbacks)
+    }
+
+    // When its process dies
+
+    @Test
+    fun `Does the work again on the processor if the GPU ends the process`() = runTest {
+        val tried = ArrayList<Engine>()
+        val result = withProcessor(Engine.GPU, onGpuDied = { fallbacks++ }) { engine ->
+            tried += engine
+            if (engine == Engine.GPU) throw ProcessDied() else "done"
+        }
+        assertEquals("done", result)
+        assertEquals(listOf(Engine.GPU, Engine.CPU), tried)
+        assertEquals(1, fallbacks)
+    }
+
+    @Test
+    fun `If the processor's one dies too, there is nothing else to try`() = runTest {
+        var tries = 0
+        try {
+            withProcessor(Engine.CPU, onGpuDied = { fallbacks++ }) { tries++; throw ProcessDied() }
+            fail()
+        } catch (_: ProcessDied) {
+        }
+        assertEquals(1, tries)
+        assertEquals(0, fallbacks)
     }
 }

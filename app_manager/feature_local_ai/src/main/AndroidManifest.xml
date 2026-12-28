@@ -5,18 +5,21 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
-        <!-- In its own process: a model that takes too much memory doesn't close the editor -->
         <activity
             android:name="lib.localai.ui.AssistantActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:exported="false"
-            android:process=":ai"
             android:theme="@style/AssistantTheme"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="lib.localai.ui.ModelsActivity"
             android:exported="false"
             android:theme="@style/NoActionBarTheme" />
+        <!-- In its own process, and with no screen there: a model that takes too much memory closes nothing else -->
+        <service
+            android:name="lib.localai.model.ModelService"
+            android:exported="false"
+            android:process=":ai" />
         <!-- Tries models on the GPU: its driver may end the process -->
         <provider
             android:name="lib.localai.model.GpuTrialProvider"

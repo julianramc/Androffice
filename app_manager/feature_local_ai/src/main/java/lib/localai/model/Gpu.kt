@@ -113,6 +113,23 @@ class FallbackGenerator<T>(
     override fun close() = model.close()
 }
 
+/** The process that works with the model ended by itself. */
+class ProcessDied : Exception()
+
+/**
+ * Does the [work] on [first]. If the GPU ends the process it's used from, instead of only failing
+ * (see [FallbackGenerator]), it's done again on the processor.
+ */
+suspend fun <T> withProcessor(first: Engine, onGpuDied: suspend () -> Unit, work: suspend (Engine) -> T): T {
+    try {
+        return work(first)
+    } catch (e: ProcessDied) {
+        if (first == Engine.CPU) throw e
+    }
+    onGpuDied()
+    return work(Engine.CPU)
+}
+
 // Null if it fails
 private suspend fun <T> attempt(work: suspend () -> T): T? = try {
     work()
