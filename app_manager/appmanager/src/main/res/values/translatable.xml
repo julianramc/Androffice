@@ -1251,8 +1251,8 @@ In online mode, use real-time co-editing features of Euro-Office to work on docu
     <string name="share_popup_access_remove">Remove</string>
 
     <!-- Files other apps open with or share to this one -->
-    <string name="incoming_unlock_pdf">Remove a PDF\'s password</string>
-    <string name="incoming_merge_pdf">Put PDFs together</string>
+    <string name="incoming_unlock_pdf">Remove password</string>
+    <string name="incoming_merge_pdf">Join PDFs</string>
     <string name="incoming_private_file">This file can\'t be opened.</string>
     <string name="incoming_unsupported">Androffice can\'t open this type of file.</string>
     <string name="incoming_already_open">This document is already open in another window.</string>
