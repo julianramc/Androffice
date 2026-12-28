@@ -1910,10 +1910,11 @@ function pdfEngine(api) {
 			api.AddRedactBySelect();
 		viewer.file.removeSelection();
 	};
-	// A rectangle of a page, from corner to corner
+	// A rectangle of a page (mm), from corner to corner
 	engine["redactArea"] = function (page, x1, y1, x2, y2) {
 		finishComposing();
-		var points = onPage(page, [x1, y1, x2, y1, x1, y2, x2, y2]);
+		// Marks are in the page's points
+		var points = onPage(page, [x1, y1, x2, y1, x1, y2, x2, y2]).map(function (value) { return value / PT_TO_MM; });
 		if (points.length !== 8)
 			return;
 		var xs = [points[0], points[2], points[4], points[6]], ys = [points[1], points[3], points[5], points[7]];
