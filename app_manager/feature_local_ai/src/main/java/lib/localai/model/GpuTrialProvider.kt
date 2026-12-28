@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import lib.toolkit.base.managers.utils.ModelProcesses
 import kotlin.concurrent.thread
 
 /**
@@ -42,7 +43,6 @@ class GpuTrialProvider : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<String>?) = 0
 
     companion object {
-        private const val PROCESS = ":gpu"
         private const val AUTHORITY = ".localai.gpu"
         private const val CHECK = "check"
         private const val MAX_MS = 300_000L
@@ -67,7 +67,7 @@ class GpuTrialProvider : ContentProvider() {
         }
 
         private fun end(context: Context) {
-            val name = context.packageName + PROCESS
+            val name = context.packageName + ModelProcesses.GPU_TRIAL
             context.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
                 .filter { it.processName == name }
                 .forEach { Process.killProcess(it.pid) }

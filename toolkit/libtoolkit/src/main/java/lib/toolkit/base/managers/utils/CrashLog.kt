@@ -103,6 +103,8 @@ object CrashLog {
             ?.getHistoricalProcessExitReasons(context.packageName, 0, 10).orEmpty()
             .filter { it.timestamp > lastSeen }
         for (exit in exits) {
+            // The app didn't stop then
+            if (ModelProcesses.isOne(exit.processName)) continue
             val kind = when (exit.reason) {
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> "Crash in native code"
                 ApplicationExitInfo.REASON_ANR -> "Not responding (ANR)"

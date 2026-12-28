@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import lib.localai.text.GrowingText
+import lib.toolkit.base.managers.utils.ModelProcesses
 import java.io.IOException
 import kotlin.concurrent.thread
 
@@ -138,7 +139,7 @@ internal class ModelLink(private val context: Context) : AutoCloseable {
             val exit = withContext(Dispatchers.IO) {
                 context.getSystemService(ActivityManager::class.java)
                     .getHistoricalProcessExitReasons(context.packageName, 0, MAX_EXITS)
-                    .firstOrNull { it.processName == context.packageName + ModelService.PROCESS && it.timestamp >= diedSince }
+                    .firstOrNull { it.processName == context.packageName + ModelProcesses.WORK && it.timestamp >= diedSince }
             }
             if (exit != null) {
                 Log.i(TAG, "The process of the model died: $exit")

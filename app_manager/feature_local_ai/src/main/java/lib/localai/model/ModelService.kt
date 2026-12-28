@@ -60,6 +60,7 @@ class ModelService : Service() {
                 val request = message.data
                 val document = Work.document(request)
                 val job = scope.launch { document.use { work(Work.of(request), it, client) } }
+                jobs.values.removeAll { it.isCompleted }
                 jobs[client.binder] = job
                 // Also if it never started
                 job.invokeOnCompletion { runCatching { document.close() } }
@@ -172,9 +173,6 @@ class ModelService : Service() {
         const val ENGINE = "engine"
         const val MS = "ms"
         const val ERROR = "error"
-
-        /** The name of its process, after the package. */
-        const val PROCESS = ":ai"
 
         private const val TAG = "Assistant"
         // All messages under way have half a megabyte together
