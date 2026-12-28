@@ -131,6 +131,7 @@ import lib.editors.gbase.window.EditorHandover
 import lib.editors.gbase.window.OpenEditor
 import lib.toolkit.base.managers.colors.AppColors
 import lib.toolkit.base.managers.colors.Role
+import lib.toolkit.base.managers.covers.Cover
 import lib.toolkit.base.managers.tools.DocumentShortcuts
 import lib.toolkit.base.managers.tools.renamed
 import lib.toolkit.base.managers.utils.CrashLog
@@ -449,17 +450,17 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val uri = documentUri ?: return
         if (wasOpen || isKept || convertTo != null || intent.hasExtra(EditorsContract.KEY_DOC_SERVER)) return
         lifecycleScope.launch {
-            val page = withContext(Dispatchers.IO) { covers.leftAt(uri) }
-            leftPlace = LeftPlace(page)
-            documentView.doOnLayout { goToLeftPlace() }
+            leftPlace = withContext(Dispatchers.IO) { covers.leftAt(uri) }
+            documentView.doOnLayout { goToLeftPlace(isWhole = appliedState?.layoutPending != true) }
         }
     }
 
-    private fun goToLeftPlace() {
+    private fun goToLeftPlace(isWhole: Boolean) {
+        val place = leftPlace ?: return
         // Who has begun to read or edit stays where they are
-        if (documentView.scrollFraction > 0f || documentView.continuous || modified) leftPlace?.forget()
-        val page = leftPlace?.take(documentView.pageCount) ?: return
-        documentView.goToPage(page)
+        if (documentView.scrollFraction > 0f || modified) place.forget()
+        if (documentView.continuous) documentView.scrollFraction = (if (isWhole) place.takeShare() else null) ?: return
+        else documentView.goToPage(place.take(documentView.pageCount, isWhole) ?: return)
         reading?.showPlace()
     }
 
@@ -467,9 +468,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private fun keepCover() {
         val uri = documentUri ?: return
         if (document == null && drawingDocument == null || discarded || convertTo != null || coEditingUi != null) return
-        val hasPlace = !isSpreadsheet && !documentView.continuous
-        val page = if (hasPlace) documentView.visiblePage() + 1 else 0
-        val pages = if (hasPlace) documentView.pageCount else 0
+        val (page, pages) = when {
+            isSpreadsheet -> 0 to 0
+            // Without pages, how far down
+            documentView.continuous -> Cover.shareOf(documentView.scrollFraction) to 0
+            else -> documentView.visiblePage() + 1 to documentView.pageCount
+        }
         val cover = cover()
         // On the engine's thread before onDestroy's close, like save
         CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
@@ -1494,9 +1498,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             }
             // Co-editing's timer runs often; a state that changes nothing isn't applied (that redraws)
             if (isTick && isIdle(result.first, appliedState)) return@launch
-            if (!isSpreadsheet) result.second?.let {
-                documentView.updatePages(it)
-                goToLeftPlace()
+            if (!isSpreadsheet) {
+                result.second?.let(documentView::updatePages)
+                goToLeftPlace(isWhole = !result.first.layoutPending)
             }
             appliedState = result.first
             applyState(result.first)

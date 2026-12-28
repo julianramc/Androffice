@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.View
 import lib.editors.base.engine.PagedDocument
 import lib.editors.gbase.reader.CoverSize
+import lib.editors.gbase.reader.LeftPlace
 import lib.toolkit.base.managers.covers.DocumentCovers
 import java.io.OutputStream
 
@@ -22,8 +23,8 @@ internal class CoverKeeper(context: Context) {
     private val store = DocumentCovers.store(context)
     private val addresses = DocumentCovers.addresses(context)
 
-    /** The page the document was left at, from 1; 0 if that's not known. */
-    fun leftAt(uri: Uri): Int = store.find(addresses.key(uri.toString()))?.takeIf { it.hasPlace }?.page ?: 0
+    /** Where the document was left; null if that's not known. */
+    fun leftAt(uri: Uri): LeftPlace? = store.find(addresses.key(uri.toString()))?.takeIf { it.hasPlace }?.let { LeftPlace(it.page, it.pages) }
 
     fun keep(uri: Uri, page: Int, pages: Int, picture: () -> Bitmap?) {
         val address = uri.toString()
