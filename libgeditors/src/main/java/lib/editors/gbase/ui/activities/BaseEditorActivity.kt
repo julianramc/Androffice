@@ -1621,7 +1621,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         state.shownComments.firstOrNull()?.let { commentsUi?.showThread(it) }
         formsUi?.update(state)
         documentUi?.update(state)
-        state.sheet?.let { dataUi.filters = it.filters }
+        state.sheet?.let { dataUi.update(it) }
         followChanges(state, previousSheet)
         val link = state.link?.takeIf { state.selection.isEmpty() }
         val editsText = isEditable() && editing && !fillsForms()
@@ -2247,7 +2247,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             override fun showDataMenu(anchor: View) = dataUi.showDataMenu(anchor)
             override fun fillMenu(tab: RibbonTab, menu: Menu) = fillRibbon(tab, menu)
             override fun menuState(): Any = listOf(
-                appliedState?.structure?.trackChanges, mobileViewWanted, canUseRuler, commentsUi?.canComment, spellCheckOn, dataUi.filters.copy(ranges = emptyList())
+                appliedState?.structure?.trackChanges, mobileViewWanted, canUseRuler, commentsUi?.canComment, spellCheckOn, dataUi.filters.copy(ranges = emptyList()), dataUi.inPivot
             )
         }
     ) { command -> edit(command = command) }

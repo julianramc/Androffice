@@ -6,10 +6,13 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
+import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -19,6 +22,7 @@ import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import lib.editors.gbase.R
 import lib.editors.resources.R as Resources
 
@@ -312,6 +316,60 @@ internal abstract class PanelBuilder<F>(protected val context: Context) {
         })
     }
 
+    // What is typed under its [name], in [lines] of them; [onType] with each change by the user
+    protected fun LinearLayout.field(name: Int, value: (F) -> String, lines: Int = 1, onType: (String) -> Unit): EditText {
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        var showing = false
+        val field = EditText(context).apply {
+            textSize = 16f
+            minHeight = dp(48)
+            inputType = InputType.TYPE_CLASS_TEXT or if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
+            if (lines > 1) {
+                minLines = lines
+                maxLines = MOST_LINES
+                gravity = Gravity.TOP or Gravity.START
+            }
+            contentDescription = context.getString(name)
+            doAfterTextChanged {
+                error = null
+                if (!showing) onType(it.toString())
+            }
+            updaters += { format ->
+                val text = value(format)
+                if (text != this.text.toString()) {
+                    showing = true
+                    setText(text)
+                    setSelection(text.length)
+                    showing = false
+                }
+            }
+        }
+        box.caption(name)
+        box.addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return field
+    }
+
+    // Shows a [field] or hides it with its name
+    protected fun EditText.showField(show: Boolean) {
+        (parent as View).isVisible = show
+    }
+
+    // Says that a [field] needs something else
+    protected fun EditText.refuse(reason: Int) {
+        error = context.getString(reason)
+        requestFocus()
+    }
+
+    // What the panel is for: does it
+    protected fun LinearLayout.mainButton(text: Int, onClick: () -> Unit): Button =
+        Button(context, null, 0, R.style.EditorMainButton).apply {
+            setText(text)
+            setOnClickListener { onClick() }
+        }.also {
+            addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+
     // Outlined, and marked while pressed as the tools are
     private fun framed() = LayerDrawable(arrayOf(outline(dp(12)), ContextCompat.getDrawable(context, R.drawable.editor_tool_background)))
 
@@ -379,5 +437,9 @@ internal abstract class PanelBuilder<F>(protected val context: Context) {
         cornerRadius = radius.toFloat()
         color = ColorStateList.valueOf(ContextCompat.getColor(context, Resources.color.editors_tool_selected))
         setStroke(dp(1), ContextCompat.getColor(context, Resources.color.editors_selection_handle))
+    }
+
+    private companion object {
+        const val MOST_LINES = 8
     }
 }
