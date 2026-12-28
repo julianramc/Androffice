@@ -26,6 +26,7 @@ tap_text "Pin a folder"
 sleep 4
 # Android's picker opens where it was left: to the folder from the phone's own storage
 [ -n "$(center "text=\"$FOLDER\"")" ] || {
+    wait_for 'content-desc="Show roots"' 20
     tap_desc "Show roots"
     sleep 3
     shot home-roots
@@ -60,12 +61,14 @@ shot home-reading
 adb shell input keyevent BACK
 sleep 4
 # The folder shows its cover
+sleep 2
 shot home-folder-cover
 adb shell input keyevent BACK
 sleep 3
 expect 'text="Continue working"'
 expect 'text="Long report"'
-expect "text=\"Page $page of"
+# A phone reads documents without pages: how much was read
+wait_for 'text="[0-9]+% read"' 10
 shot home-continue
 [ "$(adb shell "ls $FILES_DIR/covers" | tr -d '\r' | grep -c webp)" = 1 ] || fail "there is no cover"
 
