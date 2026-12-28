@@ -1616,4 +1616,22 @@
     <string name="editors_slides_all">Todas las diapositivas</string>
     <string name="editors_slides_notes_name">%1$s con notas</string>
     <string name="editors_slides_export_failed">No se pudieron exportar las diapositivas</string>
+    <string name="editors_sdk_pivot_values">Valores</string>
+    <string name="editors_sdk_pivot_blank">(en blanco)</string>
+    <string name="editors_sdk_pivot_grand_total">Total general</string>
+    <string name="editors_sdk_pivot_rows">Etiquetas de fila</string>
+    <string name="editors_sdk_pivot_columns">Etiquetas de columna</string>
+    <string name="editors_sdk_pivot_all">(Todas)</string>
+    <string name="editors_sdk_pivot_several">(Varios elementos)</string>
+    <string name="editors_sdk_pivot_group">Grupo</string>
+    <string name="editors_sdk_pivot_or" formatted="false">%1 o %2</string>
+    <string name="editors_sdk_pivot_seconds">Segundos</string>
+    <string name="editors_sdk_pivot_minutes">Minutos</string>
+    <string name="editors_sdk_pivot_hours">Horas</string>
+    <string name="editors_sdk_pivot_days">Días</string>
+    <string name="editors_sdk_pivot_months">Meses</string>
+    <string name="editors_sdk_pivot_quarters">Trimestres</string>
+    <string name="editors_sdk_pivot_quarter">Trim.</string>
+    <string name="editors_sdk_pivot_years">Años</string>
+    <string name="editors_sdk_column">Columna</string>
 </resources>

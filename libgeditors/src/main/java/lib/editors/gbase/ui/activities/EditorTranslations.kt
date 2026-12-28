@@ -33,7 +33,26 @@ internal object EditorTranslations {
         "Picture" to Resources.string.editors_sdk_picture,
         "None" to Resources.string.editors_sdk_none,
         "Error! Reference source not found." to Resources.string.editors_sdk_reference_not_found,
-        "Error! Bookmark not defined." to Resources.string.editors_sdk_bookmark_not_defined
+        "Error! Bookmark not defined." to Resources.string.editors_sdk_bookmark_not_defined,
+        // Pivot tables, and columns of tables without a header
+        "Values" to Resources.string.editors_sdk_pivot_values,
+        "(blank)" to Resources.string.editors_sdk_pivot_blank,
+        "Grand Total" to Resources.string.editors_sdk_pivot_grand_total,
+        "Row Labels" to Resources.string.editors_sdk_pivot_rows,
+        "Column Labels" to Resources.string.editors_sdk_pivot_columns,
+        "(All)" to Resources.string.editors_sdk_pivot_all,
+        "(Multiple Items)" to Resources.string.editors_sdk_pivot_several,
+        "Group" to Resources.string.editors_sdk_pivot_group,
+        "%1 or %2" to Resources.string.editors_sdk_pivot_or,
+        "Seconds" to Resources.string.editors_sdk_pivot_seconds,
+        "Minutes" to Resources.string.editors_sdk_pivot_minutes,
+        "Hours" to Resources.string.editors_sdk_pivot_hours,
+        "Days" to Resources.string.editors_sdk_pivot_days,
+        "Months" to Resources.string.editors_sdk_pivot_months,
+        "Quarters" to Resources.string.editors_sdk_pivot_quarters,
+        "Qtr" to Resources.string.editors_sdk_pivot_quarter,
+        "Years" to Resources.string.editors_sdk_pivot_years,
+        "Column" to Resources.string.editors_sdk_column
     ).mapValues { context.getString(it.value) }
 
     /** The name to show for a style: translated for the built-in ones, as it is for others. */
