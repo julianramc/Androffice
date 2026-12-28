@@ -134,8 +134,9 @@ adb logcat -c
 tap_text "Final report"
 wait_drawn
 sleep 2
-expect "content-desc=\"Page $page of"
 shot home-again
+again=$(screen | grep -o 'content-desc="Page [0-9]* of [0-9]*' | head -1 | tr -dc '0-9 ' | awk '{print $1}')
+[ "$again" = "$page" ] || fail "it was left at page $page and goes on at page ${again:-(none)}"
 tap_desc "Edit"
 sleep 3
 adb shell input tap 540 900
