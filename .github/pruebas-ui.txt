@@ -1,0 +1,3 @@
+build/tests/ui/pdf-lento.sh
+build/tests/ui/pdf-edit-text.sh
+build/tests/ui/pdf-tools.sh
