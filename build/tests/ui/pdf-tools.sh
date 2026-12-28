@@ -10,8 +10,8 @@ wait_for 'text="Add PDFs or photos"' 30
 add() {
     tap_text "Add PDFs or photos"
     pick_file "$1"
-    # While the bar of the work moves, uiautomator can't tell what's on the screen
-    wait_for 'text="Add PDFs or photos"' 60
+    # The list again, or the password's dialog over it
+    wait_for 'text="(Add PDFs or photos|Enter the password)"' 60
 }
 # How far down the first node with the attribute is
 top() { center "$1" | cut -d ' ' -f 2; }
