@@ -3109,6 +3109,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     .putExtra(EditorsContract.KEY_ASSISTANT_FILE, assistantFile.path)
                     .putExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, selection.isNotBlank())
                     .putExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, editing && !isSpreadsheet && !isPdfEditor)
+                    .putExtra(EditorsContract.KEY_ASSISTANT_KIND, assistantKind())
             )
         }
     }
@@ -3159,6 +3160,13 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     // Page by page, so that a long document doesn't hold up the engine
+    private fun assistantKind() = when {
+        isSpreadsheet -> "CELLS"
+        editorsType == EditorsType.PRESENTATION -> "SLIDES"
+        document == null || isPdfEditor -> "PDF"
+        else -> "TEXT"
+    }
+
     private suspend fun documentText(): String {
         if (isSpreadsheet) return ""
         // The PDF editor has no text of its pages: it's read from the file, as it was opened
