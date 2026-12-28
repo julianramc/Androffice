@@ -2030,13 +2030,17 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // What the engine writes itself in the user's language; spreadsheets also numbers, dates and functions
     private fun EditorDocument.setTexts() {
         setTranslations(EditorTranslations.sdkjs(this@BaseEditorActivity))
-        if (isSpreadsheet) setRegion()
+        // Without its state, which has the sheet's columns and rows only once
+        if (isSpreadsheet) withRegion { tag, names, trueName, falseName -> beginRegion(tag, names, trueName, falseName) }
     }
 
-    private fun EditorDocument.setRegion(): EditorState {
+    private fun EditorDocument.setRegion(): EditorState =
+        withRegion { tag, names, trueName, falseName -> setRegion(tag, names, trueName, falseName) }
+
+    private fun <T> withRegion(use: (tag: String, functionNames: Map<String, String>, trueName: String, falseName: String) -> T): T {
         val locale = resources.configuration.locales[0]
         val names = if (viewPreferences.getBoolean(ENGLISH_FUNCTIONS, false)) "" else getString(Resources.string.editors_function_names)
-        return setRegion(
+        return use(
             listOf(locale.language, locale.country).filter { it.isNotEmpty() }.joinToString("-"), functionNames(names),
             getString(Resources.string.editors_function_true), getString(Resources.string.editors_function_false)
         )

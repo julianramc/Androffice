@@ -629,11 +629,19 @@ interface EditorDocument : PagedDocument {
      * Numbers, dates and currency as the region of [tag] ("es-CO") writes them; [functionNames]: the
      * functions' names in the language by their English ones, none for English.
      */
-    fun setRegion(tag: String, functionNames: Map<String, String>, trueName: String, falseName: String): EditorState {
+    fun setRegion(tag: String, functionNames: Map<String, String>, trueName: String, falseName: String): EditorState =
+        command(regionScript(tag, functionNames, trueName, falseName))
+
+    /** As [setRegion] when it has just been opened: its first state, still to come, has everything. */
+    fun beginRegion(tag: String, functionNames: Map<String, String>, trueName: String, falseName: String) {
+        execute(regionScript(tag, functionNames, trueName, falseName) + "; eoEngine.showAgain()")
+    }
+
+    private fun regionScript(tag: String, functionNames: Map<String, String>, trueName: String, falseName: String): String {
         val names = if (functionNames.isEmpty()) null else JSONObject(functionNames).put(
             "LocalFormulaOperands", JSONObject().put("CONST_TRUE_FALSE", JSONObject().put("t", trueName).put("f", falseName))
         )
-        return command("eoEngine.setRegion(${JSONObject.quote(tag)}, $names)")
+        return "eoEngine.setRegion(${JSONObject.quote(tag)}, $names)"
     }
 
     fun region(): SheetRegion = SheetRegion.parse(execute("eoEngine.getRegion()"))
