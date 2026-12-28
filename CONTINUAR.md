@@ -565,3 +565,9 @@ De paso, dos fallas de las hojas que ya venían de antes:
 `build/tests/ui/files`, todos hechos para la prueba: una foto acostada con una ubicación inventada, una cuenta y dos PDF cuya contraseña
 es "abc", uno de ellos con límites del autor. Desde aquí GitHub corre las pruebas de lógica de todos los módulos: antes solo corría las
 de los editores, y las demás se corrían en el PC.
+
+Las de pantalla ahora corren en tres partes a la vez (`ui-tests` en `ci.yml`), cada una en su celular simulado. La que falla tiene un
+segundo intento y el final dice cuáles lo necesitaron ("passed on the second try"): sin tarjeta gráfica, el celular simulado a veces se salta un
+toque, y recién encendido aún no tiene voces. Las 26 pasaron en la corrida 52222508906 de CI, commit `28ef155e7`, que es la del APK
+entregado; dos, al segundo intento, y ninguna por la app: `docs-read-aloud` (sin voces) y `ai-assistant` (se cerró `uiautomator`, la
+herramienta de Android que lee la pantalla; `lib.sh` ya no lo cuenta como cierre de la app).
