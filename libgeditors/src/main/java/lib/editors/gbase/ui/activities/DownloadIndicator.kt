@@ -13,7 +13,8 @@ import lib.editors.resources.R as Resources
 
 /**
  * Downloads over the top of the document (in [parent]): a circle that fills up as the last one
- * started comes, beside its name. [start] one, its [progress], [end] it.
+ * started comes, beside its name. [start] one, its [progress], [end] it. Also other things that
+ * take a moment, without progress.
  */
 internal class DownloadIndicator(private val parent: FrameLayout) {
 
