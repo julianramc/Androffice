@@ -129,6 +129,18 @@ wait_drawn() {
     fail "it wasn't drawn"
 }
 
+# Writes in the field that has the focus: letters sent while the keyboard comes up can change places
+type_text() {
+    for _ in 1 2 3; do
+        adb shell input text "$1"
+        sleep 1
+        [ -n "$(center "text=\"$(echo "$1" | sed 's/%s/ /g')\"")" ] && return 0
+        key KEYCODE_CTRL_LEFT KEYCODE_A
+        adb shell input keyevent KEYCODE_DEL
+        sleep 1
+    done
+}
+
 # The button of a dialog that has the same words as its title
 tap_last() { adb shell input tap $(screen | grep -F "text=\"$1\"" | tail -1 | center_of); }
 

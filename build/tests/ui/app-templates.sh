@@ -51,7 +51,7 @@ tap_desc "File"
 sleep 1
 tap_text "Save as a template"
 sleep 1
-adb shell input text "Mybudget"
+type_text "Mybudget"
 sleep 1
 tap_text "Save"
 sleep 6
