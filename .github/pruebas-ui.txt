@@ -1,0 +1,2 @@
+build/tests/ui/app-templates.sh
+build/tests/ui/docs-drag.sh
