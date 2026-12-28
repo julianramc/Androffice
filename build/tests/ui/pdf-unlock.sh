@@ -120,7 +120,7 @@ wait_for 'text="Password"' 20
 tap_text "Password"
 adb shell input text "abc"
 tap_text "Open"
-wait_for 'text="Its author doesn' 20
+wait_for 'text="limited.pdf: Its author doesn' 20
 shot pdf-unlock-limited
 tap_text "Create and share"
 sleep 3
