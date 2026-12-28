@@ -752,6 +752,8 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - Documentos: color, bordes y marca de agua de las páginas, marcadores y enlaces a títulos, recortar imágenes, guardar como Markdown
   y convertir desde él (`markdown.js`), y versiones anteriores en el celular (`draft/VersionStore.kt`): al guardar encima
   se conserva cómo estaba antes de empezar a cambiarlo. De la bóveda no se guarda ninguna.
+- Las imágenes recortadas de Word se veían aplastadas: sdkjs ponía la imagen entera en el sitio de la parte (`drawFillStroke` en `engine.js`).
+  Poner un marcador o recortar no avisaba que hubo cambios y al cerrar se perdía: `getState` mira el último punto del historial.
 - Los bordes de página son de una línea: sdkjs lee los dobles pero no los guarda. Es el único punto que pediría tocar sdkjs, y
   es opcional.
 - Presentaciones (`slides.js`, `show/`): las animaciones de los objetos se ven al presentar, vista del presentador en el celular con las
@@ -781,7 +783,8 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
   el archivo sin lo que tenía antes (`ForgetProvider.kt`); si no puede, no guarda nada. Las versiones anteriores guardadas en el celular
   antes de tachar se conservan: hay que borrarlas aparte.
 - El texto de las páginas giradas en el archivo (`/Rotate`) se busca, selecciona, resalta y tacha donde se ve (`textAsInFile` en `pdf.js`):
-  el lector de core da sus renglones como se ven y sdkjs los espera como están en el archivo.
+  el lector de core da sus renglones como se ven y sdkjs los espera como están en el archivo. Tachar una palabra en todo el PDF usa
+  `markMatches`: el de sdkjs supone renglones horizontales.
 - Escaneos y PDF a Word y Excel (`feature_ocr/.../office/`, `text/ScanLayout.kt`, `TableFinder.kt`): títulos, párrafos, listas y tablas según
   dónde están los renglones; en Excel los números quedan como números.
 - No se agregó un segundo motor para leer escaneos: el que hay ya lee español sin internet y otro sumaría decenas de megas.
