@@ -2,16 +2,35 @@ package lib.toolkit.base.managers.covers
 
 import java.io.File
 import java.io.OutputStream
+import kotlin.math.roundToInt
 
-/** A picture of a document's first page, and the [page] of its [pages] it was left at, from 1 (0: not known). */
+/**
+ * A picture of a document's first page, and the [page] of its [pages] it was left at, from 1 (0: not
+ * known). Left in a view without pages, [pages] is 0 and [page] how far down it was, of a thousand.
+ */
 class Cover(val file: File, val page: Int, val pages: Int) {
 
     val savedAt: Long get() = file.lastModified()
 
     /** Whether it tells where the reading was left: not for a single page or a spreadsheet. */
-    val hasPlace: Boolean get() = page > 0 && pages > 1
+    val hasPlace: Boolean get() = page > 0 && pages != 1
 
-    val progress: Float get() = if (hasPlace) page.toFloat() / pages else 0f
+    val progress: Float get() = progress(page, pages)
+
+    companion object {
+        private const val SHARES = 1000
+
+        /** The [page] for how far down a view without pages is, from 0 to 1. */
+        fun shareOf(progress: Float) = (progress * SHARES).roundToInt().coerceIn(0, SHARES)
+
+        fun progress(page: Int, pages: Int): Float = when (pages) {
+            0 -> page / SHARES.toFloat()
+            1 -> 0f
+            else -> page.toFloat() / pages
+        }
+
+        internal fun within(page: Int, pages: Int) = page.coerceIn(0, if (pages > 0) pages else SHARES)
+    }
 }
 
 /**
@@ -29,7 +48,7 @@ class CoverStore(private val directory: File, private val most: Int = MOST) {
         directory.mkdirs()
         val drawn = runCatching { File.createTempFile("cover", DRAWN, directory) }.getOrNull() ?: return false
         val isDrawn = runCatching { drawn.outputStream().use(draw) }.isSuccess
-        val target = File(directory, "$key-${page.coerceIn(0, pages.coerceAtLeast(0))}-${pages.coerceAtLeast(0)}$PICTURE")
+        val target = File(directory, "$key-${Cover.within(page, pages)}-${pages.coerceAtLeast(0)}$PICTURE")
         val before = covers().filter { it.first == key }.map { it.second.file }
         if (!isDrawn || !drawn.renameTo(target)) {
             drawn.delete()

@@ -92,4 +92,5 @@
     <string name="look_black">Black</string>
     <string name="look_graphite">Graphite</string>
     <string name="look_behind_hint">Black saves battery on phones with an OLED screen. Graphite is softer on the eyes in a lit room.</string>
+    <string name="home_read_part">%1$d%% read</string>
 </resources>

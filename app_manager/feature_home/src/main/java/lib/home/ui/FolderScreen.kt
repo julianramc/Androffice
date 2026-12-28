@@ -64,7 +64,7 @@ internal fun FolderScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(state.entries, key = { it.id }) { entry -> Entry(entry, address(entry), { onOpen(entry) }) { onClose -> menu(entry, onClose) } }
+                items(state.entries, key = { it.id }) { entry -> Entry(entry, address(entry), state.coversAt, { onOpen(entry) }) { onClose -> menu(entry, onClose) } }
                 if (state.others > 0) item(span = { GridItemSpan(maxLineSpan) }) { Others(state.others) }
             }
         }
@@ -74,7 +74,9 @@ internal fun FolderScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Entry(entry: FolderEntry, address: String, onOpen: () -> Unit, menu: @Composable (onClose: () -> Unit) -> Unit) {
+private fun Entry(
+    entry: FolderEntry, address: String, coversAt: Int, onOpen: () -> Unit, menu: @Composable (onClose: () -> Unit) -> Unit
+) {
     var isMenuShown by remember { mutableStateOf(false) }
     if (isMenuShown) Box { menu { isMenuShown = false } }
     Column(
@@ -92,7 +94,7 @@ private fun Entry(entry: FolderEntry, address: String, onOpen: () -> Unit, menu:
                 Icon(painterResource(R.drawable.ic_home_folder), contentDescription = null, modifier = Modifier.size(72.dp), tint = MaterialTheme.colors.primary)
             }
         } else {
-            DocumentCover(address, entry.name, entry.kind, version = entry.date, modifier = picture)
+            DocumentCover(address, entry.name, entry.kind, version = entry.date to coversAt, modifier = picture)
         }
         Text(
             text = entry.name,

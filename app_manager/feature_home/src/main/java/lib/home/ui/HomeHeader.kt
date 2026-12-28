@@ -54,6 +54,8 @@ import lib.home.DocumentKind
 import lib.home.PinnedFolders
 import lib.home.R
 import lib.home.Template
+import lib.toolkit.base.managers.covers.Cover
+import kotlin.math.roundToInt
 
 /** A document to go on with; [page] of [pages] is where it was left, 0 where that's not known. */
 data class WorkItem(
@@ -167,8 +169,13 @@ private fun Title(text: Int, action: Int? = null, onAction: () -> Unit = {}) = R
 private fun DocumentCard(document: WorkItem, listener: HomeListener) {
     var isMenuShown by remember { mutableStateOf(false) }
     val kind = DocumentKind.of(document.name)
-    val hasPlace = document.page > 0 && document.pages > 1
-    val place = if (hasPlace) stringResource(R.string.home_page_of, document.page, document.pages) else ago(document.openedAt)
+    val progress = Cover.progress(document.page, document.pages)
+    val hasPlace = progress > 0
+    val place = when {
+        !hasPlace -> ago(document.openedAt)
+        document.pages > 0 -> stringResource(R.string.home_page_of, document.page, document.pages)
+        else -> stringResource(R.string.home_read_part, (progress * 100).roundToInt())
+    }
     Column(
         modifier = Modifier
             .width(132.dp)
@@ -195,7 +202,7 @@ private fun DocumentCard(document: WorkItem, listener: HomeListener) {
         DocumentMenu(document, listener, isMenuShown) { isMenuShown = false }
         // Kept also where there is none, so that the cards' names are level
         LinearProgressIndicator(
-            progress = if (hasPlace) document.page.toFloat() / document.pages else 0f,
+            progress = progress,
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(3.dp).clip(RoundedCornerShape(2.dp)),
             color = kind.color(),
             backgroundColor = if (hasPlace) kind.color().copy(alpha = 0.18f) else Color.Transparent

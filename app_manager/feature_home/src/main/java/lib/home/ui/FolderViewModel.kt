@@ -37,7 +37,9 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
         val order: FolderOrder = FolderOrder.NAME,
         val isLoading: Boolean = true,
         val isFailed: Boolean = false,
-        val isPinned: Boolean = true
+        val isPinned: Boolean = true,
+        /** Changes when the covers may be others. */
+        val coversAt: Int = 0
     )
 
     private val reader = FolderReader(application)
@@ -81,6 +83,13 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
     /** Reads the folder again: a document may be new or changed. */
     fun refresh() {
         if (shownState.value.places.isNotEmpty()) load(shownState.value.places.last())
+        // The editor that was closed keeps the cover a little later
+        viewModelScope.launch {
+            for (wait in COVER_WAITS_MS) {
+                delay(wait)
+                shownState.update { it.copy(coversAt = it.coversAt + 1) }
+            }
+        }
     }
 
     fun create(kind: DocumentKind, onCreated: (Uri?, String) -> Unit) {
@@ -171,6 +180,7 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
         const val OFFICE = "application/vnd.openxmlformats-officedocument."
         const val CLOUD_ATTEMPTS = 30
         const val CLOUD_WAIT_MS = 700L
+        val COVER_WAITS_MS = listOf(0L, 1_500L, 3_000L)
         val TAG: String = FolderViewModel::class.java.simpleName
     }
 }
