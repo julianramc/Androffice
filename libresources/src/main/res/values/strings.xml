@@ -1362,4 +1362,5 @@
     <string name="editors_command_none">Nothing found. Try another word.</string>
     <string name="editors_command_tools">Toolbar</string>
     <string name="editors_command_file">File</string>
+    <string name="editors_stats_count">Count</string>
 </resources>

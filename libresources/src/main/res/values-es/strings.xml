@@ -1340,4 +1340,5 @@
     <string name="editors_command_none">No se encontró. Prueba con otra palabra.</string>
     <string name="editors_command_tools">Barra</string>
     <string name="editors_command_file">Archivo</string>
+    <string name="editors_stats_count">Recuento</string>
 </resources>
