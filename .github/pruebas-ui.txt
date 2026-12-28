@@ -1,0 +1,4 @@
+build/tests/ui/pdf-edit-look.sh
+build/tests/ui/pdf-edit-wait.sh
+build/tests/ui/pdf-edit-text.sh
+build/tests/ui/app-vault.sh
