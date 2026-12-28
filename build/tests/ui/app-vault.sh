@@ -5,9 +5,11 @@ OPEN=/data/data/$PACKAGE/cache/vault-open
 adb shell am force-stop $PACKAGE
 adb shell "rm -rf $VAULT $OPEN $FILES_DIR/covers $FILES_DIR/vault-fingerprint"
 adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS
-adb push /src/document-templates/new/en-US/new.docx /data/local/tmp/Contract.docx > /dev/null 2>&1
-APP_UID=$(adb shell stat -c %u "/data/data/$PACKAGE" | tr -d '\r')
-adb shell "cp /data/local/tmp/Contract.docx $FILES_DIR/ && chown $APP_UID:$APP_UID $FILES_DIR/Contract.docx && restorecon $FILES_DIR/Contract.docx"
+# Among the phone's files, as people's documents are
+OUTSIDE=/sdcard/Documents/Contract.docx
+adb shell appops set $PACKAGE MANAGE_EXTERNAL_STORAGE allow
+adb shell mkdir -p /sdcard/Documents
+adb push /src/document-templates/new/en-US/new.docx "$OUTSIDE" > /dev/null 2>&1
 adb logcat -c
 
 vault() { adb shell am start -n $PACKAGE/lib.home.vault.VaultActivity "$@" > /dev/null; }
@@ -18,7 +20,7 @@ password() {
     sleep 1
 }
 
-vault -d "file://$FILES_DIR/Contract.docx"
+vault -d "file:///storage/emulated/0/Documents/Contract.docx"
 wait_for 'text="Create the vault"' 30
 password "New password" "Clave2027"
 password "The same again" "Clave2027"
@@ -29,7 +31,7 @@ wait_for 'text="Contract.docx"' 30
 expect 'text="The document is still where it was too. Delete it there?"'
 tap_text "Delete"
 sleep 3
-adb shell ls "$FILES_DIR/Contract.docx" 2> /dev/null | grep -q Contract && fail "the document is still outside"
+adb shell ls "$OUTSIDE" 2> /dev/null | grep -q Contract && fail "the document is still outside"
 adb shell "ls $VAULT" | grep -q -i contract && fail "its name can be read"
 
 # It's opened, written and comes back sealed
