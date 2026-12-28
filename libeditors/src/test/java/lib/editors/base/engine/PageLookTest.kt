@@ -1,5 +1,6 @@
 package lib.editors.base.engine
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,8 +21,11 @@ class PageLookTest {
 
     @Test
     fun `a watermark for the engine`() {
-        assertEquals("""{"text":"A \"b\"","color":"808080","diagonal":false,"opacity":0.5}""", Watermark("A \"b\"", isDiagonal = false).toJson())
-        assertEquals("""{"image":"logo.png","width":20,"height":10,"opacity":0.25}""", Watermark(image = "logo.png", width = 20, height = 10, opacity = 0.25).toJson())
+        assertEquals(mapOf("text" to "A \"b\"", "color" to "808080", "diagonal" to "false", "opacity" to "0.5"), read(Watermark("A \"b\"", isDiagonal = false).toJson()))
+        assertEquals(
+            mapOf("image" to "logo.png", "width" to "20", "height" to "10", "opacity" to "0.25"),
+            read(Watermark(image = "logo.png", width = 20, height = 10, opacity = 0.25).toJson())
+        )
     }
 
     @Test
@@ -35,4 +39,7 @@ class PageLookTest {
             PictureCrop.parse("""{"image":"a.png","width":40,"height":30,"left":0.25,"top":0,"right":1,"bottom":0.5}""")
         )
     }
+
+    // The fields have no order of their own
+    private fun read(json: String) = JSONObject(json).let { fields -> fields.keys().asSequence().associateWith { fields.get(it).toString() } }
 }
