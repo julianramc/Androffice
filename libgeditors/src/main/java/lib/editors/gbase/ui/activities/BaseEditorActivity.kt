@@ -852,7 +852,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         slidesUi?.editable = true
         if (editorsType == EditorsType.DOCS && !fillsForms()) {
             val ui = DocumentUi(
-                this, lifecycleScope, documentView, { document }, panels, pageSettingsUi, { command -> edit(command = command) }
+                this, lifecycleScope, documentView, { document }, panels, pageSettingsUi, colorPicker, ::pickPictureFile, { command -> edit(command = command) }
             )
             val root = findViewById<ViewGroup>(R.id.editorRoot)
             root.addView(ui.bar, root.indexOfChild(findViewById(R.id.editorToolbar)))
@@ -1778,11 +1778,16 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // Fills of shapes and slide backgrounds; a picture for one is picked as one to insert is
     private val fillPanel by lazy {
-        FillPanel(this, lifecycleScope, { document }, { command -> edit(command = command) }, panels, colorPicker) { onPicked ->
-            pictureFill = onPicked
-            pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }
+        FillPanel(this, lifecycleScope, { document }, { command -> edit(command = command) }, panels, colorPicker, ::pickPictureFile)
     }
+
+    // A picture of the device, copied to the document's images directory
+    private fun pickPictureFile(onPicked: (name: String, width: Int, height: Int) -> Unit) {
+        pictureFill = onPicked
+        pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    private val cropPanel by lazy { CropPanel(this, lifecycleScope, { document }, panels) { command -> edit(command = command) } }
 
     // A list preset of the kind by its picture, the current one marked; "None" ends the list.
     // Documents' numbering has the multilevel lists below its own.
@@ -1932,7 +1937,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             chart = { drawingUi.chart },
             withGroups = editorsType != EditorsType.PDF,
             withLayout = editorsType == EditorsType.DOCS || editorsType == EditorsType.PRESENTATION,
-            chooseFill = if (editorsType == EditorsType.PDF) null else { back -> fillPanel.show(FillTarget.SHAPE, back) }
+            chooseFill = if (editorsType == EditorsType.PDF) null else { back -> fillPanel.show(FillTarget.SHAPE, back) },
+            crop = if (editorsType == EditorsType.PDF) null else { back -> cropPanel.show(back) }
         )
     }
 

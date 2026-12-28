@@ -39,10 +39,13 @@ internal class DocumentUi(
     private val document: () -> EditorDocument?,
     private val panels: PanelHost,
     private val pageSettings: PageSettingsUi,
+    colorPicker: ColorPicker,
+    pickPicture: (onPicked: (name: String, width: Int, height: Int) -> Unit) -> Unit,
     private val edit: (EditorDocument.() -> EditorState) -> Unit
 ) {
 
     private val density = context.resources.displayMetrics.density
+    private val pageLookPanel by lazy { PageLookPanel(context, scope, document, panels, colorPicker, edit, pickPicture) }
     private val notesPanel by lazy { NotesPanel(context, scope, document, panels, edit) }
     private var structure = DocumentStructure()
 
@@ -130,6 +133,7 @@ internal class DocumentUi(
                 }
         }
         addContents(menu)
+        menu.item(context.getString(Resources.string.editors_bookmark), Resources.drawable.ic_editor_outline, INSERT_ORDER) { showBookmarks() }
     }
 
     /** Page setup, word count and reviewing: in the file menu. */
@@ -141,6 +145,7 @@ internal class DocumentUi(
 
     fun addPageSetup(menu: Menu) {
         if (!mobileView) item(menu, Resources.string.editors_doc_page_setup, Resources.drawable.ic_editor_page_setup) { showPageSetup() }
+        item(menu, Resources.string.editors_page_look, Resources.drawable.ic_editor_palette) { pageLookPanel.show() }
     }
 
     fun addStatistics(menu: Menu) {
@@ -237,6 +242,46 @@ internal class DocumentUi(
                 setup = changed
                 updaters.forEach { it(changed) }
             }
+        }
+    }
+
+    // A name for the place at the cursor, and the places that have one
+    private fun showBookmarks() = read({ bookmarks() }) { BookmarksPanel(it).show() }
+
+    private inner class BookmarksPanel(private val names: List<String>) : PanelBuilder<String>(context) {
+
+        private var name = ""
+
+        fun show() {
+            lateinit var panel: PanelHost.Panel
+            val content = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPaddingRelative(dp(16), 0, dp(16), dp(24))
+                val field = field(Resources.string.editors_bookmark_name, { name }) { name = it }
+                mainButton(Resources.string.editors_bookmark_add) {
+                    // Spaces as Word's users write them
+                    val wanted = name.trim().replace(' ', '_')
+                    read({ canNameBookmark(wanted) }) { can ->
+                        if (!can) return@read field.refuse(Resources.string.editors_bookmark_wrong)
+                        panel.dismiss()
+                        edit { addBookmark(wanted) }
+                    }
+                }
+                if (names.isNotEmpty()) caption(Resources.string.editors_bookmarks)
+                for (one in names) row {
+                    val go = button(one) {
+                        panel.dismiss()
+                        edit { gotoBookmark(one) }
+                    }
+                    go.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                    go.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    icon(Resources.drawable.ic_editor_delete, Resources.string.editors_delete) {
+                        panel.dismiss()
+                        edit { removeBookmark(one) }
+                    }.contentDescription = context.getString(Resources.string.editors_rules_delete, one)
+                }
+            }
+            panel = panels.show(context.getString(Resources.string.editors_bookmark), content) {}
         }
     }
 

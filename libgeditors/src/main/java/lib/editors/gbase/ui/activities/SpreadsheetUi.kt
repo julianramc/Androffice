@@ -281,6 +281,7 @@ internal class SpreadsheetUi(
     private fun warningText(warning: Int) = when (warning) {
         SheetState.NO_NUMBERS -> activity.getString(Resources.string.editors_sum_no_numbers)
         SheetState.LIST_TOO_LONG -> activity.getString(Resources.string.editors_limits_too_long)
+        SheetState.COMMA_IN_LIST -> activity.getString(Resources.string.editors_limits_comma)
         SheetState.NO_PLACE -> activity.getString(Resources.string.editors_sparklines_no_place)
         SheetState.NO_HEADINGS -> activity.getString(Resources.string.editors_pivot_no_headings)
         SheetState.OVER_CELLS -> activity.getString(Resources.string.editors_pivot_over_cells)

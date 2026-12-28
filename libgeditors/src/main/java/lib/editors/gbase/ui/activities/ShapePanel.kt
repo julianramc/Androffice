@@ -56,7 +56,9 @@ internal class ShapePanel(
     /** Size, turning and the text around them (documents and presentations). */
     private val withLayout: Boolean = false,
     /** All kinds of fills (see [FillPanel]), back to the format panel; null without them. */
-    private val chooseFill: ((onBack: () -> Unit) -> Unit)? = null
+    private val chooseFill: ((onBack: () -> Unit) -> Unit)? = null,
+    /** The part of a picture that shows, back to the format panel; null where it can't change. */
+    private val crop: ((onBack: () -> Unit) -> Unit)? = null
 ) : PanelBuilder<DrawingColors>(context) {
 
     /** The selected drawings: a [chart] or others with [colors]. */
@@ -112,6 +114,8 @@ internal class ShapePanel(
                     if (chart.dataInCells) chartUi.editRange(chart, back) else chartUi.editData(back)
                 }
             }
+
+            if (chart == null && !selected.hasText && crop != null) action(Resources.string.editors_crop, icon = Resources.drawable.ic_editor_image) { crop.invoke(back) }
 
             // The current ones marked; tapping one marks it
             fun LinearLayout.fillAndOutline() {

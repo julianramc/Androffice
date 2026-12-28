@@ -138,6 +138,8 @@ class SheetState(
         const val NO_HEADINGS = 4
         /** A pivot table would write over cells with content. */
         const val OVER_CELLS = 5
+        /** [EditorDocument.setLimits]: a value of a typed list has a comma, which separates them in files. */
+        const val COMMA_IN_LIST = 6
     }
 }
 

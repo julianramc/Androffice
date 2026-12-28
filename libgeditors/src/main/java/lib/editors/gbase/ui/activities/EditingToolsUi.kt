@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorEngine
 import lib.editors.base.engine.EditorState
+import lib.editors.base.engine.LinkPlace
 import lib.editors.base.engine.LinkTarget
 import lib.editors.base.engine.TextCase
 import lib.editors.gbase.R
@@ -126,15 +127,28 @@ internal class EditingToolsUi(
     private fun showLink(target: LinkTarget) {
         val address = field(LinkAddress.display(target.url), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val text = target.text?.let { field(it, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) }
+        lateinit var dialog: AlertDialog
         val content = column {
             label(Resources.string.editors_link_address)
             addView(address)
+            if (kind == Kind.DOCUMENT) addView(TextView(activity).apply {
+                setText(Resources.string.editors_link_place)
+                textSize = 15f
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = dp(48)
+                setTextColor(ContextCompat.getColor(activity, Resources.color.editors_accent))
+                setBackgroundResource(R.drawable.editor_tool_background)
+                setOnClickListener {
+                    dialog.dismiss()
+                    choosePlace(target, text?.text?.toString()?.trim())
+                }
+            })
             if (text != null) {
                 label(Resources.string.editors_link_text)
                 addView(text)
             }
         }
-        val dialog = EditorDialog(activity)
+        dialog = EditorDialog(activity)
             .setTitle(Resources.string.editors_link_insert)
             .setView(content)
             .setPositiveButton(android.R.string.ok, null)
@@ -154,6 +168,25 @@ internal class EditingToolsUi(
             val newText = if (shown == null || (shown == target.text && shown.isNotEmpty())) null else shown.ifEmpty { address.text.toString().trim() }
             edit { setLink(url, newText ?: target.text) }
             dialog.dismiss()
+        }
+    }
+
+    // The beginning of the document, its headings and bookmarks, for a link; [typed]: the link's text
+    private fun choosePlace(target: LinkTarget, typed: String?) = read({ outline() to bookmarks() }) { (headings, bookmarks) ->
+        val places = listOf(activity.getString(Resources.string.editors_link_place_start) to LinkPlace()) +
+            headings.map { "\u2003".repeat(it.level) + it.text to LinkPlace(heading = it.index) } + bookmarks.map { it to LinkPlace(bookmark = it) }
+        val sections = listOf(
+            PanelHost.Section(activity.getString(Resources.string.editors_bookmarks), bookmarks.indices.map { 1 + headings.size + it })
+        )
+        val current = places.indexOfFirst { it.second.bookmark == target.anchor || target.anchor == TOP && it.second == LinkPlace() }
+        panels.choose(
+            activity.getString(Resources.string.editors_link_place), places.map { it.first }, if (target.exists) current else -1,
+            sections = sections.filter { it.options.isNotEmpty() }, allTitle = activity.getString(Resources.string.editors_link_place_headings).takeIf { bookmarks.isNotEmpty() }
+        ) { index ->
+            val (label, place) = places[index]
+            // Without a text, the name of the place; a picture has none
+            val text = if (target.text == null) null else typed?.ifEmpty { null } ?: label.trim()
+            edit { setPlaceLink(place, text) }
         }
     }
 
@@ -324,6 +357,8 @@ internal class EditingToolsUi(
     private fun dp(value: Int) = (value * density).toInt()
 
     private companion object {
+        // sdkjs' name for the beginning of a document
+        const val TOP = "_top"
         const val PREFERENCES = "editor_tools"
         const val RECENT_SYMBOLS = "symbols"
         // Not one of DrawingUi's items; between the drawings and the document's parts

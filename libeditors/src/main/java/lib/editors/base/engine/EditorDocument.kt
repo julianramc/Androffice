@@ -538,6 +538,40 @@ interface EditorDocument : PagedDocument {
     /** The function [name] ("SUM", "AVERAGE", ...; English) of the numbers next to the active cell (else [SheetState.NO_NUMBERS]). */
     fun insertSum(name: String): EditorState = command("eoEngine.insertSum(${JSONObject.quote(name)})")
 
+    /** The part of the selected picture that shows; null for others and for several. */
+    fun crop(): PictureCrop? = PictureCrop.parse(execute("eoEngine.getCrop()"))
+
+    /** Shows the part from [left], [top] to [right], [bottom] (0 to 1 of the whole picture), as large as it was. */
+    fun setCrop(left: Double, top: Double, right: Double, bottom: Double): EditorState = command("eoEngine.setCrop($left, $top, $right, $bottom)")
+
+    /** Text documents: the pages' color, borders and watermark. */
+    fun pageLook(): PageLook = PageLook.parse(execute("eoEngine.getPageLook()"))
+
+    /** "RRGGBB", a theme's color or null for none. */
+    fun setPageColor(color: String?): EditorState = command("eoEngine.setPageColor(${color?.let { JSONObject.quote(it) }})")
+
+    fun setPageBorder(border: PageBorder?): EditorState = command(
+        "eoEngine.setPageBorder(${border?.let { JSONObject().put("color", it.color).put("size", it.points).put("double", it.isDouble) }})"
+    )
+
+    fun setWatermark(watermark: Watermark?): EditorState = command("eoEngine.setWatermark(${watermark?.toJson()})")
+
+    /** The names given to places of a text document. */
+    fun bookmarks(): List<String> = jsonStrings(execute("eoEngine.getBookmarks()"))
+
+    /** Whether a new bookmark can be called [name]: letters, digits and _, beginning with a letter, and none has it yet. */
+    fun canNameBookmark(name: String): Boolean = execute("eoEngine.canNameBookmark(${JSONObject.quote(name)})") == "true"
+
+    fun addBookmark(name: String): EditorState = command("eoEngine.addBookmark(${JSONObject.quote(name)})")
+
+    fun removeBookmark(name: String): EditorState = command("eoEngine.removeBookmark(${JSONObject.quote(name)})")
+
+    fun gotoBookmark(name: String): EditorState = command("eoEngine.gotoBookmark(${JSONObject.quote(name)})")
+
+    /** A link to a [place] of the document, at the cursor or the one there; [text] null keeps what it shows. */
+    fun setPlaceLink(place: LinkPlace, text: String?): EditorState =
+        command("eoEngine.setPlaceLink(${place.toJson()}, ${text?.let { JSONObject.quote(it) }})")
+
     /** The condition of the active cell's column, or null without a filter there. */
     fun filterCondition(): FilterCondition? = FilterCondition.parse(execute("eoEngine.getFilterCondition()"))
 

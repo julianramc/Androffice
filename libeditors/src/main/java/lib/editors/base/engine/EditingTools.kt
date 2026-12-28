@@ -41,6 +41,57 @@ data class DrawingLayout(val inText: Boolean, val wrap: DrawingWrap?, val widthM
     }
 }
 
+/** The part of the selected picture that shows, from 0 to 1 of the whole one in the file [image] of [EditorDocument.imagesDirectory]; its size in mm. */
+data class PictureCrop(
+    val image: String, val left: Double, val top: Double, val right: Double, val bottom: Double, val widthMm: Double, val heightMm: Double
+) {
+    companion object {
+        fun parse(json: String): PictureCrop? {
+            if (json.isEmpty() || json == "null") return null
+            return JSONObject(json).run {
+                PictureCrop(getString("image"), getDouble("left"), getDouble("top"), getDouble("right"), getDouble("bottom"), getDouble("width"), getDouble("height"))
+            }
+        }
+    }
+}
+
+/** A line around the pages of a document: [color] "RRGGBB", as wide as [points]. */
+data class PageBorder(val color: String, val points: Double, val isDouble: Boolean = false)
+
+/** A [text] (or the picture [image], [width] x [height] pixels, in the images directory) behind all pages; [opacity] from 0 to 1. */
+data class Watermark(
+    val text: String = "", val color: String = "808080", val opacity: Double = 0.5, val isDiagonal: Boolean = true,
+    val image: String? = null, val width: Int = 0, val height: Int = 0
+) {
+    fun toJson(): String = JSONObject().apply {
+        if (image != null) put("image", image).put("width", width).put("height", height) else put("text", text).put("color", color).put("diagonal", isDiagonal)
+        put("opacity", opacity)
+    }.toString()
+}
+
+/** What the pages of a document have behind their text: a [color] "RRGGBB" ("" for none), a line around them and a watermark. */
+data class PageLook(val color: String = "", val border: PageBorder? = null, val watermark: Watermark? = null) {
+    companion object {
+        fun parse(json: String): PageLook = JSONObject(json).run {
+            PageLook(
+                optString("color"),
+                optJSONObject("border")?.let { PageBorder(it.optString("color"), it.optDouble("size", 0.5), it.optBoolean("double")) },
+                optJSONObject("watermark")?.let {
+                    Watermark(it.optString("text"), it.optString("color"), it.optDouble("opacity", 1.0), it.optBoolean("diagonal"), if (it.optBoolean("image")) "" else null)
+                }
+            )
+        }
+    }
+}
+
+/** Where a link within a document goes: a [heading] by its index in [EditorDocument.outline], a [bookmark], or its beginning. */
+data class LinkPlace(val heading: Int? = null, val bookmark: String? = null) {
+    fun toJson(): String = JSONObject().apply {
+        heading?.let { put("heading", it) }
+        bookmark?.let { put("bookmark", it) }
+    }.toString()
+}
+
 /** A filter's headings: row [row], the columns [firstCol] to [lastCol]; [filtered] (from 0) hide rows. */
 data class FilterRange(val row: Int, val firstCol: Int, val lastCol: Int, val filtered: Set<Int>)
 
