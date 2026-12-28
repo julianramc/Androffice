@@ -538,6 +538,14 @@
     <string name="editors_pdf_edit_text_done">Toca el texto para cambiarlo</string>
     <string name="editors_pdf_edit_text_already">El texto de esta página ya puede ser modificado</string>
     <string name="editors_pdf_edit_text_unreadable">El texto de esta página no se puede cambiar: el PDF no dice qué letras tiene</string>
+    <string name="editors_pdf_edit_text_preparing">Preparando el texto de la página…</string>
+    <string name="editors_pdf_edit_text_slow">Esta página tiene demasiado contenido para cambiar su texto aquí. El PDF queda como estaba</string>
+    <string name="editors_pdf_edit_text_failed">No se pudo preparar el texto de esta página. El PDF queda como estaba</string>
+    <string name="editors_wait_title">Esto está tardando mucho</string>
+    <string name="editors_wait_message">Puedes seguir esperando o volver a abrir el documento como estaba antes. Lo que no se había guardado puede perderse.</string>
+    <string name="editors_wait_go_on">Seguir esperando</string>
+    <string name="editors_wait_reopen">Volver a abrir</string>
+    <string name="editors_reopening">Abriendo el documento de nuevo…</string>
     <string name="editors_sign">Firma</string>
     <string name="editors_sign_draw">Dibuja tu firma</string>
     <string name="editors_sign_place">Sitio</string>

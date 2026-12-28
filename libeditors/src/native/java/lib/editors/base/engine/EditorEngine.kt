@@ -92,9 +92,11 @@ object EditorEngine {
             mkdirs()
         }
         val handle = NativeEngine.nativeCreateDocument()
-        val result = NativeEngine.nativeOpen(
-            handle, file.absolutePath, tempDir.absolutePath, password, text.encoding, text.delimiter, Locale.getDefault().toLanguageTag()
-        )
+        val result = EngineSteps.engine.at("open") {
+            NativeEngine.nativeOpen(
+                handle, file.absolutePath, tempDir.absolutePath, password, text.encoding, text.delimiter, Locale.getDefault().toLanguageTag()
+            )
+        }
         if (result != 0) {
             Log.e(TAG, "Can't open ${file.name}: $result")
             NativeEngine.nativeDestroyDocument(handle)
@@ -115,7 +117,7 @@ object EditorEngine {
             mkdirs()
         }
         val handle = NativeEngine.nativeCreateDrawingDocument()
-        val result = NativeEngine.nativeOpenDrawing(handle, file.absolutePath, password, tempDir.absolutePath)
+        val result = EngineSteps.engine.at("open a file to read") { NativeEngine.nativeOpenDrawing(handle, file.absolutePath, password, tempDir.absolutePath) }
         if (result == OPENED) return DrawingFileResult.Opened(NativeDrawingDocument(handle))
         NativeEngine.nativeDestroyDrawingDocument(handle)
         return if (result == NEEDS_PASSWORD) DrawingFileResult.NeedsPassword else DrawingFileResult.Failed
