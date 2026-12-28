@@ -101,4 +101,14 @@ t.run("the table of contents brought up to date", function () {
 	t.noError("updating");
 	t.eq("with the new text", documentText().split("A heading more than before").length, 3);
 });
+t.run("outline", function () {
+	eoEngine.keyDown(35, false, true);
+	eoEngine.keyDown(13, false, false);
+	eoEngine.commitText("The last chapter");
+	eoEngine.setStyle("Heading 1");
+	var last = JSON.parse(eoEngine.getOutline()).filter(function (heading) { return heading.text === "The last chapter"; })[0];
+	t.ok("listed", !!last);
+	t.eq("on the page the cursor is on", last && last.page, t.state().cursor.page);
+	t.ok("where it is on it", last && Math.abs(last.y - t.state().cursor.y1) < 12);
+});
 t.done();

@@ -29,6 +29,23 @@ t.run("sums", function () {
 	eoEngine.insertSum("SUM");
 	t.eq("without numbers", t.state().sheet.warning, 1);
 });
+t.run("what the selection adds up to", function () {
+	eoEngine.selectCells(2, 0, 2, 4);
+	var stats = JSON.parse(eoEngine.selectionStats());
+	t.eq("cells", stats.count, 5);
+	t.eq("numbers", stats.numbers, 4);
+	t.eq("the sum", stats.sum, "100");
+	t.eq("the average", stats.average, "25");
+	t.eq("least and most", stats.min + " " + stats.max, "10 40");
+	eoEngine.selectCells(0, 0, 0, 4);
+	stats = JSON.parse(eoEngine.selectionStats());
+	t.eq("text only", stats.count + " " + stats.numbers + stats.sum, "5 0");
+	eoEngine.selectColumns(2, 2);
+	t.eq("a whole column", JSON.parse(eoEngine.selectionStats()).numbers >= 4, true);
+	eoEngine.selectCells(0, 0, 16383, 1048575);
+	t.ok("the whole sheet", JSON.parse(eoEngine.selectionStats()).count >= 15);
+	t.ok("still the engine's", window["NATIVE_EDITOR_ENJINE"]);
+});
 t.run("sorting", function () {
 	eoEngine.selectCells(2, 2, 2, 2);
 	eoEngine.sortRows(true);

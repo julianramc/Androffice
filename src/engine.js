@@ -3635,6 +3635,13 @@ window["eoStartEngine"] = function () {
 	};
 
 	// Headings: [{text, level}]
+	// Where a paragraph starts: its page and the millimeters from the page's top; not on a page
+	// yet (laid out later), its page is -1
+	function placeOf(paragraph) {
+		if (!paragraph || !paragraph.IsRecalculated())
+			return { "page": -1, "y": 0 };
+		return { "page": paragraph.GetAbsolutePage(0), "y": paragraph.GetPageBounds(0).Top };
+	}
 	engine["getOutline"] = function () {
 		var outline = api.asc_ShowDocumentOutline();
 		var result = [];
@@ -3643,7 +3650,7 @@ window["eoStartEngine"] = function () {
 				continue;
 			var text = (outline.get_Text(i) || "").trim();
 			if (text)
-				result.push({ "index": i, "text": text, "level": outline.get_Level(i) });
+				result.push(Object.assign({ "index": i, "text": text, "level": outline.get_Level(i) }, placeOf(outline.Elements[i].Paragraph)));
 		}
 		api.asc_HideDocumentOutline();
 		return JSON.stringify(result);
@@ -5641,6 +5648,27 @@ function spreadsheetEngine(window, api) {
 		var locale = AscCommonExcel.cFormulaFunctionToLocale;
 		engine["setCellText"]("=" + (locale && locale[name] || name) + "(" + range.getName() + ")");
 	});
+
+	// What the selected cells add up to: {count, numbers, sum, average, min, max}, the last four as
+	// text in the active cell's format ("" without several cells with numbers). sdkjs' own count,
+	// which is only for browsers, where it takes very many cells in slices
+	engine["selectionStats"] = function () {
+		var ws = view(), selection = ws.model.selectionRange, isNative = window["NATIVE_EDITOR_ENJINE"], info = null;
+		window["NATIVE_EDITOR_ENJINE"] = false;
+		selection.getSize = function () { return 0; };
+		try {
+			ws.getSelectionMathInfo(function (result) { info = result; });
+		} finally {
+			window["NATIVE_EDITOR_ENJINE"] = isNative;
+			delete selection.getSize;
+		}
+		var formatted = !!info && typeof info.sum === "string";
+		return JSON.stringify({
+			"count": info ? info.count : 0, "numbers": formatted ? info.countNumbers : 0,
+			"sum": formatted ? info.sum : "", "average": formatted ? info.average : "",
+			"min": formatted ? info.min : "", "max": formatted ? info.max : ""
+		});
+	};
 
 	// As in documents: the sheet's geometry again
 	engine["showAgain"] = function () {
