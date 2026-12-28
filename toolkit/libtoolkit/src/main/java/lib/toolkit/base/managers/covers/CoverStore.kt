@@ -40,6 +40,15 @@ class CoverStore(private val directory: File, private val most: Int = MOST) {
         return true
     }
 
+    /** The document has another key now: it was renamed. */
+    fun move(from: String, to: String) {
+        val cover = find(from)?.file ?: return
+        if (from == to) return
+        remove(to)
+        cover.renameTo(File(directory, to + cover.name.removePrefix(from)))
+        remove(from)
+    }
+
     fun remove(key: String) = covers().filter { it.first == key }.forEach { it.second.file.delete() }
 
     fun clear() {

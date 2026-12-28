@@ -15,13 +15,14 @@ import lib.toolkit.base.managers.covers.DocumentCovers
 import lib.toolkit.base.managers.utils.EditorsContract
 import java.io.File
 
-/** A document that got another name in the editor: it stays in the lists of the ones opened, with its new name. */
-class RenamedDocument private constructor(private val from: String, private val to: Uri) {
+/** A document that got another name, in the editor or in its folder: it stays in the lists of the ones opened, with its new name. */
+class RenamedDocument(private val from: String, private val to: Uri) {
 
     suspend fun follow(context: Context, recents: RecentDataSource) = withContext(Dispatchers.IO) {
         runCatching {
             PinnedDocuments(context).follow(from, to.toString())
             val addresses = DocumentCovers.addresses(context)
+            DocumentCovers.store(context).move(addresses.key(from), addresses.key(to.toString()))
             val file = addresses.path(to.toString())?.let(::File)
             val old = addresses.path(from)
             if (file != null && old != null) recents.getRecentList().firstOrNull { it.isLocal && addresses.path(it.path) == old }?.let { recent ->

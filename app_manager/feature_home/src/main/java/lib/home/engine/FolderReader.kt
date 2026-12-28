@@ -34,7 +34,9 @@ class FolderReader(context: Context) {
                             name = cursor.getString(1).orEmpty(),
                             type = cursor.getString(2).orEmpty(),
                             date = if (cursor.isNull(3)) 0 else cursor.getLong(3),
-                            size = if (cursor.isNull(4)) 0 else cursor.getLong(4)
+                            size = if (cursor.isNull(4)) 0 else cursor.getLong(4),
+                            canBeRenamed = cursor.getInt(5) and Document.FLAG_SUPPORTS_RENAME != 0,
+                            canBeDeleted = cursor.getInt(5) and Document.FLAG_SUPPORTS_DELETE != 0
                         )
                     )
                 }
@@ -59,6 +61,18 @@ class FolderReader(context: Context) {
         return created
     }
 
+    fun createFolder(folder: Uri, name: String) {
+        val parent = DocumentsContract.buildDocumentUriUsingTree(folder, idOf(folder))
+        DocumentsContract.createDocument(resolver, parent, FolderEntry.FOLDER, name) ?: throw IOException("not created")
+    }
+
+    /** Where the document or folder is with its new [name]. */
+    fun rename(document: Uri, name: String): Uri = DocumentsContract.renameDocument(resolver, document, name) ?: document
+
+    fun delete(document: Uri) {
+        if (!DocumentsContract.deleteDocument(resolver, document)) throw IOException("not deleted")
+    }
+
     fun write(document: Uri, template: () -> InputStream) {
         val output = resolver.openOutputStream(document, "wt") ?: throw IOException("no output")
         output.use { template().use { input -> input.copyTo(it) } }
@@ -72,7 +86,8 @@ class FolderReader(context: Context) {
 
     private companion object {
         val COLUMNS = arrayOf(
-            Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_SIZE
+            Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_SIZE,
+            Document.COLUMN_FLAGS
         )
     }
 }

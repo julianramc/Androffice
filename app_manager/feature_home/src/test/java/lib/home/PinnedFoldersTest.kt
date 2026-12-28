@@ -31,6 +31,14 @@ class PinnedFoldersTest {
     }
 
     @Test
+    fun `a renamed folder stays in its place with its new address`() {
+        val folders = PinnedFolders().pinned(drive, "Projects").pinned(phone, "Documents").renamed(drive, "$drive-2", "Work")
+        assertEquals(listOf("Work", "Documents"), folders.list.map { it.name })
+        assertEquals("$drive-2", folders.list.first().uri)
+        assertEquals(1, PinnedFolders().pinned(phone, "Documents").renamed(drive, "x", "y").list.size)
+    }
+
+    @Test
     fun `they come back as they were kept`() {
         val folders = PinnedFolders().pinned(drive, "Año\t2027\n").pinned(phone, "Documents")
         val again = PinnedFolders.decode(folders.encode())

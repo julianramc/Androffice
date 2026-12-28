@@ -41,8 +41,12 @@ class PinnedFolderStore(context: Context) {
         return Result.PINNED
     }
 
+    fun renamed(from: String, to: Uri, name: String) = write(read().renamed(from, to.toString(), name))
+
     fun unpin(uri: String) {
-        val after = read().unpinned(uri)
+        val before = read()
+        if (!before.isPinned(uri)) return
+        val after = before.unpinned(uri)
         write(after)
         // The access goes with the last folder of the same tree
         val tree = treeOf(Uri.parse(uri)) ?: return

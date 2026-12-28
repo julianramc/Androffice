@@ -1,7 +1,8 @@
 package lib.home.ui
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,10 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +44,13 @@ import lib.home.R
 
 /** The folders and documents of a pinned folder, with the documents' covers. */
 @Composable
-internal fun FolderScreen(state: FolderViewModel.State, address: (FolderEntry) -> String, onOpen: (FolderEntry) -> Unit, onTryAgain: () -> Unit) {
+internal fun FolderScreen(
+    state: FolderViewModel.State,
+    address: (FolderEntry) -> String,
+    onOpen: (FolderEntry) -> Unit,
+    onTryAgain: () -> Unit,
+    menu: @Composable (FolderEntry, onClose: () -> Unit) -> Unit
+) {
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             state.isFailed -> Message(stringResource(R.string.home_folder_failed)) {
@@ -53,7 +64,7 @@ internal fun FolderScreen(state: FolderViewModel.State, address: (FolderEntry) -
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(state.entries, key = { it.id }) { entry -> Entry(entry, address(entry)) { onOpen(entry) } }
+                items(state.entries, key = { it.id }) { entry -> Entry(entry, address(entry), { onOpen(entry) }) { onClose -> menu(entry, onClose) } }
                 if (state.others > 0) item(span = { GridItemSpan(maxLineSpan) }) { Others(state.others) }
             }
         }
@@ -61,10 +72,18 @@ internal fun FolderScreen(state: FolderViewModel.State, address: (FolderEntry) -
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Entry(entry: FolderEntry, address: String, onOpen: () -> Unit) {
+private fun Entry(entry: FolderEntry, address: String, onOpen: () -> Unit, menu: @Composable (onClose: () -> Unit) -> Unit) {
+    var isMenuShown by remember { mutableStateOf(false) }
+    if (isMenuShown) Box { menu { isMenuShown = false } }
     Column(
-        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpen),
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(
+            role = Role.Button,
+            onLongClickLabel = stringResource(R.string.home_more),
+            onLongClick = { isMenuShown = true },
+            onClick = onOpen
+        ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         val picture = Modifier.fillMaxWidth().aspectRatio(0.8f)

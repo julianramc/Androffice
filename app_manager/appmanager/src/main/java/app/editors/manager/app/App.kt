@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.webkit.WebView
@@ -35,9 +36,14 @@ import app.editors.manager.di.component.DaggerOneDriveComponent
 import app.editors.manager.di.component.DropboxComponent
 import app.editors.manager.di.component.GoogleDriveComponent
 import app.editors.manager.di.component.OneDriveComponent
+import app.editors.manager.managers.tools.RenamedDocument
 import app.editors.manager.managers.utils.KeyStoreUtils
-import lib.toolkit.base.managers.utils.CrashLog
+import app.editors.manager.ui.fragments.main.CloudRecents
 import java.util.Locale
+import lib.home.engine.DocumentChanges
+import lib.home.engine.PinnedDocuments
+import lib.toolkit.base.managers.covers.DocumentCovers
+import lib.toolkit.base.managers.utils.CrashLog
 
 class App : Application(), MessengerServiceApp {
 
@@ -202,6 +208,13 @@ class App : Application(), MessengerServiceApp {
         }
         // Crash reports stay on the device until the user sends them
         CrashLog.install(this)
+        // Changes made in the pinned folders
+        DocumentChanges.onRenamed = { context, from, to -> RenamedDocument(from, to).follow(context, appComponent.recentDataSource) }
+        DocumentChanges.onDeleted = { context, address ->
+            PinnedDocuments(context).set(address, pinned = false)
+            DocumentCovers.store(context).remove(DocumentCovers.addresses(context).key(address))
+            CloudRecents(context).remove(Uri.parse(address))
+        }
         KeyStoreUtils.init()
     }
 

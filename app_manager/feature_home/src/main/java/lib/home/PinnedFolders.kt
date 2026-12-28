@@ -22,6 +22,9 @@ class PinnedFolders(val list: List<Folder> = emptyList()) {
         }
     }
 
+    fun renamed(from: String, to: String, name: String) =
+        PinnedFolders(list.map { if (it.uri == from) PinnedFolders().pinned(to, name).list.firstOrNull() ?: it else it })
+
     fun unpinned(uri: String) = PinnedFolders(list.filter { it.uri != uri })
 
     fun encode(): String = list.joinToString("\n") { "${it.uri}\t${it.name}" }

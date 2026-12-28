@@ -66,4 +66,20 @@ class FolderEntriesTest {
         assertEquals("Document 2.docx", newName("Document", "docx", listOf("document.DOCX")))
         assertEquals("Document 3.docx", newName("Document", "docx", listOf("Document.docx", "Document 2.docx")))
     }
+
+    @Test
+    fun `a new name keeps the extension of a file, and a folder has none`() {
+        assertEquals(NewName.Renamed("Plan 2027.docx"), NewName.of(file("Plan.docx"), "Plan 2027", listOf(file("Plan.docx"))))
+        assertEquals(NewName.Renamed("v1.2"), NewName.of(folder("v1.1"), " v1.2 ", emptyList()))
+        assertEquals(NewName.Same, NewName.of(folder("Bills"), "Bills", emptyList()))
+        assertEquals(NewName.Same, NewName.of(file("Plan.docx"), "  ", emptyList()))
+    }
+
+    @Test
+    fun `a name another one has is told, not used`() {
+        val others = listOf(file("Plan.docx"), file("Bills.docx"), folder("Work"))
+        assertEquals(NewName.Taken("bills.docx"), NewName.of(others[0], "bills", others))
+        // Only its capitals change
+        assertEquals(NewName.Renamed("plan.docx"), NewName.of(others[0], "plan", others))
+    }
 }

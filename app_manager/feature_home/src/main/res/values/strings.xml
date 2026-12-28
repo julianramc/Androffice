@@ -42,10 +42,10 @@
     <string name="home_templates_slides">Presentations</string>
     <string name="home_template_everything">All</string>
     <string name="home_template_failed">The document can\'t be made from the template</string>
-    <string name="home_template_rename">Rename</string>
-    <string name="home_template_name">Name</string>
+    <string name="home_rename">Rename</string>
+    <string name="home_name">Name</string>
     <string name="home_template_name_taken">There is another template with that name</string>
-    <string name="home_template_delete">Delete</string>
+    <string name="home_delete">Delete</string>
     <string name="home_template_delete_ask">Delete the template “%1$s”? The documents made from it stay.</string>
     <string name="home_template_letter">Letter</string>
     <string name="home_template_resume">Résumé</string>
@@ -70,4 +70,10 @@
     <string name="home_document_pin">Pin here</string>
     <string name="home_document_unpin">Unpin</string>
     <string name="home_document_icon">Add to the phone\'s home screen</string>
+    <string name="home_share">Share</string>
+    <string name="home_new_folder">New folder</string>
+    <string name="home_name_taken">There is something else with that name here</string>
+    <string name="home_delete_ask">Delete “%1$s”? It\'s deleted from where it is, not only from this list.</string>
+    <string name="home_delete_folder_ask">Delete the folder “%1$s” and everything in it? It\'s deleted from where it is, not only from this list.</string>
+    <string name="home_change_failed">It can\'t be changed: its app doesn\'t allow it now</string>
 </resources>

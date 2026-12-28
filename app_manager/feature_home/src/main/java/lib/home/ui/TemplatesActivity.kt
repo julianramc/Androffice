@@ -84,7 +84,7 @@ class TemplatesActivity : AppCompatActivity() {
                             startsWithMine = intent.getBooleanExtra(EXTRA_MINE, false),
                             onTemplate = { begin(it.name) },
                             onMine = { begin(it.file.path) },
-                            onRename = { template, name -> own.rename(template, name).also { mine = own.list() } },
+                            onRename = { template, name -> name == template.name || own.rename(template, name).also { mine = own.list() } },
                             onDelete = { template ->
                                 own.remove(template)
                                 mine = own.list()

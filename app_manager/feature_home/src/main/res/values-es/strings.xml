@@ -42,10 +42,10 @@
     <string name="home_templates_slides">Presentaciones</string>
     <string name="home_template_everything">Todas</string>
     <string name="home_template_failed">No se pudo crear el documento con la plantilla</string>
-    <string name="home_template_rename">Cambiar nombre</string>
-    <string name="home_template_name">Nombre</string>
+    <string name="home_rename">Cambiar nombre</string>
+    <string name="home_name">Nombre</string>
     <string name="home_template_name_taken">Ya hay otra plantilla con ese nombre</string>
-    <string name="home_template_delete">Borrar</string>
+    <string name="home_delete">Borrar</string>
     <string name="home_template_delete_ask">¿Borrar la plantilla “%1$s”? Los documentos hechos con ella se quedan.</string>
     <string name="home_template_letter">Carta</string>
     <string name="home_template_resume">Hoja de vida</string>
@@ -70,4 +70,10 @@
     <string name="home_document_pin">Fijar aquí</string>
     <string name="home_document_unpin">Quitar de fijados</string>
     <string name="home_document_icon">Poner en la pantalla del celular</string>
+    <string name="home_share">Compartir</string>
+    <string name="home_new_folder">Carpeta nueva</string>
+    <string name="home_name_taken">Aquí ya hay algo con ese nombre</string>
+    <string name="home_delete_ask">¿Borrar “%1$s”? Se borra del lugar donde está, no solo de esta lista.</string>
+    <string name="home_delete_folder_ask">¿Borrar la carpeta “%1$s” y todo lo que tiene? Se borra del lugar donde está, no solo de esta lista.</string>
+    <string name="home_change_failed">No se pudo cambiar: su aplicación no lo permite ahora</string>
 </resources>

@@ -22,14 +22,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.AlertDialog
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
-import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -132,57 +129,16 @@ private fun OwnCard(template: OwnTemplate, onBegin: () -> Unit, onRename: (Strin
             template.picture?.let { { it.inputStream() } }, Modifier.fillMaxWidth(), onBegin
         ) { isMenuShown = true }
         DropdownMenu(expanded = isMenuShown, onDismissRequest = { isMenuShown = false }) {
-            for (text in listOf(R.string.home_template_rename, R.string.home_template_delete)) DropdownMenuItem(onClick = {
+            for (text in listOf(R.string.home_rename, R.string.home_delete)) DropdownMenuItem(onClick = {
                 isMenuShown = false
                 asks = text
             }) { Text(stringResource(text)) }
         }
     }
     when (asks) {
-        R.string.home_template_rename -> RenameDialog(template.name, onRename) { asks = null }
-        R.string.home_template_delete -> AlertDialog(
-            onDismissRequest = { asks = null },
-            text = { Text(stringResource(R.string.home_template_delete_ask, template.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    asks = null
-                    onDelete()
-                }) { Text(stringResource(R.string.home_template_delete)) }
-            },
-            dismissButton = { TextButton(onClick = { asks = null }) { Text(stringResource(android.R.string.cancel)) } }
-        )
+        R.string.home_rename -> NameDialog(R.string.home_rename, template.name, R.string.home_template_name_taken, onRename) { asks = null }
+        R.string.home_delete -> DeleteDialog(stringResource(R.string.home_template_delete_ask, template.name), onDelete) { asks = null }
     }
-}
-
-@Composable
-private fun RenameDialog(current: String, onRename: (String) -> Boolean, onClose: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(current) }
-    var isTaken by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.home_template_rename)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = {
-                        name = it
-                        isTaken = false
-                    },
-                    label = { Text(stringResource(R.string.home_template_name)) },
-                    singleLine = true,
-                    isError = isTaken
-                )
-                if (isTaken) Text(stringResource(R.string.home_template_name_taken), color = MaterialTheme.colors.error, fontSize = 13.sp)
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = {
-                if (name == current || onRename(name)) onClose() else isTaken = true
-            }) { Text(stringResource(R.string.home_template_rename)) }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(android.R.string.cancel)) } }
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

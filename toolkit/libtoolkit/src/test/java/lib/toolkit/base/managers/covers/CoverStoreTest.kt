@@ -92,4 +92,20 @@ class CoverStoreTest {
         store.clear()
         assertEquals(0, directory.listFiles()!!.size)
     }
+
+    @Test
+    fun `a renamed document keeps its cover and page`() {
+        val b = "b".repeat(40)
+        keep(a, 5, 10, "its own")
+        keep(b, 1, 2, "of one that was there before")
+        store.move(a, b)
+        assertNull(store.find(a))
+        assertEquals("its own", store.find(b)!!.file.readText())
+        assertEquals(5, store.find(b)!!.page)
+        assertEquals(1, directory.listFiles()!!.size)
+        // Nothing to move changes nothing
+        store.move(a, b)
+        store.move(b, b)
+        assertEquals("its own", store.find(b)!!.file.readText())
+    }
 }

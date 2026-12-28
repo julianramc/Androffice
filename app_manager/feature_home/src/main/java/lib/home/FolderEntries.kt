@@ -1,9 +1,18 @@
 package lib.home
 
+import lib.toolkit.base.managers.tools.renamed
 import java.text.Normalizer
 
-/** A file or folder in a pinned folder, with the [id] and [type] its app gives. */
-data class FolderEntry(val id: String, val name: String, val type: String, val date: Long = 0, val size: Long = 0) {
+/** A file or folder in a pinned folder, with the [id] and [type] its app gives, and what that app lets do with it. */
+data class FolderEntry(
+    val id: String,
+    val name: String,
+    val type: String,
+    val date: Long = 0,
+    val size: Long = 0,
+    val canBeRenamed: Boolean = false,
+    val canBeDeleted: Boolean = false
+) {
 
     val isFolder: Boolean get() = type == FOLDER
 
@@ -36,6 +45,27 @@ fun newName(name: String, extension: String, others: List<String>): String {
     return generateSequence(1) { it + 1 }
         .map { if (it == 1) "$name.$extension" else "$name $it.$extension" }
         .first { it.lowercase() !in taken }
+}
+
+/** What a [typed] name does to the [entry] among the [others] of its folder. */
+sealed class NewName {
+    data class Taken(val name: String) : NewName()
+    data class Renamed(val name: String) : NewName()
+    data object Same : NewName()
+
+    companion object {
+        fun of(entry: FolderEntry, typed: String, others: List<FolderEntry>): NewName {
+            // A folder's name has no extension: what comes after a dot can change too
+            val name = if (entry.isFolder) renamed("${entry.name}$AS_FOLDER", "$typed$AS_FOLDER")?.removeSuffix(AS_FOLDER) else renamed(entry.name, typed)
+            return when {
+                name == null -> Same
+                others.any { it.id != entry.id && it.name.equals(name, ignoreCase = true) } -> Taken(name)
+                else -> Renamed(name)
+            }
+        }
+
+        private const val AS_FOLDER = ".folder"
+    }
 }
 
 /** Names as people order them: numbers by their value, accents and capitals make no difference. */

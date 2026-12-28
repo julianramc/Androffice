@@ -18,7 +18,9 @@ import kotlinx.coroutines.withContext
 import lib.home.DocumentKind
 import lib.home.FolderEntry
 import lib.home.FolderOrder
+import lib.home.NewName
 import lib.home.R
+import lib.home.engine.DocumentChanges
 import lib.home.engine.FolderReader
 import lib.home.engine.PinnedFolderStore
 import lib.home.shown
@@ -95,6 +97,37 @@ class FolderViewModel(application: Application) : AndroidViewModel(application) 
                     .onFailure { Log.w(TAG, "can't create the document", it) }.getOrNull()
             }
             onCreated(created, type)
+        }
+    }
+
+    /** The new name of the entry for what was typed. */
+    fun nameOf(entry: FolderEntry, typed: String): NewName = NewName.of(entry, typed, all)
+
+    fun rename(entry: FolderEntry, name: String, onFailed: () -> Unit) = change(onFailed) { context ->
+        val from = uriOf(entry)
+        val to = reader.rename(from, name)
+        if (entry.isFolder) pinned.renamed(from.toString(), to, name) else DocumentChanges.onRenamed(context, from.toString(), to)
+    }
+
+    fun delete(entry: FolderEntry, onFailed: () -> Unit) = change(onFailed) { context ->
+        val uri = uriOf(entry)
+        reader.delete(uri)
+        if (entry.isFolder) pinned.unpin(uri.toString()) else DocumentChanges.onDeleted(context, uri.toString())
+    }
+
+    /** False if there is something with that name. */
+    fun createFolder(typed: String, onFailed: () -> Unit): Boolean {
+        val name = (NewName.of(FolderEntry("", "", FolderEntry.FOLDER), typed, all) as? NewName.Renamed)?.name ?: return false
+        val folder = shownState.value.places.last().uri
+        change(onFailed) { reader.createFolder(folder, name) }
+        return true
+    }
+
+    private fun change(onFailed: () -> Unit, work: suspend (Application) -> Unit) {
+        viewModelScope.launch {
+            val isDone = withContext(Dispatchers.IO) { runCatching { work(getApplication()) }.onFailure { Log.w(TAG, "can't change it", it) }.isSuccess }
+            if (!isDone) onFailed()
+            refresh()
         }
     }
 

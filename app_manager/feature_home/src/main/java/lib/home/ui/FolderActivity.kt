@@ -1,7 +1,9 @@
 package lib.home.ui
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -26,17 +28,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import lib.compose.ui.theme.Accent
 import lib.compose.ui.theme.ManagerTheme
 import lib.compose.ui.views.AppScaffold
 import lib.compose.ui.views.AppTopBar
 import lib.home.DocumentKind
+import lib.home.FolderEntry
 import lib.home.FolderOrder
+import lib.home.NewName
 import lib.home.PinnedFolders
 import lib.home.R
+import lib.home.engine.PinnedDocuments
+import lib.toolkit.base.managers.covers.DocumentCovers
+import lib.toolkit.base.managers.tools.DocumentShortcuts
 import lib.toolkit.base.managers.utils.EditorsContract
 
 /**
@@ -75,7 +84,8 @@ class FolderActivity : AppCompatActivity() {
                             address = { viewModel.uriOf(it).toString() },
                             onOpen = { entry -> if (entry.isFolder) viewModel.open(entry) else open(viewModel.uriOf(entry), entry.type) },
                             onTryAgain = viewModel::refresh
-                        )
+                        ) { entry, onClose -> EntryMenu(entry, onClose) }
+                        Asked()
                     }
                 }
             }
@@ -92,6 +102,73 @@ class FolderActivity : AppCompatActivity() {
         viewModel.refresh()
     }
 
+    // What was asked for in an entry's menu, and with which one. A name of a folder to make has none
+    private var asked by mutableStateOf<Pair<Int, FolderEntry?>?>(null)
+
+    @Composable
+    private fun EntryMenu(entry: FolderEntry, onClose: () -> Unit) {
+        val address = viewModel.uriOf(entry)
+        val documents = remember { PinnedDocuments(this) }
+        val shortcuts = remember { DocumentShortcuts(this) }
+        val isPinned = documents.isPinned(address.toString())
+        DropdownMenu(expanded = true, onDismissRequest = onClose) {
+            @Composable
+            fun item(text: Int, action: () -> Unit) = DropdownMenuItem(onClick = {
+                onClose()
+                action()
+            }) { Text(stringResource(text)) }
+            if (!entry.isFolder) {
+                item(R.string.home_share) { share(address, entry) }
+                item(if (isPinned) R.string.home_document_unpin else R.string.home_document_pin) { documents.set(address.toString(), !isPinned) }
+                if (shortcuts.canPin(address.toString())) item(R.string.home_document_icon) { putIcon(shortcuts, address, entry) }
+            }
+            if (entry.canBeRenamed) item(R.string.home_rename) { asked = R.string.home_rename to entry }
+            if (entry.canBeDeleted) item(R.string.home_delete) { asked = R.string.home_delete to entry }
+            if (entry.isFolder && !entry.canBeRenamed && !entry.canBeDeleted) item(R.string.home_open) { viewModel.open(entry) }
+        }
+    }
+
+    @Composable
+    private fun Asked() {
+        val (action, entry) = asked ?: return
+        val close = { asked = null }
+        when {
+            entry == null -> NameDialog(action, "", R.string.home_name_taken, onName = { viewModel.createFolder(it) { toast(R.string.home_change_failed) } }, close)
+            action == R.string.home_rename -> {
+                val name = if (entry.isFolder) entry.name else entry.name.substringBeforeLast('.').ifEmpty { entry.name }
+                NameDialog(action, name, R.string.home_name_taken, onName = { typed -> rename(entry, typed) }, close)
+            }
+            else -> DeleteDialog(
+                stringResource(if (entry.isFolder) R.string.home_delete_folder_ask else R.string.home_delete_ask, entry.name),
+                onDelete = { viewModel.delete(entry) { toast(R.string.home_change_failed) } },
+                close
+            )
+        }
+    }
+
+    // False if another one in the folder has the name
+    private fun rename(entry: FolderEntry, typed: String): Boolean {
+        when (val name = viewModel.nameOf(entry, typed)) {
+            is NewName.Taken -> return false
+            is NewName.Renamed -> viewModel.rename(entry, name.name) { toast(R.string.home_change_failed) }
+            NewName.Same -> Unit
+        }
+        return true
+    }
+
+    private fun share(uri: Uri, entry: FolderEntry) {
+        val intent = Intent(Intent.ACTION_SEND).setType(entry.type.ifEmpty { "application/octet-stream" }).putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        intent.clipData = ClipData.newRawUri(entry.name, uri)
+        startActivity(Intent.createChooser(intent, getString(R.string.home_share)))
+    }
+
+    private fun putIcon(shortcuts: DocumentShortcuts, uri: Uri, entry: FolderEntry) {
+        val store = DocumentCovers.store(this)
+        val cover = store.find(DocumentCovers.addresses(this).key(uri.toString()))?.let { BitmapFactory.decodeFile(it.file.path) }
+        shortcuts.pin(uri.toString(), entry.name, cover, (entry.kind.accent ?: Accent.DOCS).color(isLight = true).toArgb())
+    }
+
     @Composable
     private fun Actions(isPinned: Boolean) {
         var isMenuShown by remember { mutableStateOf(false) }
@@ -106,6 +183,9 @@ class FolderActivity : AppCompatActivity() {
                         }) { Text(stringResource(text)) }
                     }
                 }
+            }
+            IconButton(onClick = { asked = R.string.home_new_folder to null }) {
+                Icon(painterResource(R.drawable.ic_home_folder_add), stringResource(R.string.home_new_folder), tint = MaterialTheme.colors.primary)
             }
             IconButton(onClick = { if (isPinned) unpin() else pin() }) {
                 Icon(
