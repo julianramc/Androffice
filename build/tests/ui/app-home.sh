@@ -100,9 +100,34 @@ tap_text "Delete"
 sleep 4
 adb shell "ls '/sdcard/Documents/$FOLDER'" | grep -q "Bills" && fail "the folder wasn't deleted"
 SHARED="/sdcard/Documents/$FOLDER/Final report.docx"
+# As a list, and with a color
+tap_desc "Show as a list"
+sleep 2
+expect 'text="Final report.docx"'
+hold "Final report.docx"
+tap_desc "Green"
+sleep 2
+expect 'content-desc="Green"'
+shot home-folder-list
+tap_desc "Show as covers"
+sleep 1
 adb shell input keyevent BACK
 sleep 3
-expect "text=\"Page $page of"
+wait_for 'text="[0-9]+% read"' 10
+# The color is on the first screen too, where it is changed and only its documents are shown
+expect 'content-desc="Green"'
+hold "Final report"
+shot home-document-menu
+tap_desc "Red"
+sleep 2
+tap_desc "Red"
+sleep 2
+shot home-label
+expect 'text="Final report"'
+expect 'content-desc="All colors"'
+screen | grep -q 'content-desc="Green"' && fail "the document has two colors"
+tap_desc "All colors"
+sleep 1
 
 # From there it goes on at the page it was left at, and is saved in its place
 adb logcat -c

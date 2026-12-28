@@ -41,6 +41,7 @@ adb shell input text "Third"
 wait_changed
 
 # Its title gives it another name, and it's saved there
+adb shell rm -f "$FILES_DIR/Report.docx"
 tap_text "new.docx"
 sleep 1
 shot docs-rename
