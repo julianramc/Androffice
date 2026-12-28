@@ -83,6 +83,7 @@ import lib.editors.base.engine.SheetState
 import lib.editors.base.engine.SpellService
 import lib.editors.base.engine.DocumentResult
 import lib.editors.base.engine.FormField
+import lib.editors.base.engine.NOT_FORGOTTEN
 import lib.editors.base.engine.PageSize
 import lib.editors.base.engine.PdfImage
 import lib.editors.base.engine.PdfMarkup
@@ -613,6 +614,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 openedDocument = document
                 document.setTexts()
                 isPdfEditor = document.isPdf
+                document.forgetDeleted = forgetting()
                 openedText = document.textOptions
                 val pages = (0 until document.pageCount).map { document.pageSize(it) }
                 Log.i(TAG, "open + layout: ${SystemClock.elapsedRealtime() - start} ms, ${pages.size} pages")
@@ -1300,6 +1302,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         when {
             searchBar?.isShown == true -> searchBar?.hide()
             inkUi?.isShown == true -> inkUi?.close()
+            redactUi?.isShown == true -> redactUi?.close {}
             else -> withTypedText(::leave)
         }
     }
@@ -1662,6 +1665,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             if (textBox != pdfTextBox) documentView.selectionActions = pdfSelectionActions(textBox)
             pdfTextBox = textBox
             pdfDrawing = state.pdf?.drawing == true
+            redactUi?.update(state.pdf?.redactions ?: 0)
             updatePdfTools()
         }
         findViewById<View>(R.id.toolUndo).isEnabled = toolbar.canUndo
@@ -2479,7 +2483,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Saving from the file menu or with Ctrl+S; co-editing, the Document Server saves
     private fun canSave() = editing && coConnection == null
 
-    private fun saveNow() = withTypedText {
+    private fun saveNow() = if (redactUi?.isShown == true) redactUi?.close(::saveNow) ?: Unit else withTypedText {
         save { error -> if (error == 0) toast(getString(Resources.string.editors_saved)) else toast(saveErrorMessage(error)) }
     }
 
@@ -2656,9 +2660,41 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         getString(Resources.string.editors_pdf_highlight) to { edit { markup(PdfMarkupKind.HIGHLIGHT, "FFEB3B") } },
         getString(Resources.string.editors_pdf_underline) to { edit { markup(PdfMarkupKind.UNDERLINE, "3366D9") } },
         getString(Resources.string.editors_pdf_strikeout) to { edit { markup(PdfMarkupKind.STRIKEOUT, "D92626") } },
+        (getString(Resources.string.editors_redact_short) to { showRedacting { edit { redactSelection() } } }).takeIf { canRedact },
         commentAction(),
         readAloudAction()
     )
+
+    // Redacting: only where what is deleted can also be taken out of the file (the app does it)
+    private var redactUi: RedactUi? = null
+    private val canRedact get() = isPdfEditor && editing && forgetting() != null && coEditingUi == null
+
+    private fun showRedacting(onShown: () -> Unit = {}) {
+        val ui = redactUi ?: RedactUi(
+            this, documentView, { onDone, command -> edit(onDone = { onDone() }, command = command) }, { toast(it, long = true) },
+            onShown = { shown ->
+                if (shown) inkUi?.takeIf { it.isShown }?.close()
+                findViewById<View>(R.id.editorToolbar).isVisible = !shown
+            }
+        ).also {
+            val root = findViewById<ViewGroup>(R.id.editorRoot)
+            root.addView(it.bar, root.indexOfChild(findViewById(R.id.editorToolbar)))
+            redactUi = it
+        }
+        ui.show()
+        onShown()
+    }
+
+    private fun forgetting(): ((String) -> Boolean)? {
+        val app = applicationContext
+        val address = Uri.parse("content://$packageName${EditorsContract.FORGET_AUTHORITY_SUFFIX}")
+        if (app.packageManager.resolveContentProvider(address.authority.orEmpty(), 0) == null) return null
+        return { path ->
+            val password = Bundle().apply { putString(EditorsContract.KEY_UNLOCK_PASSWORD, documentPassword) }
+            runCatching { app.contentResolver.call(address, EditorsContract.FORGET_METHOD, path, password)?.getBoolean(EditorsContract.FORGET_DONE) == true }
+                .onFailure { Log.e(TAG, "what was redacted can't be taken out of the file", it) }.getOrDefault(false)
+        }
+    }
 
     // The text, shapes and pictures of the page shown become text boxes, shapes and pictures,
     // edited as on slides
@@ -3133,7 +3169,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             val dir = File(workDir, "editor-output").apply { mkdirs() }
             val file = File(dir, "$baseName.$format")
             file.delete()
-            val error = document.save(file.path, format)
+            val error = document.saveClean(file.path, format)
             if (error != 0) return error
             val message = deliverCopy(file, "$baseName.$format")
             runOnUiThread { toast(message) }
@@ -3143,7 +3179,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val dir = File(workDir, "editor-output").apply { mkdirs() }
         val file = File(dir, "document.$extension")
         file.delete()
-        val error = document.save(file.path, extension)
+        val error = document.saveClean(file.path, extension)
         if (error != 0) return error
         val written = versionsUi.replace(uri, file, extension, keeps = !isPrivate)
         if (written && draftKey != null) {
@@ -3274,6 +3310,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 if (searchBar != null) item(Resources.string.editors_search, Resources.drawable.ic_editor_search) { showSearch() }
                 if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
                 if (canDictate) item(Resources.string.editors_dictate, Resources.drawable.ic_editor_mic) { dictate() }
+                if (canRedact) item(Resources.string.editors_redact, Resources.drawable.ic_editor_redact) { showRedacting() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
                 if (ocrIntent != null) {
                     if (scannedPdf != null) item(Resources.string.editors_ocr_pdf, Resources.drawable.ic_editor_ocr) { showOcr() }
@@ -3438,6 +3475,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     private fun saveErrorMessage(error: Int): String =
         if (error == UNSUPPORTED_FORMAT) getString(Resources.string.editors_save_unsupported, extension)
+        else if (error == NOT_FORGOTTEN) getString(Resources.string.editors_redact_unsaved)
         else getString(Resources.string.editors_save_failed, error)
 
     private fun toast(text: String, long: Boolean = false) = Toast.makeText(this, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()

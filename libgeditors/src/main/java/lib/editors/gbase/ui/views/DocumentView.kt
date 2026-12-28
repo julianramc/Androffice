@@ -61,6 +61,7 @@ import lib.editors.gbase.keyboard.press
 import lib.editors.gbase.page.TableGrips
 import lib.editors.gbase.reader.PageColors
 import lib.editors.resources.R as Resources
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -873,6 +874,7 @@ class DocumentView @JvmOverloads constructor(
             invalidate()
         }
         if (dragFrom != null) return handleDragOut(event)
+        if (onAreaPicked != null) return handleAreaPicking(event)
         if (usingMouse) return handleMouse(event)
         if (ink.active) {
             if (!ink.onTouch(event)) handleScrolling(event)
@@ -903,6 +905,75 @@ class DocumentView @JvmOverloads constructor(
         }
         handleScrolling(event)
         return true
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Areas of a page (to redact them): one finger, a pen or the mouse draws them, two fingers scroll and zoom
+
+    /** While it's set, dragging marks an area of a page: from a corner to the other one, in millimeters. */
+    var onAreaPicked: ((page: Int, x1: Double, y1: Double, x2: Double, y2: Double) -> Unit)? = null
+        set(value) {
+            field = value
+            pickedFrom = null
+            pickedTo = null
+            invalidate()
+        }
+    private var pickedFrom: PagePoint? = null
+    private var pickedTo: PagePoint? = null
+    private val pickedFill = Paint().apply { color = 0x66000000 }
+    private val pickedLine = Paint().apply {
+        color = 0xFFD92626.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = 2 * density
+    }
+
+    private fun handleAreaPicking(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pickedFrom = toPage(event.x, event.y)
+                pickedTo = pickedFrom
+                // For the second finger, which may come
+                handleScrolling(event)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                pickedFrom = null
+                handleScrolling(event)
+            }
+            MotionEvent.ACTION_MOVE -> pickedFrom.let { from -> if (from == null) handleScrolling(event) else pickedTo = onPage(from.page, event.x, event.y) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val from = pickedFrom
+                if (from == null) handleScrolling(event) else {
+                    cancelGestures(event)
+                    val to = onPage(from.page, event.x, event.y)
+                    // Not a tap
+                    if (event.actionMasked == MotionEvent.ACTION_UP && min(abs(to.xMm - from.xMm), abs(to.yMm - from.yMm)) >= SMALLEST_AREA_MM) {
+                        onAreaPicked?.invoke(from.page, from.xMm, from.yMm, to.xMm, to.yMm)
+                    }
+                }
+                pickedFrom = null
+            }
+            else -> if (pickedFrom == null) handleScrolling(event)
+        }
+        invalidate()
+        return true
+    }
+
+    // The nearest place of a page
+    private fun onPage(page: Int, x: Float, y: Float): PagePoint {
+        val scale = scale(page)
+        val size = pageSizes[page]
+        return PagePoint(page, ((x - pageLeft()) / scale).coerceIn(0.0, size.widthMm), ((y - pageTop(page)) / scale).coerceIn(0.0, size.heightMm))
+    }
+
+    private fun drawPickedArea(canvas: Canvas) {
+        val from = pickedFrom ?: return
+        val to = pickedTo ?: return
+        val left = screenX(from.page, min(from.xMm, to.xMm))
+        val top = screenY(from.page, min(from.yMm, to.yMm))
+        val right = screenX(from.page, max(from.xMm, to.xMm))
+        val bottom = screenY(from.page, max(from.yMm, to.yMm))
+        canvas.drawRect(left, top, right, bottom, pickedFill)
+        canvas.drawRect(left, top, right, bottom, pickedLine)
     }
 
     private fun handleScrolling(event: MotionEvent) {
@@ -1914,6 +1985,7 @@ class DocumentView @JvmOverloads constructor(
         drawEditorState(canvas)
         pinchFactor?.let { drawTextScaleHint(canvas, pinchedTextScale(it)) }
         guide?.let { drawGuide(canvas, it) }
+        drawPickedArea(canvas)
         onMoved?.invoke()
         placePill()
     }
@@ -2097,6 +2169,8 @@ class DocumentView @JvmOverloads constructor(
     private fun pageCacheBytes(): Int = min(64L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 6).toInt()
 
     private companion object {
+        // Smaller ones were a tap
+        const val SMALLEST_AREA_MM = 1.0
         const val MIN_TEXT_SCALE = 0.5
         const val MAX_TEXT_SCALE = 3.0
         // Where goToPage puts a place

@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 
 internal class NativeEditorDocument(private var handle: Long) : EditorDocument {
 
+    override var forgetDeleted: ((String) -> Boolean)? = null
+
     override val pageCount: Int
         get() = NativeEngine.nativeGetPageCount(handle)
 

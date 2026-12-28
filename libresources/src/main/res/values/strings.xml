@@ -1361,6 +1361,7 @@
         <item>sparklines trend mini charts</item>
         <item>formula help fx vlookup if</item>
         <item>voice microphone speak speech talk write</item>
+        <item>redact censor hide delete private confidential black out</item>
     </string-array>
     <string name="editors_command">Search for a function</string>
     <string name="editors_command_hint">What do you want to do?</string>
@@ -1674,4 +1675,22 @@
     <string name="editors_dictate_failed">The dictation stopped. Try again.</string>
     <string name="editors_dictate_denied">Dictating needs the microphone. You can allow it in the app\'s settings of the phone.</string>
     <string name="editors_dictate_unavailable">This phone can\'t turn speech into text without the Internet, and Androffice doesn\'t send your voice anywhere. The microphone of your keyboard can type for you.</string>
+    <string name="editors_redact">Black out data</string>
+    <string name="editors_redact_short">Black out</string>
+    <string name="editors_redact_hint">Drag over what nobody should see.</string>
+    <string name="editors_redact_text">Find a text and mark it</string>
+    <string name="editors_redact_text_hint">A name or a number, on all pages</string>
+    <string name="editors_redact_mark">Mark</string>
+    <string name="editors_redact_not_found">No page has that text. On scanned pages, mark it with your finger.</string>
+    <string name="editors_redact_apply">Black out</string>
+    <string name="editors_redact_discard">Remove the marks</string>
+    <string name="editors_redact_question">Black out what is marked?</string>
+    <string name="editors_redact_explained">The text and the parts of pictures under the marks are deleted, not only covered: once you save, nobody can recover them from the PDF. The versions you saved before stay in this app.</string>
+    <string name="editors_redact_pending">What is marked can still be read. Black it out now?</string>
+    <string name="editors_redact_done">Done. Save the PDF, or send a copy.</string>
+    <string name="editors_redact_unsaved">It wasn\'t saved: what you blacked out would still be in the file. Try again.</string>
+    <plurals name="editors_redact_marks">
+        <item quantity="one">%d mark. It can still be read until you black it out.</item>
+        <item quantity="other">%d marks. They can still be read until you black them out.</item>
+    </plurals>
 </resources>

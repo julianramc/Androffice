@@ -20,13 +20,29 @@ interface EditorDocument : PagedDocument {
     fun save(path: String, extension: String): Int
 
     /**
+     * PDFs with something redacted: saving adds to the file, and what was deleted would still be in
+     * it. Writes the file at the path again without it; false if it couldn't, and then nothing is
+     * saved (see [saveClean]).
+     */
+    var forgetDeleted: ((path: String) -> Boolean)?
+
+    /** [save], or [NOT_FORGOTTEN] if what was redacted would stay in the file: none is left then. */
+    fun saveClean(path: String, extension: String): Int {
+        val error = save(path, extension)
+        if (error != 0 || !isPdf || execute("String(eoEngine.isRedacted())") != "true") return error
+        if (forgetDeleted?.invoke(path) == true) return 0
+        java.io.File(path).delete()
+        return NOT_FORGOTTEN
+    }
+
+    /**
      * As [save], for a copy (to share, to print, in another format, a draft): the document still
      * counts as modified if it was.
      */
     fun saveCopy(path: String, extension: String): Int {
         execute("eoEngine.savesCopy = true")
         try {
-            return save(path, extension)
+            return saveClean(path, extension)
         } finally {
             execute("eoEngine.savesCopy = false")
         }
@@ -768,6 +784,18 @@ interface EditorDocument : PagedDocument {
     }
 
     /** Marks up the selected text, in the color as "RRGGBB". */
+    /** Marks what to redact: the selected text, an area of a page (millimeters), or a text wherever it is. */
+    fun redactSelection(): EditorState = command("eoEngine.redactSelection()")
+
+    fun redactArea(page: Int, x1: Double, y1: Double, x2: Double, y2: Double): EditorState = command("eoEngine.redactArea($page, $x1, $y1, $x2, $y2)")
+
+    fun redactText(text: String): EditorState = command("eoEngine.redactText(${JSONObject.quote(text)}, false, false)")
+
+    fun clearRedactions(): EditorState = command("eoEngine.clearRedactions()")
+
+    /** Deletes what is under the marks from the pages, which stay black there. */
+    fun applyRedactions(): EditorState = command("eoEngine.applyRedactions()")
+
     fun markup(kind: PdfMarkupKind, color: String): EditorState =
         command("eoEngine.markup(${JSONObject.quote(kind.value)}, ${JSONObject.quote(color)})")
 
@@ -1404,3 +1432,6 @@ enum class ShapeTextDirection(val value: Int) { HORIZONTAL(1), ROTATED_DOWN(3), 
 const val VERTICAL_TEXT_ANGLE = 255
 
 enum class TouchAction(val value: Int) { DOWN(0), MOVE(1), UP(2) }
+
+/** What was redacted couldn't be taken out of the file, so it wasn't saved ([EditorDocument.saveClean]). */
+const val NOT_FORGOTTEN = -20

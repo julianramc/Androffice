@@ -1339,6 +1339,7 @@
         <item>minigráficos tendencia</item>
         <item>ayuda fórmula fx buscarv si</item>
         <item>voz micrófono hablar escribir hablando</item>
+        <item>censurar ocultar borrar privado confidencial cédula tapar redactar</item>
     </string-array>
     <string name="editors_command">Buscar una función</string>
     <string name="editors_command_hint">¿Qué quieres hacer?</string>
@@ -1652,4 +1653,23 @@
     <string name="editors_dictate_failed">El dictado se detuvo. Inténtalo de nuevo.</string>
     <string name="editors_dictate_denied">Para dictar se necesita el micrófono. Puedes permitirlo en los ajustes de la app en el teléfono.</string>
     <string name="editors_dictate_unavailable">Este teléfono no puede pasar la voz a texto sin internet, y Androffice no envía tu voz a ninguna parte. El micrófono de tu teclado puede escribir por ti.</string>
+    <string name="editors_redact">Tachar datos</string>
+    <string name="editors_redact_short">Tachar</string>
+    <string name="editors_redact_hint">Arrastra sobre lo que nadie debe ver.</string>
+    <string name="editors_redact_text">Buscar un texto y marcarlo</string>
+    <string name="editors_redact_text_hint">Un nombre o un número, en todas las páginas</string>
+    <string name="editors_redact_mark">Marcar</string>
+    <string name="editors_redact_not_found">Ninguna página tiene ese texto. En páginas escaneadas, márcalo con el dedo.</string>
+    <string name="editors_redact_apply">Tachar</string>
+    <string name="editors_redact_discard">Quitar las marcas</string>
+    <string name="editors_redact_question">¿Tachar lo marcado?</string>
+    <string name="editors_redact_explained">El texto y las partes de imágenes bajo las marcas se borran, no solo se tapan: cuando guardes, nadie podrá recuperarlos del PDF. Las versiones que guardaste antes siguen en esta app.</string>
+    <string name="editors_redact_pending">Lo marcado todavía se puede leer. ¿Lo tacho ahora?</string>
+    <string name="editors_redact_done">Listo. Guarda el PDF o envía una copia.</string>
+    <string name="editors_redact_unsaved">No se guardó: lo que tachaste seguiría en el archivo. Inténtalo de nuevo.</string>
+    <plurals name="editors_redact_marks">
+        <item quantity="one">%d marca. Todavía se lee hasta que la taches.</item>
+        <item quantity="many">%d marcas. Todavía se leen hasta que las taches.</item>
+        <item quantity="other">%d marcas. Todavía se leen hasta que las taches.</item>
+    </plurals>
 </resources>

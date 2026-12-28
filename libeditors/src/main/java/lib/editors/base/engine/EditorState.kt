@@ -563,7 +563,8 @@ enum class PdfMarkupKind(val value: String) { HIGHLIGHT("highlight"), UNDERLINE(
  * its sdkjs type, null for none); text of the page is selected ([textSelected], to mark it up);
  * a text box or text in it is ([textBox], formatted as in presentations); the text of the current
  * page can be made editable ([canEditPage], [EditorDocument.editPage]); pictures, shapes or text
- * boxes are selected ([drawing]: filled, outlined and arranged as in the other editors).
+ * boxes are selected ([drawing]: filled, outlined and arranged as in the other editors);
+ * [redactions]: how many marks are waiting to be applied.
  */
 data class PdfState(
     val ink: Boolean,
@@ -571,7 +572,8 @@ data class PdfState(
     val textSelected: Boolean,
     val textBox: Boolean = false,
     val canEditPage: Boolean = false,
-    val drawing: Boolean = false
+    val drawing: Boolean = false,
+    val redactions: Int = 0
 )
 
 /** A place in the document to show: a link or an entry of the contents was followed. */
@@ -689,7 +691,7 @@ class EditorState(
                 coEditing = root.optJSONObject("coEditing")?.let { parseCoEditing(it) },
                 pdf = root.optJSONObject("pdf")?.let {
                     PdfState(it.optBoolean("ink"), it.optJSONObject("annotation")?.optInt("type"), it.optBoolean("textSelected"), it.optBoolean("textBox"),
-                        it.optBoolean("canEditPage"), it.optBoolean("drawing"))
+                        it.optBoolean("canEditPage"), it.optBoolean("drawing"), it.optInt("redactions"))
                 },
                 navigate = root.optJSONObject("navigate")?.let { Place(it.optInt("page"), it.optDouble("y")) },
                 shownComments = root.optJSONArray("shownComments")?.let { ids -> (0 until ids.length()).map { ids.getString(it) } }.orEmpty(),
