@@ -1,0 +1,5 @@
+build/tests/ui/wide-screens.sh
+build/tests/ui/docs-ribbon.sh
+build/tests/ui/app-look.sh
+build/tests/ui/app-screens.sh
+build/tests/ui/docs-tables.sh
