@@ -615,6 +615,65 @@ window["eoCells"] = function (engine, api, shared) {
 			return name === "TRUE" && words["t"] || name === "FALSE" && words["f"] || word;
 		});
 	};
+	// A formula as files have it (English names, commas between arguments, decimal points), as the region types it
+	engine["typedFormula"] = function (text) {
+		var signs = AscCommon.FormulaSeparators, decimal = AscCommon.g_oDefaultCultureInfo.NumberDecimalSeparator, lists = 0;
+		var parts = /"(?:[^"]|"")*(?:"|$)|'(?:[^']|'')*'|\[[^\]]*\]|\$?[A-Za-z\u00C0-\u024F_][A-Za-z0-9\u00C0-\u024F_.$]*|\d*\.\d+|[{},;]/g;
+		return engine["localFormula"](text).replace(parts, function (part) {
+			switch (part) {
+				case "{": lists++; return part;
+				case "}": lists--; return part;
+				case ",": return lists > 0 ? signs.arrayColSeparator : signs.functionArgumentSeparator;
+				case ";": return lists > 0 ? signs.arrayRowSeparator : signs.functionArgumentSeparator;
+			}
+			return /^\d*\.\d+$/.test(part) ? part.replace(".", decimal) : part;
+		});
+	};
+	// What a formula in the active cell can be about: {cell: "F2", sheet, formula: its formula as in
+	// files or "", range: "B2:E40" or "", header: whether its first row has titles, columns:
+	// [{letter, title, samples: [text]}]}. The range: the cells around it, or the nearest ones on
+	// its left or above
+	engine["formulaContext"] = function () {
+		var ws = model(), active = activeCell(), letter = function (col) { return AscCommon.g_oCellAddressUtils.colnumToColstr(col + 1); };
+		function cellAt(row, col) { return ws.getRange3(row, col, row, col); }
+		function isFilled(row, col) { return !cellAt(row, col).isNullText(); }
+		function around(row, col) { return ws.autoFilters.expandRange(new Asc.Range(col, row, col, row), true); }
+		var range = around(active.row, active.col), i;
+		if (range.isOneCell()) {
+			range = null;
+			for (i = active.col - 1; i >= Math.max(0, active.col - 30) && !range; i--)
+				range = isFilled(active.row, i) ? around(active.row, i) : null;
+			for (i = active.row - 1; i >= Math.max(0, active.row - 200) && !range; i--)
+				range = isFilled(i, active.col) ? around(i, active.col) : null;
+		}
+		var result = {
+			"cell": letter(active.col) + (active.row + 1), "sheet": ws.getName(), "range": "", "header": false, "columns": [],
+			"formula": cellAt(active.row, active.col).isFormula() ? "=" + cellAt(active.row, active.col).getFormula() : ""
+		};
+		if (!range || range.isOneCell() && range.c1 === active.col && range.r1 === active.row)
+			return JSON.stringify(result);
+		result["range"] = letter(range.c1) + (range.r1 + 1) + ":" + letter(range.c2) + (range.r2 + 1);
+		// Titles are texts over something else
+		var texts = 0, filled = 0, col, row;
+		for (col = range.c1; col <= Math.min(range.c2, range.c1 + 25); col++) {
+			if (!isFilled(range.r1, col))
+				continue;
+			filled++;
+			if (cellAt(range.r1, col).getType() === AscCommon.CellValueType.String)
+				texts++;
+		}
+		result["header"] = range.r2 > range.r1 && filled > 0 && texts === filled;
+		for (col = range.c1; col <= Math.min(range.c2, range.c1 + 25); col++) {
+			var samples = [];
+			for (row = range.r1 + (result["header"] ? 1 : 0); row <= Math.min(range.r2, range.r1 + 30) && samples.length < 3; row++) {
+				var text = isFilled(row, col) && !(row === active.row && col === active.col) ? cellAt(row, col).getValueWithFormat() : "";
+				if (text && samples.indexOf(text) < 0)
+					samples.push(text.slice(0, 40));
+			}
+			result["columns"].push({ "letter": letter(col), "title": result["header"] ? cellAt(range.r1, col).getValueWithFormat().slice(0, 60) : "", "samples": samples });
+		}
+		return JSON.stringify(result);
+	};
 	// The functions by their groups: [{group: sdkjs' name, functions: [{name, english}]}]
 	engine["getFunctionGroups"] = function () {
 		return JSON.stringify(api.asc_getFormulasInfo().map(function (group) {

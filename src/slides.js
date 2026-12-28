@@ -90,6 +90,66 @@ window["eoSlides"] = function (engine, api, presentation, shared) {
 	};
 
 	// ---------------------------------------------------------------------------------
+	// Slides from an outline
+
+	function write(shape, points) {
+		var content = shape.getDocContent();
+		if (!content)
+			return;
+		content.ClearContent(true);
+		points.forEach(function (point, index) {
+			var paragraph = index === 0 ? content.Content[0] : new AscWord.Paragraph(content, true);
+			if (index > 0)
+				content.Internal_Content_Add(content.Content.length, paragraph);
+			if (point["level"])
+				paragraph.Set_PresentationLevel(point["level"]);
+			var run = new AscWord.Run(paragraph, false);
+			run.AddText(point["text"]);
+			paragraph.AddToContent(0, run);
+		});
+	}
+	function placeholder(slide, types) {
+		return slide.cSld.spTree.filter(function (shape) {
+			return shape.isPlaceholder && shape.isPlaceholder() && types.indexOf(shape.getPlaceholderType()) >= 0 && shape.getDocContent;
+		})[0];
+	}
+	var TITLES = [AscFormat.phType_title, AscFormat.phType_ctrTitle];
+	// An object's place takes text too; those of old files have no type
+	var BODIES = [AscFormat.phType_body, AscFormat.phType_obj, null, undefined];
+
+	// outline: {title, slides: [{title, points: [{text, level}]}]}, after the current slide. A new
+	// presentation's empty first slide gets the title
+	engine["addOutline"] = function (outline) {
+		var layouts = presentation.GetAllLayouts(), master = current() ? current().Layout.Master : null, index = -1;
+		layouts.forEach(function (layout, i) {
+			if (layout.type === AscFormat.nSldLtTObj && (index < 0 || layout.Master === master && layouts[index].Master !== master))
+				index = i;
+		});
+		if (index < 0)
+			layouts.forEach(function (layout, i) { if (index < 0 && placeholder(layout, TITLES) && placeholder(layout, BODIES)) index = i; });
+		if (index < 0 || !outline["slides"].length || presentation.IsMasterMode())
+			return;
+		presentation.StartAction(AscDFH.historydescription_Presentation_AddNextSlide);
+		var first = presentation.Slides.length === 1 ? placeholder(current(), TITLES) : null;
+		if (first && !String(first.getDocContent().GetText()).trim())
+			write(first, [{ "text": outline["title"], "level": 0 }]);
+		// Each goes right after the current one, so the last goes first
+		outline["slides"].slice().reverse().forEach(function (one) {
+			presentation.addNextSlideAction(index);
+			var slide = presentation.Slides[presentation.CurPage + 1], title = placeholder(slide, TITLES), body = placeholder(slide, BODIES);
+			if (title)
+				write(title, [{ "text": one["title"], "level": 0 }]);
+			if (body && one["points"].length)
+				write(body, one["points"]);
+		});
+		presentation.Recalculate();
+		api.WordControl.GoToPage(presentation.CurPage + 1);
+		presentation.Document_UpdateInterfaceState();
+		presentation.FinalizeAction();
+		shared.changed();
+	};
+
+	// ---------------------------------------------------------------------------------
 	// Playing. A moment lasts STEP ms; what goes on after MOST (repeated until the next click) stops there
 
 	var STEP = 40, MOST = 12000, MOST_CLICKS = 200;

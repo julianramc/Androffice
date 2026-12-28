@@ -52,6 +52,13 @@ t.run("a region", function () {
 		return group.functions.some(function (one) { return one.name === "SUMA" && one.english === "SUM"; });
 	}));
 });
+t.run("a formula as files have it", function () {
+	t.eq("in the region's way", eoEngine.typedFormula("=IF(B1>1.5,\"a,b 1.5\",SUM({1,2;3,4},'a,b'!C1,.5))"),
+		"=SI(B1>1,5;\"a,b 1.5\";SUMA({1\\2;3\\4};'a,b'!C1;,5))");
+	put(1, 7, eoEngine.typedFormula("=ROUND(SUM(B1,2.25)*10,0)/10"));
+	t.eq("it counts", cell(1, 7).getNumberValue(), 3.8);
+	eoEngine.clearCells();
+});
 t.run("limits, formats and conditions in the region's way", function () {
 	eoEngine.selectCells(4, 0, 4, 0);
 	eoEngine.setLimits({ type: "custom", value1: "=SUMA(E1;0,5)>5" });
