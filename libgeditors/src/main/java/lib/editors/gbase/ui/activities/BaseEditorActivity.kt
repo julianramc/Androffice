@@ -3782,8 +3782,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 .putExtra(EXTRA_REOPEN_SAVED, documentSaved)
                 .putParcelableArrayListExtra(EXTRA_REOPEN_COPIES, ArrayList(savedCopies))
                 .putExtra(EXTRA_REOPEN_EDITING, editing)
-            // The app starts editors single-top, which would hand this one the intent instead
-            restart.flags = (intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP.inv()) or Intent.FLAG_ACTIVITY_FORWARD_RESULT
+            // How this one was started would hand it the intent instead (single-top: the app; a new
+            // task: other apps and shortcuts), and then it closes: only what lets it read the file
+            restart.flags = (intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)) or
+                Intent.FLAG_ACTIVITY_FORWARD_RESULT
             startActivity(restart)
             finish()
             @Suppress("DEPRECATION")
