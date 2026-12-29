@@ -1,0 +1,9 @@
+build/tests/ui/docs-emoji.sh
+build/tests/ui/app-crash-report.sh
+build/tests/ui/cells-spanish.sh
+build/tests/ui/pdf-edit-wait.sh
+build/tests/ui/app-screens.sh
+build/tests/ui/cells-keyboard.sh
+build/tests/ui/pdf-edit-text.sh
+build/tests/ui/docs-typing.sh
+build/tests/ui/cells-formulas.sh
