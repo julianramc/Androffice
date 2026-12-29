@@ -1,0 +1,5 @@
+build/tests/ui/pdf-edit-wait.sh
+build/tests/ui/cells-formulas.sh
+build/tests/ui/docs-typing.sh
+build/tests/ui/wide-screens.sh
+build/tests/ui/cells-spanish.sh
