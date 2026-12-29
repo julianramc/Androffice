@@ -5,7 +5,8 @@ launch() {
     adb shell am force-stop $PACKAGE
     adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
     sleep 8
-    [ -n "$(center 'text="Skip"')" ] && tap_text "Skip" && sleep 2
+    # What it tells the first time
+    for skip in Skip Saltar; do [ -n "$(center "text=\"$skip\"")" ] && tap_text "$skip" && sleep 2; done
 }
 # With another language than the last time, the app asks first which one to go on with: the answer given
 answer_language() {
