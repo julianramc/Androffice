@@ -18,7 +18,8 @@ expect 'text="On tap"'
 tap_text "Left"
 sleep 1
 shot slides-show-settings
-adb shell input keyevent BACK
+# To the list of the slide's: the phone's back closes the panel
+tap_desc "Back"
 sleep 2
 expect 'content-desc="1, Fly in'
 adb shell input keyevent BACK
