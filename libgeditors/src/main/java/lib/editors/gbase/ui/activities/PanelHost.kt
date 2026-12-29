@@ -60,6 +60,9 @@ internal class PanelHost(private val context: Context, private val sidePane: Vie
     // Of the panels over the document
     private val heights = PanelHeights()
 
+    /** A panel is about to open beside the document, which leaves no room for other things there. */
+    var onSide: () -> Unit = {}
+
     private val isSide get() = sidePane != null && context.resources.getBoolean(R.bool.editor_side_panels)
     private val density = context.resources.displayMetrics.density
 
@@ -361,6 +364,7 @@ internal class PanelHost(private val context: Context, private val sidePane: Vie
     }
 
     private fun showSide(title: String, content: View, onBack: (() -> Unit)?, onDismiss: () -> Unit): Panel {
+        onSide()
         val pane = sidePane!!
         lateinit var panel: Panel
         panel = object : Panel {

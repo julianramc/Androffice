@@ -140,6 +140,8 @@ class SheetState(
         const val OVER_CELLS = 5
         /** [EditorDocument.setLimits]: a value of a typed list has a comma, which separates them in files. */
         const val COMMA_IN_LIST = 6
+        /** The sheet is protected and this cell isn't one of those to write in (Asc.c_oAscError.ID.ChangeOnProtectedSheet). */
+        const val PROTECTED = 1030
     }
 }
 

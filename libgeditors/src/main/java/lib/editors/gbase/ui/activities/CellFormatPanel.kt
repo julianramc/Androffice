@@ -223,7 +223,7 @@ internal class CellFormatPanel(
             Triple(Resources.drawable.ic_editor_border_none, Resources.string.editors_cells_borders_none, "none")
         )
         // EditorDocument.setTextAngle's angles, as web-apps orders them
-        private val TEXT_ANGLES = listOf(
+        val TEXT_ANGLES = listOf(
             Resources.string.editors_text_horizontal to 0,
             Resources.string.editors_text_angle_up to 45,
             Resources.string.editors_text_angle_down to -45,
@@ -232,7 +232,7 @@ internal class CellFormatPanel(
             Resources.string.editors_text_rotate_down to -90
         )
         // Asc.c_oAscVAlign
-        private val VERTICAL_ALIGNS = listOf(
+        val VERTICAL_ALIGNS = listOf(
             Triple(Resources.drawable.ic_editor_valign_top, Resources.string.editors_cells_align_top, 4),
             Triple(Resources.drawable.ic_editor_valign_middle, Resources.string.editors_cells_align_middle, 1),
             Triple(Resources.drawable.ic_editor_valign_bottom, Resources.string.editors_cells_align_bottom, 0)

@@ -22,6 +22,11 @@ internal class FunctionsPanel(
     private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private var group: String? = RECENT_GROUP
 
+    /** The next time it opens at the [group] of sdkjs' names of them. */
+    fun showGroup(group: String) {
+        this.group = group
+    }
+
     /**
      * [separator] of arguments; [english] whether the names are, null if there are no others;
      * [onChoose] with the name to type. [onDismiss] whether one was chosen or not.

@@ -100,9 +100,15 @@ internal class EditingToolsUi(
         item(menu, Resources.string.editors_link_insert, Resources.drawable.ic_editor_link) { showLink() }
         if (kind != Kind.SPREADSHEET) item(menu, Resources.string.editors_equation, Resources.drawable.ic_editor_equation) { showEquation() }
         item(menu, Resources.string.editors_symbol, Resources.drawable.ic_editor_symbol) { showSymbols() }
-        item(menu, Resources.string.editors_insert_date, Resources.drawable.ic_editor_date) { type(DateFormat.getDateInstance(DateFormat.LONG).format(Date())) }
+        item(menu, Resources.string.editors_insert_date, Resources.drawable.ic_editor_date) { insertDate() }
         if (kind == Kind.DOCUMENT) item(menu, Resources.string.editors_caption, Resources.drawable.ic_editor_footnote) { showCaption() }
     }
+
+    /** Today's date as text. */
+    fun insertDate() = type(DateFormat.getDateInstance(DateFormat.LONG).format(Date()))
+
+    /** The brush paints what is selected next. */
+    val isPainting get() = painting != Brush.OFF
 
     /** In the menu of selected text or cells. */
     fun selectionActions(): List<Pair<String, () -> Unit>> = listOf(
@@ -197,7 +203,7 @@ internal class EditingToolsUi(
     fun showEquation() = read({ equation(linear = true) }) { equationUi.show(it) }
 
     // Stays open for several; the ones used last first
-    private fun showSymbols() {
+    fun showSymbols() {
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPaddingRelative(dp(8), 0, dp(8), dp(16))
@@ -250,7 +256,7 @@ internal class EditingToolsUi(
     // ---------------------------------------------------------------------------------
     // Captions of pictures and tables
 
-    private fun showCaption() {
+    fun showCaption() {
         val labels = listOf(Resources.string.editors_caption_figure, Resources.string.editors_caption_table, Resources.string.editors_caption_equation)
         var chosen = 0
         val text = field("", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
@@ -306,7 +312,7 @@ internal class EditingToolsUi(
     /** The next case of the selected text: lower, upper, each word. */
     fun toggleCase() = edit { changeCase(TextCase.TOGGLE) }
 
-    private fun showCase() {
+    fun showCase() {
         val cases = listOf(
             Resources.string.editors_case_sentence to TextCase.SENTENCE, Resources.string.editors_case_lower to TextCase.LOWER,
             Resources.string.editors_case_upper to TextCase.UPPER, Resources.string.editors_case_words to TextCase.EACH_WORD

@@ -114,8 +114,8 @@ internal class DocumentUi(
             }
         }
         if (!mobileView) menu.addSubMenu(Menu.NONE, Menu.NONE, INSERT_ORDER, Resources.string.editors_doc_header_footer).setIcon(Resources.drawable.ic_editor_page_number).let { sub ->
-            item(sub, Resources.string.editors_doc_edit_header) { type { editHeaderFooter(documentView.visiblePage(), footer = false) } }
-            item(sub, Resources.string.editors_doc_edit_footer) { type { editHeaderFooter(documentView.visiblePage(), footer = true) } }
+            item(sub, Resources.string.editors_doc_edit_header) { editHeader() }
+            item(sub, Resources.string.editors_doc_edit_footer) { editFooter() }
             item(sub, Resources.string.editors_doc_page_number_footer) { edit { insertPageNumber(2, 2) } }
             item(sub, Resources.string.editors_doc_page_number_header) { edit { insertPageNumber(1, 0) } }
             item(sub, Resources.string.editors_doc_page_number_here) { edit { insertPageNumber(-1, 0) } }
@@ -125,10 +125,10 @@ internal class DocumentUi(
             menu.addSubMenu(Menu.NONE, Menu.NONE, INSERT_ORDER, if (endnote) Resources.string.editors_doc_endnote else Resources.string.editors_doc_footnote)
                 .setIcon(Resources.drawable.ic_editor_footnote).let { sub ->
                     item(sub, if (endnote) Resources.string.editors_notes_insert_endnote else Resources.string.editors_notes_insert_footnote) {
-                        type { addNote(endnote) }
+                        addNote(endnote)
                     }
                     item(sub, if (endnote) Resources.string.editors_notes_endnote_settings else Resources.string.editors_notes_footnote_settings) {
-                        notesPanel.show(endnote)
+                        showNoteSettings(endnote)
                     }
                 }
         }
@@ -145,7 +145,7 @@ internal class DocumentUi(
 
     fun addPageSetup(menu: Menu) {
         if (!mobileView) item(menu, Resources.string.editors_doc_page_setup, Resources.drawable.ic_editor_page_setup) { showPageSetup() }
-        item(menu, Resources.string.editors_page_look, Resources.drawable.ic_editor_palette) { pageLookPanel.show() }
+        item(menu, Resources.string.editors_page_look, Resources.drawable.ic_editor_palette) { showPageLook() }
     }
 
     fun addStatistics(menu: Menu) {
@@ -180,6 +180,16 @@ internal class DocumentUi(
     // An item that does its action itself, whichever menu it is in
     private fun item(parent: Menu, label: Int, icon: Int? = null, action: () -> Unit): MenuItem = parent.item(context.getString(label), icon, action = action)
 
+    fun showPageLook() = pageLookPanel.show()
+
+    fun showNoteSettings(endnote: Boolean) = notesPanel.show(endnote)
+
+    fun addNote(endnote: Boolean) = type { addNote(endnote) }
+
+    fun editHeader() = type { editHeaderFooter(documentView.visiblePage(), footer = false) }
+
+    fun editFooter() = type { editHeaderFooter(documentView.visiblePage(), footer = true) }
+
     // A command that moves the cursor somewhere to type: a header, footer or note
     private fun type(command: EditorDocument.() -> EditorState) {
         edit(command)
@@ -189,7 +199,7 @@ internal class DocumentUi(
     // ---------------------------------------------------------------------------------
     // Dialogs
 
-    private fun showPageSetup() = read({ pageSetup() }) { PageSetupPanel(it).show() }
+    fun showPageSetup() = read({ pageSetup() }) { PageSetupPanel(it).show() }
 
     /** Orientation, size, margins and columns, each applied as it is chosen (as the format panel's). */
     private inner class PageSetupPanel(private var setup: PageSetup) : PanelBuilder<PageSetup>(context) {
@@ -246,7 +256,7 @@ internal class DocumentUi(
     }
 
     // A name for the place at the cursor, and the places that have one
-    private fun showBookmarks() = read({ bookmarks() }) { BookmarksPanel(it).show() }
+    fun showBookmarks() = read({ bookmarks() }) { BookmarksPanel(it).show() }
 
     private inner class BookmarksPanel(private val names: List<String>) : PanelBuilder<String>(context) {
 
@@ -292,7 +302,7 @@ internal class DocumentUi(
         }
     }
 
-    private fun askPage() {
+    fun askPage() {
         val input = EditText(context).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setText((documentView.visiblePage() + 1).toString())
@@ -312,7 +322,7 @@ internal class DocumentUi(
     }
 
     // The counts, a row each
-    private fun showStatistics() = read({ statistics() }) { statistics ->
+    fun showStatistics() = read({ statistics() }) { statistics ->
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPaddingRelative(dp(16), 0, dp(16), dp(24))
@@ -395,7 +405,7 @@ internal class DocumentUi(
         })
     }
 
-    private companion object {
+    companion object {
         // After the drawings and the tools
         const val INSERT_ORDER = 20
         // All four margins, in mm

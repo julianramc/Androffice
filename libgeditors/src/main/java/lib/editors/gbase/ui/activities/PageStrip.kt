@@ -28,7 +28,7 @@ import lib.editors.resources.R as Resources
 internal class PageStrip(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val pages: List<PageSize>,
+    pages: List<PageSize>,
     /** The page at the given size in pixels. */
     private val render: suspend (page: Int, width: Int, height: Int) -> Bitmap?,
     private val onPage: (Int) -> Unit,
@@ -60,6 +60,23 @@ internal class PageStrip(
     }
 
     init {
+        show(pages)
+    }
+
+    /** The document's pages changed: other ones, or others in number, order or size. */
+    fun update(pages: List<PageSize>) {
+        renderJob?.cancel()
+        renderJob = null
+        rendered.clear()
+        thumbnails.removeAllViews()
+        show(pages)
+        val page = current
+        current = -1
+        setCurrent(page.coerceAtMost(pages.lastIndex))
+        if (view.isVisible) view.post { renderVisible() }
+    }
+
+    private fun show(pages: List<PageSize>) {
         pages.forEachIndexed { index, size ->
             // Next to each other: all as high; below each other: all as wide
             val width = if (vertical) thumbnailWidth else (thumbnailHeight * size.widthMm / size.heightMm).toInt().coerceAtLeast(dp(24))

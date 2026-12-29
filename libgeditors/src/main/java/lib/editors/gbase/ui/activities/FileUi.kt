@@ -81,26 +81,39 @@ internal class FileUi(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setForceShowIcon(true)
     }.show()
 
-    /** Puts what can be done with the file in a [menu]. */
-    fun fillMenu(menu: Menu) {
-        val isPdf = formats.first() == "pdf"
+    private val isPdf get() = formats.first() == "pdf"
+
+    /** What can be done with the file: names, pictures and what they do. */
+    fun actions(): List<Triple<Int, Int, () -> Unit>> {
         // XPS and DjVu files have no document that could be converted
         val converts = !isPdf && document() != null
-        val unlock = unlock()
-        val actions = listOfNotNull<Triple<Int, Int, () -> Unit>>(
+        return listOfNotNull(
             Triple(Resources.string.editors_file_save_as, Resources.drawable.ic_editor_download) { saveAs() },
             Triple(Resources.string.editors_file_template, Resources.drawable.ic_editor_template) { saveAsTemplate() }
                 .takeIf { converts && formats.any { it in OFFICE_FORMATS } },
             Triple(Resources.string.editors_file_export_pdf, Resources.drawable.ic_editor_download) { saveCopy(baseName(), "pdf") }.takeIf { converts },
             Triple(Resources.string.editors_file_print, Resources.drawable.ic_editor_print) { print() }.takeIf { converts || isPdf },
-            unlock?.let { Triple(Resources.string.editors_password_remove, Resources.drawable.ic_editor_lock_open) { export("pdf", it) } },
+            unlockCopy?.let { Triple(Resources.string.editors_password_remove, Resources.drawable.ic_editor_lock_open, it) },
             Triple(Resources.string.editors_file_share, Resources.drawable.ic_editor_export) { share() },
             Triple(Resources.string.editors_file_share_pdf, Resources.drawable.ic_editor_export) { share("pdf") }.takeIf { converts },
-            Triple(Resources.string.editors_file_share_clean, Resources.drawable.ic_editor_clean) { shareClean() }
-                .takeIf { unlock == null && if (isPdf) cleanPdf != null else converts && formats.any { it in OFFICE_FORMATS } }
+            cleanCopy?.let { Triple(Resources.string.editors_file_share_clean, Resources.drawable.ic_editor_clean, it) }
         )
+    }
+
+    /** A copy without its password, in the app's tool; null for files without one. */
+    val unlockCopy: (() -> Unit)? get() = unlock()?.let { unlock -> { export("pdf", unlock) } }
+
+    /** Shares a copy without what tells who made it; null where that can't be taken out. */
+    val cleanCopy: (() -> Unit)?
+        get() {
+            val can = unlock() == null && if (isPdf) cleanPdf != null else document() != null && formats.any { it in OFFICE_FORMATS }
+            return if (can) ({ shareClean() }) else null
+        }
+
+    /** Puts what can be done with the file in a [menu]. */
+    fun fillMenu(menu: Menu) {
         moreItems(menu)
-        actions.forEach { (label, icon, action) -> menu.item(activity.getString(label), icon, FILE_ORDER) { action() } }
+        actions().forEach { (label, icon, action) -> menu.item(activity.getString(label), icon, FILE_ORDER) { action() } }
         spellCheck()?.let { on ->
             menu.item(activity.getString(Resources.string.editors_spell_check), Resources.drawable.ic_editor_spellcheck, FILE_ORDER) { setSpellCheck(!on) }.checked(on)
             menu.item(activity.getString(Resources.string.editors_document_language), Resources.drawable.ic_editor_language, FILE_ORDER) { chooseDocumentLanguage() }
@@ -178,7 +191,7 @@ internal class FileUi(
     }
 
     // The document with its edits in the format, in the cache; then onFile on the main thread
-    private fun export(format: String, onFile: (File) -> Unit) = whenComplete {
+    fun export(format: String, onFile: (File) -> Unit) = whenComplete {
         val original = unchangedFile()?.takeIf { it.extension.equals(format, ignoreCase = true) }
         val document = document()
         if (original == null && document == null) return@whenComplete
