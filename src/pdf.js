@@ -1725,7 +1725,8 @@ function pdfEngine(api) {
 	var pagePicture = null;
 	engine["preparePagePicture"] = function (page) {
 		pagePicture = null;
-		if (!engine["canEditPage"](page))
+		// The others of a co-editing session don't get the picture
+		if (!engine["canEditPage"](page) || window["eoCoState"] && window["eoCoState"].socket)
 			return;
 		pagePicture = { page: page, name: "" };
 		window["eoPagePicture"] = true;
