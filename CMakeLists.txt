@@ -80,4 +80,9 @@ if(EO_ENGINE_TOOLS)
     target_compile_definitions(eo-render PRIVATE LINUX _LINUX)
     target_link_libraries(eo-render PRIVATE eoengine "${CORE_LIBS_PATH}/libgraphics.so" "${CORE_LIBS_PATH}/libkernel.so")
     set_target_properties(eo-render PROPERTIES BUILD_RPATH "\$ORIGIN")
+
+    # A test of the bindings' strings, which need nothing of core: the build fails if it does
+    add_executable(eo-strings tests/strings.cpp)
+    target_include_directories(eo-strings PRIVATE src)
+    add_custom_command(TARGET eo-strings POST_BUILD COMMAND eo-strings)
 endif()

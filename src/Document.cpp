@@ -1,5 +1,6 @@
 #include "Document.h"
 #include "DrawingDocument.h"
+#include "JavaStrings.h"
 
 #include "cells_js.h"
 #include "markdown_js.h"
@@ -27,11 +28,9 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
-#include <codecvt>
 #include <cwchar>
 #include <cwctype>
 #include <functional>
-#include <locale>
 #include <map>
 #include <sstream>
 #include <string>
@@ -86,7 +85,7 @@ namespace eo
 		// docbuilder starts the x2t executable to convert; Android apps can't, so run x2t in-process
 		int ConvertWithX2t(const wchar_t* paramsPath)
 		{
-			std::string path = std::wstring_convert<std::codecvt_utf8<wchar_t>>().to_bytes(paramsPath);
+			std::string path = Utf8FromWide(paramsPath);
 			char program[] = "x2t";
 			char* argv[] = { program, path.data() };
 			return X2T_Convert(2, argv);
@@ -99,8 +98,8 @@ namespace eo
 #ifdef __ANDROID__
 			return ConvertWithX2t(paramsPath.c_str());
 #else
-			std::string command = "\"" + std::wstring_convert<std::codecvt_utf8<wchar_t>>().to_bytes(g_runtimeDir + L"/x2t") +
-			                      "\" \"" + std::wstring_convert<std::codecvt_utf8<wchar_t>>().to_bytes(paramsPath) + "\"";
+			std::string command = "\"" + Utf8FromWide(g_runtimeDir + L"/x2t") +
+			                      "\" \"" + Utf8FromWide(paramsPath) + "\"";
 			int status = std::system(command.c_str());
 			return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 #endif
@@ -481,12 +480,12 @@ namespace eo
 		m_private->context.reset(new CDocBuilderContext(m_private->builder->GetContext()));
 		m_private->scope.reset(new CDocBuilderContextScope(m_private->context->CreateScope()));
 
-		std::wstring engineJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kEngineJs);
-		std::wstring htmlJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kHtmlJs);
-		std::wstring cellsJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kCellsJs);
-		std::wstring pagesJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kPagesJs);
-		std::wstring markdownJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kMarkdownJs);
-		std::wstring slidesJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kSlidesJs);
+		std::wstring engineJs = WideFromUtf8(kEngineJs);
+		std::wstring htmlJs = WideFromUtf8(kHtmlJs);
+		std::wstring cellsJs = WideFromUtf8(kCellsJs);
+		std::wstring pagesJs = WideFromUtf8(kPagesJs);
+		std::wstring markdownJs = WideFromUtf8(kMarkdownJs);
+		std::wstring slidesJs = WideFromUtf8(kSlidesJs);
 		if (!m_private->Run(htmlJs) || !m_private->Run(cellsJs) || !m_private->Run(pagesJs) ||
 			!m_private->Run(markdownJs) || !m_private->Run(slidesJs) || !m_private->Run(engineJs))
 		{
@@ -529,16 +528,16 @@ namespace eo
 
 		std::string reader;
 		if (!NSFile::CFileBinary::ReadAllTextUtf8A(g_runtimeDir + L"/sdkjs/pdf/src/engine/drawingfile_native.js", reader) ||
-		    !m_private->Run(std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(reader)) ||
+		    !m_private->Run(WideFromUtf8(reader)) ||
 		    !m_private->Run(L"window.eoPdfFile = { path: " + JsString(m_private->pdfCopy) + L", password: " + JsString(password) + L" };"))
 		{
 			Close();
 			return -1;
 		}
-		std::wstring engineJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kEngineJs);
-		std::wstring pdfJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kPdfJs);
+		std::wstring engineJs = WideFromUtf8(kEngineJs);
+		std::wstring pdfJs = WideFromUtf8(kPdfJs);
 		g_pdfFile = m_private->pdfPages->File();
-		std::wstring htmlJs = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(kHtmlJs);
+		std::wstring htmlJs = WideFromUtf8(kHtmlJs);
 		bool started = m_private->Run(htmlJs) && m_private->Run(engineJs) && m_private->Run(pdfJs);
 		g_pdfFile = nullptr;
 		if (!started || m_private->RunNumber(L"window.eoPdfError || 0") != 0)
@@ -659,7 +658,7 @@ namespace eo
 		Timer timer;
 		m_private->Run(L"eoEngine.beforeSave();");
 		// Next to docbuilder's file (Editor.bin), whose pictures are in media/
-		std::wstring imagesDir = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(Execute(L"eoEngine.getImagesDirectory()"));
+		std::wstring imagesDir = WideFromUtf8(Execute(L"eoEngine.getImagesDirectory()"));
 		std::wstring fileDir = NSFile::GetDirectoryName(imagesDir);
 		std::wstring commandsPath = fileDir + L"/pdf.bin";
 		std::wstring metaPath = fileDir + L"/meta.docx";
@@ -727,7 +726,7 @@ namespace eo
 			{
 				// Pictures by their names in the images directory: core looks for them in
 				// <media dir>/media, the images directory being docbuilder's <file dir>/media
-				std::wstring imagesDir = std::wstring_convert<std::codecvt_utf8<wchar_t>>().from_bytes(Execute(L"eoEngine.getImagesDirectory()"));
+				std::wstring imagesDir = WideFromUtf8(Execute(L"eoEngine.getImagesDirectory()"));
 				std::wstring mediaDir = NSFile::GetDirectoryName(imagesDir);
 				// With the engine's reader (one at a time, see g_pdfFile), which is closed then:
 				// the file is opened again for sdkjs and the pages
@@ -748,7 +747,7 @@ namespace eo
 		CDocBuilderValue result;
 		bool done = m_private->Run(script, &result);
 		std::string text = done && result.IsString()
-			? std::wstring_convert<std::codecvt_utf8<wchar_t>>().to_bytes(result.ToString().c_str()) : std::string();
+			? Utf8FromWide(result.ToString().c_str()) : std::string();
 		// What the scripts ask of the engine after a command
 		int requests = (int)m_private->RunNumber(L"(window.eoPdfReopen ? 1 : 0) + (window.eoImages ? 2 : 0)");
 		if (requests & 2)
