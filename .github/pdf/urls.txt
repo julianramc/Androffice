@@ -1,0 +1,12 @@
+https://files.pythonhosted.org/packages/55/d5/4e1626771ae35ac35e5b26672fbd1e599b7aac6d57697136bc0336bbd61d/pymupdf-2.3.tar.gz
+https://files.pythonhosted.org/packages/34/eb/29d0fc2724ebf0d78be78e6d3f48b2eb3bb44440136b666a0becc2ce99b9/pypdf-7.4.2.tar.gz
+https://files.pythonhosted.org/packages/33/4b/ab3cf198f2d2cdf186336715b0c14f5851f8646df92cc0c492546198e509/pikepdf-10.20.0.tar.gz
+https://files.pythonhosted.org/packages/96/02/0b97863cc45761f6d076d2973038c79460b4364b49ea4cc2f015a2e8c1d5/pdf2docx-0.5.13.tar.gz
+https://files.pythonhosted.org/packages/cf/95/aea25b0b0909df1a6218646920addddbdbd1feac232ade88ad0bc5028e40/ocrmypdf-17.16.0.tar.gz
+https://files.pythonhosted.org/packages/0a/a0/3e3f62eee1e90d5b245a2b21bd5099c53c2d95bb7821db30c6bf415b3a6d/pyhanko-0.38.2.tar.gz
+https://files.pythonhosted.org/packages/c7/1a/f709bb2b66753e7702f7f90883755551ce516f3347d1612bd37296ed9f08/pdfreader-0.4.0.tar.gz
+https://files.pythonhosted.org/packages/8e/97/ca44c467131b93fda82d2a2f21b738c8bcf63b5259e3b8250e928b8dd52a/img2pdf-0.6.3.tar.gz
+https://files.pythonhosted.org/packages/f4/f4/603a95657786fdbca99c3a65127507cb1a2d43c0c1c4d9f7a4680c56b61e/pdftotext-4.0.0.tar.gz
+https://files.pythonhosted.org/packages/a8/5e/35b1f1aa6e1aa1ad02967b453533c8fc29420c24bae39aced759b387df20/tabula_py-2.11.0.tar.gz
+https://files.pythonhosted.org/packages/82/6a/167a183d6c801fa43919ed4835bab2299ccffb31191f06eb3502e87bd27b/marker_pdf-2.2.1.tar.gz
+https://files.pythonhosted.org/packages/30/3d/0075a2e881a2b34b3eda9a433abc3dbdbc198ec6a5b50b7486ca0cc515a4/pypdfium2-5.16.1.tar.gz
