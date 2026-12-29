@@ -54,9 +54,9 @@ def likeness(a, b, words, sx, sy):
     return {"n": len(values), "mean": round(float(np.mean(values)), 3) if values else None, "lost": len(lost), "some": lost[:6]}
 
 class Engine:
-    def __init__(self, pdf, tmp):
+    def __init__(self, pdf, tmp, password=""):
         tmp.mkdir(parents=True, exist_ok=True); tmp.chmod(0o777)
-        self.p = subprocess.Popen(["docker", "run", "-i", "--rm", "-v", f"{pdf.parent}:/in:ro", "-v", f"{tmp}:/out", "-e", "EO_REPL=1", IMAGE,
+        self.p = subprocess.Popen(["docker", "run", "-i", "--rm", "-v", f"{pdf.parent}:/in:ro", "-v", f"{tmp}:/out", "-e", "EO_REPL=1", *(["-e", "EO_PASSWORD=" + password] if password else []), IMAGE,
             "eo-render", "/package/bin", "/in/" + pdf.name, "/out", "1"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(tmp / "err.txt", "w"), text=True, errors="replace")
         self.timer = threading.Timer(120, self.p.kill); self.timer.start()
         self.read()
@@ -73,12 +73,12 @@ class Engine:
         except Exception: self.p.kill()
 
 def try_pdf(item):
-    rel, page, chars, producer, w, h, rot, word = item
+    rel, page, chars, producer, w, h, rot, word = item[:8]
     name = re.sub(r"[^A-Za-z0-9_.-]", "_", pathlib.Path(rel).stem)[:50]
     tmp = out / name; r = {"pdf": rel.split("/")[-1], "page": page, "producer": producer[:30], "chars": chars}
     e = None
     try:
-        t = time.time(); e = Engine(root / rel, tmp); r["open"] = round(time.time() - t, 1)
+        t = time.time(); e = Engine(root / rel, tmp, item[8] if len(item) > 8 else ""); r["open"] = round(time.time() - t, 1)
         e(JS)
         e(f"!render {page} /out/before.png")
         t = time.time()
@@ -88,7 +88,7 @@ def try_pdf(item):
             r.update(json.loads(e(f"JSON.stringify(lab.stats({page}))")))
             e(f"!render {page} /out/after.png")
             page_of = pymupdf.open(root / rel)
-            if page_of.needs_pass: page_of.authenticate("")
+            if page_of.needs_pass: page_of.authenticate(item[8] if len(item) > 8 else "")
             source = page_of[page]; words = [w[:5] for w in source.get_text("words")][:900]
             before = gray(tmp / "before.png"); sx, sy = before.shape[1] / source.rect.width, before.shape[0] / source.rect.height
             r["like"] = likeness(before, gray(tmp / "after.png"), words, sx, sy)
@@ -108,7 +108,9 @@ def try_pdf(item):
                 r["save_error"] = e("try { eoEngine.savePdf(); 'sdkjs is fine' } catch (x) { x + ' ' + String(x && x.stack).slice(0, 400) }")[:500].replace("\n", " ")
                 r["err"] = (tmp / "err.txt").read_text(errors="replace")[-400:]
             try:
-                d = pymupdf.open(tmp / "saved.pdf"); text = d[page].get_text()
+                d = pymupdf.open(tmp / "saved.pdf"); r["saved_locked"] = bool(d.needs_pass)
+                if d.needs_pass: d.authenticate(item[8] if len(item) > 8 else "")
+                text = d[page].get_text()
                 r["saved_typed"] = "QZX" in text; r["saved_chars"] = len(text.strip())
                 d[page].get_pixmap(dpi=96).save(tmp / "saved.png")
                 # As MuPDF draws both, without the words of the box typed into
@@ -123,7 +125,7 @@ def try_pdf(item):
                 r["saved_changed"], r["saved_percent"] = differs(look(tmp / "typed.png"), look(tmp / "saved.png"))
             except Exception as x: r["saved_error"] = str(x)[:80]
     except Exception as x:
-        r["crash"] = repr(x)[:120]; r["err"] = (tmp / "err.txt").read_text(errors="replace")[-300:] if (tmp / "err.txt").exists() else ""
+        r["crash"] = repr(x)[:120]; r["err"] = (tmp / "err.txt").read_text(errors="replace")[-1500:] if (tmp / "err.txt").exists() else ""
     finally:
         if e: e.close()
     return r, tmp
