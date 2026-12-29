@@ -377,7 +377,7 @@ function fileFont(name) { return isFileFontName(name) && fileFonts.hasOwnPropert
 // Those in the file have a hash after their name (core's ComputeFontHash)
 function takeFileFont(name) {
 	if (isFileFontName(name) && !fileFont(name) && / [0-9A-F]{32}$/.test(name) && loadFileFont(name)) {
-		fileFonts[name] = { drawn: "", letters: lettersOfFile(name), substitute: substituteFont(name) };
+		fileFonts[name] = { drawn: "", letters: lettersOfFile(name), substitute: substituteFont(name), whole: wholeFonts[name] };
 		fileFontsToAdd.push(name);
 		window["eoFileFonts"] = true;
 	}
@@ -394,6 +394,7 @@ function loadFileFont(name) {
 		var data = reader["getFontByID"](id);
 		if (!data || !data.length)
 			return false;
+		wholeFonts[name] = isWholeFont(data);
 		AscFonts.initEmbeddedFonts([id], true);
 		var info = AscFonts.g_font_infos_embed[AscFonts.g_map_font_index_embed[name]];
 		AscCommon.g_font_loader.fontFiles[info.indexR].LoadFontAsync();
@@ -404,6 +405,38 @@ function loadFileFont(name) {
 		// It has another font now than it thinks
 		measurer.m_oLastFont.SetUpName = "";
 	}
+}
+// If a font of the file can be written again as an installed one (core's CFontFileTrueType::Parse): a
+// TrueType or OpenType one with all its tables. Core writes the text in the others with the font as it
+// is in the file, whose widths it doesn't always know (it takes no default width, "DW"): in some
+// files the letters came out apart
+var wholeFonts = {};
+function isWholeFont(data) {
+	function number(at, bytes) {
+		var value = 0;
+		for (var i = 0; i < bytes; i++)
+			value = value * 256 + data[at + i];
+		return value;
+	}
+	var type = number(0, 4), outlines = type === 0x4F54544F /* OTTO */ ? ["CFF "] : ["loca", "glyf"], tables = {};
+	if (type !== 0x4F54544F && type !== 0x00010000 && type !== 0x74727565 /* true */)
+		return false;
+	for (var i = 0, at = 12; i < number(4, 2); i++, at += 16) {
+		var table = { at: number(at + 8, 4), length: number(at + 12, 4) };
+		if (!(table.at + table.length <= data.length))
+			return false;
+		tables[String.fromCharCode(data[at], data[at + 1], data[at + 2], data[at + 3])] = table;
+	}
+	if (!["head", "hhea", "maxp", "hmtx"].concat(outlines).every(function (tag) { return tables[tag] && tables[tag].length > 0; }))
+		return false;
+	if (!tables["loca"])
+		return true;
+	var size = number(tables["head"].at + 50, 2) ? 4 : 2;
+	for (var place = tables["loca"].at, end = place + tables["loca"].length; place + size <= end; place += size) {
+		if (number(place, size) > data.length)
+			return false;
+	}
+	return true;
 }
 // The glyphs by their letters, as far as core's reader tells them (editPage adds those of the page)
 function lettersOfFile(name) {
@@ -452,6 +485,29 @@ function installedFont(name) { return isFileFontName(name) && !fileFont(name) ? 
 		else if (installedFont(name) !== name)
 			font = { FontFamily: { Name: installedFont(name), Index: -1 }, FontSize: font.FontSize, Bold: font.Bold, Italic: font.Italic };
 		return setFont.call(this, font);
+	};
+
+	// What is saved, by the engine's name too: written with the font itself, as an installed one
+	var metafile = AscCommon.CMetafile.prototype, setSavedFont = metafile.SetFont;
+	metafile.SetFont = function (font) {
+		var own = font && font.FontFamily && fileFont(font.FontFamily.Name), commands = AscCommon.CommandType;
+		if (!own || !own.whole || !own.drawn)
+			return setSavedFont.apply(this, arguments);
+		if (this.m_oFont.Name !== own.drawn) {
+			this.m_oFont.Name = own.drawn;
+			this.Memory.WriteByte(commands.ctFontName);
+			this.Memory.WriteString(own.drawn);
+		}
+		if (this.m_oFont.FontSize !== font.FontSize) {
+			this.m_oFont.FontSize = font.FontSize;
+			this.Memory.WriteByte(commands.ctFontSize);
+			this.Memory.WriteDouble(font.FontSize);
+		}
+		if (this.m_oFont.Style !== 0) {
+			this.m_oFont.Style = 0;
+			this.Memory.WriteByte(commands.ctFontStyle);
+			this.Memory.WriteLong(0);
+		}
 	};
 
 	// Glyphs of a font of the file, as wide as they are there
