@@ -24,14 +24,16 @@ expect 'text="Pin a folder"'
 shot home-new
 tap_text "Pin a folder"
 sleep 4
-# Android's picker opens where it was left: to the folder from the phone's own storage
+# Android's picker opens where it was left, or the first time in the phone's own storage: to the folder from there
+wait_for "text=\"($FOLDER|Documents)\"|content-desc=\"Show roots\"" 20
 [ -n "$(center "text=\"$FOLDER\"")" ] || {
-    wait_for 'content-desc="Show roots"' 20
-    tap_desc "Show roots"
-    sleep 3
     shot home-roots
-    adb shell input tap $(screen | grep -E 'text="(sdk_|Android SDK|AOSP|Pixel)[^"]*"' | tail -1 | center_of)
-    sleep 3
+    [ -n "$(center 'text="Documents"')" ] || {
+        tap_desc "Show roots"
+        sleep 3
+        adb shell input tap $(screen | grep -E 'text="(sdk_|Android SDK|AOSP|Pixel)[^"]*"' | tail -1 | center_of)
+        sleep 3
+    }
     tap_text "Documents"
     sleep 3
 }
