@@ -180,3 +180,11 @@ for r, tmp in shown:
     if not (tmp / "after.png").exists(): continue
     b = io.BytesIO(); strip(tmp).save(b, "JPEG", quality=45); data = base64.b64encode(b.getvalue()).decode()
     print("@@IMG " + r["pdf"]); [print("@@ " + data[i:i + 4000]) for i in range(0, len(data), 4000)]; print("@@END")
+
+# Files that came out different, to look into them
+if only:
+    for r, tmp in results:
+        f = tmp / "saved.pdf"
+        if f.exists() and f.stat().st_size < 2500000 and (((r.get("like_saved") or {}).get("mean") or 1) < 0.75 or (r.get("saved_percent") or 0) > 3):
+            data = base64.b64encode(f.read_bytes()).decode()
+            print("@@FILE " + r["pdf"]); [print("@@ " + data[i:i + 4000]) for i in range(0, len(data), 4000)]; print("@@END")
