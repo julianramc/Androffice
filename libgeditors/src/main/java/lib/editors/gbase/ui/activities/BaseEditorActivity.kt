@@ -116,6 +116,8 @@ import lib.editors.gbase.keyboard.writes
 import lib.editors.gbase.menu.MenuPlace
 import lib.editors.gbase.menu.cellMenu
 import lib.editors.gbase.menu.textMenu
+import lib.editors.gbase.page.PageEditReport
+import lib.editors.gbase.page.PageEditStep
 import lib.editors.gbase.page.PageLook
 import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.SheetContext
@@ -1695,6 +1697,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             pdfDrawing = state.pdf?.drawing == true
             redactUi?.update(state.pdf?.redactions ?: 0)
             updatePdfTools()
+            updateTextBoxes(state)
         }
         findViewById<View>(R.id.toolUndo).isEnabled = toolbar.canUndo
         findViewById<View>(R.id.toolRedo).isEnabled = toolbar.canRedo
@@ -2553,13 +2556,37 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // While a text box is selected its text's tools take the place of the PDF's (marking up,
     // drawing, signing, text boxes), and formatting while a picture or shape is; "Edit text" for
-    // pages whose text isn't editable yet
+    // pages whose text isn't editable yet, and as chosen on those where it is. It stays while a page
+    // is prepared, which may leave it as it was: going and coming back it would tell nothing
     private fun updatePdfTools() {
         val selected = pdfTextBox || pdfDrawing
         TEXT_TOOLS.forEach { findViewById<View>(it).isVisible = pdfTextBox }
         findViewById<View>(R.id.toolFormat).isVisible = selected
         listOf(R.id.toolSign, R.id.toolPen, R.id.toolTextBox).forEach { findViewById<View>(it).isVisible = !selected }
-        findViewById<View>(R.id.toolEditText).isVisible = !selected && pdfPageEditable
+        val page = documentView.visiblePage()
+        val hasTextBoxes = documentView.textBoxes.any { it.page == page }
+        findViewById<View>(R.id.toolEditText).run {
+            isVisible = !selected && (pdfPageEditable || hasTextBoxes || preparingPage?.isActive == true)
+            isSelected = hasTextBoxes
+        }
+    }
+
+    // The text boxes of pages made editable are outlined, as they are once nothing is typed into one
+    private var hasEditedPages = false
+    private var textBoxesChanged = false
+
+    private fun updateTextBoxes(state: EditorState) {
+        if (state.dirtyPages.isNotEmpty() || state.layoutChanged) textBoxesChanged = true
+        if (hasEditedPages && textBoxesChanged && state.textFrame == null) showTextBoxes()
+    }
+
+    private fun showTextBoxes() {
+        val document = document ?: return
+        textBoxesChanged = false
+        lifecycleScope.launch {
+            documentView.textBoxes = withContext(EditorEngine.dispatcher) { runCatching { document.textBoxFrames() }.getOrDefault(emptyList()) }
+            updatePdfTools()
+        }
     }
 
     // PDFs are mostly read: the room is for the name until something is changed
@@ -2725,14 +2752,19 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     // The text, shapes and pictures of the page shown become text boxes, shapes and pictures,
-    // edited as on slides
-    private fun editPageText() {
+    // edited as on slides. A page that would look different stays as it is, unless [evenIfChanged].
+    // What came of it is always told: the page looks as it did
+    private fun editPageText(evenIfChanged: Boolean = false) {
         val document = document ?: return
-        if (preparingPage?.isActive == true) return
+        if (preparingPage?.isActive == true) {
+            toast(getString(Resources.string.editors_pdf_edit_text_preparing))
+            return
+        }
         val page = documentView.visiblePage()
         // The changes so far are there again if this has to be ended
         if (modified || isInkOnItsWay) keepDraft()
         preparingPage = lifecycleScope.launch {
+            val started = SystemClock.elapsedRealtime()
             var already = false
             val problem = waitForEngine(Resources.string.editors_pdf_edit_text_preparing) {
                 already = !withContext(EditorEngine.dispatcher) { document.canEditPage(page) }
@@ -2740,13 +2772,13 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 // Others have it as soon as it's made while co-editing
                 val before = withContext(EditorEngine.dispatcher) {
                     runCatching { document.readPage(page) }.onFailure { CrashLog.note(it) }
-                    if (coConnection == null) lookOf(document, page) else null
+                    if (coConnection == null && !evenIfChanged) lookOf(document, page) else null
                 }
-                edit { editPage(page) }
-                val changed = withContext(EditorEngine.dispatcher) {
-                    before != null && document.editPageProblem() == null && lookOf(document, page)?.differsFrom(before) == true
+                // Looked at before it is shown: a page that is left as it was doesn't blink
+                edit {
+                    val edited = editPage(page)
+                    if (before != null && editPageProblem() == null && lookOf(this, page)?.differsFrom(before) == true) leavePage() else edited
                 }
-                if (changed) edit { leavePage() }
                 val problem = withContext(EditorEngine.dispatcher) { document.editPageProblem() }
                 // Until it is drawn again, too (asked for as the view draws)
                 delay(DRAWING_ASKED_MS)
@@ -2754,24 +2786,42 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 problem
             }
             if (already) {
-                toast(getString(Resources.string.editors_pdf_edit_text_already))
+                toast(getString(Resources.string.editors_pdf_edit_text_already), long = true)
                 return@launch
             }
             // The page stays as it is
             if (problem != null) {
                 Log.i(TAG, "page ${page + 1} stays as it was: $problem")
-                val message = when (problem) {
-                    PageEditProblem.UNREADABLE -> Resources.string.editors_pdf_edit_text_unreadable
-                    PageEditProblem.SLOW -> Resources.string.editors_pdf_edit_text_slow
-                    PageEditProblem.FAILED -> Resources.string.editors_pdf_edit_text_failed
-                    PageEditProblem.CHANGED -> Resources.string.editors_pdf_edit_text_changed
+                val report = withContext(EditorEngine.dispatcher) {
+                    val size = document.pageSize(page)
+                    PageEditReport(problem, page, document.pageCount, size.widthMm, size.heightMm, SystemClock.elapsedRealtime() - started, document.editPageFacts())
                 }
-                toast(getString(message), long = true)
+                pageTextUi.showProblem(problem, report)
                 return@launch
             }
             // Co-editing: the others get the page's pictures from the Document Server
             coConnection?.let { connection -> uploadPagePictures(connection, document) }
-            toast(getString(Resources.string.editors_pdf_edit_text_done))
+            hasEditedPages = true
+            showTextBoxes()
+            toast(getString(Resources.string.editors_pdf_edit_text_done), long = true)
+            if (!toldSigned && withContext(EditorEngine.dispatcher) { document.isSigned() }) {
+                toldSigned = true
+                pageTextUi.showSigned()
+            }
+        }
+        preparingPage?.invokeOnCompletion { runOnUiThread { if (!isDestroyed) updatePdfTools() } }
+    }
+
+    private var toldSigned = false
+
+    private val pageTextUi by lazy {
+        PageTextUi(this, canRead = { scannedPdf != null && ocrIntent != null }) { step ->
+            when (step) {
+                PageEditStep.EDIT_ANYWAY -> editPageText(evenIfChanged = true)
+                PageEditStep.READ_PICTURE -> showOcr()
+                PageEditStep.WRITE_ON_TOP -> addTextBox()
+                PageEditStep.SEND_REPORT -> {}
+            }
         }
     }
 

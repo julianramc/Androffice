@@ -844,6 +844,15 @@ interface EditorDocument : PagedDocument {
     /** Why the last [editPage] left the page as it was; null if it can be edited. */
     fun editPageProblem(): PageEditProblem? = PageEditProblem.of(execute("eoEngine.editPageProblem()"))
 
+    /** What the last [editPage] found on the page, in numbers (how many letters, fonts, pictures...): nothing of what it says. */
+    fun editPageFacts(): String = execute("eoEngine.editPageFacts()")
+
+    /** Where the text boxes of the pages made editable are. */
+    fun textBoxFrames(): List<SelectionArea> = SelectionArea.parseAll(execute("eoEngine.textBoxFrames()"))
+
+    /** Whether the PDF was signed with a certificate, which no longer holds once the file changes. */
+    fun isSigned(): Boolean = execute("String(eoEngine.isSigned())") == "true"
+
     /**
      * While co-editing, [editPage] waits for the page's pictures to be uploaded: their names in
      * [imagesDirectory] (empty if none wait). [finishImageUploads] goes on with the names the
