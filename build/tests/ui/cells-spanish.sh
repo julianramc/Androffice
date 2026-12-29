@@ -20,6 +20,8 @@ sleep 1
 # Leaving asks in Spanish
 adb shell input keyevent BACK
 sleep 3
+# The first one may only have closed the keyboard
+screen | grep -q -F 'text="Guardar"' || { adb shell input keyevent BACK; sleep 3; }
 tap_text "Guardar"
 sleep 4
 adb shell cmd locale set-app-locales $PACKAGE --user current --locales ""
