@@ -1,8 +1,10 @@
 package lib.editors.base.engine
 
+import lib.toolkit.base.managers.utils.KeptSteps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class EngineStepsTest {
 
@@ -18,6 +20,16 @@ class EngineStepsTest {
         }
         assertEquals("open: 120 ms\neoEngine.editPage: for 31000 ms now", inside)
         assertEquals("open: 120 ms\neoEngine.editPage: 31000 ms", steps.describe())
+    }
+
+    @Test
+    fun `they are also where a crash leaves them`() {
+        val file = File.createTempFile("steps", null).apply { deleteOnExit() }
+        val kept = KeptSteps.open(file)
+        val steps = EngineSteps(kept = { kept })
+        steps.at("open") {}
+        steps.at("eoEngine.editPage") { assertEquals(listOf("open", "eoEngine.editPage (it didn't end)"), KeptSteps.read(file)) }
+        assertEquals(listOf("open", "eoEngine.editPage"), KeptSteps.read(file))
     }
 
     @Test

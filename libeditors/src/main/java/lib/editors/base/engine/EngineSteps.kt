@@ -1,10 +1,14 @@
 package lib.editors.base.engine
 
+import lib.toolkit.base.managers.utils.CrashLog
+import lib.toolkit.base.managers.utils.KeptSteps
+
 /**
  * The last things the engine did and the one it is at, to tell which one doesn't end: only what
- * it was asked for and the time it took, nothing of the document. Used from any thread.
+ * it was asked for and the time it took, nothing of the document. Used from any thread. [kept]
+ * outlives a crash in native code.
  */
-class EngineSteps(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+class EngineSteps(private val kept: () -> KeptSteps? = { null }, private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
 
     private class Step(val name: String, val start: Long) {
         var took: Long? = null
@@ -18,10 +22,13 @@ class EngineSteps(private val now: () -> Long = { System.nanoTime() / 1_000_000 
             steps.addLast(step)
             if (steps.size > MOST) steps.removeFirst()
         }
+        val kept = kept()
+        kept?.start(name)
         try {
             return action()
         } finally {
             synchronized(steps) { step.took = now() - step.start }
+            kept?.end()
         }
     }
 
@@ -35,7 +42,7 @@ class EngineSteps(private val now: () -> Long = { System.nanoTime() / 1_000_000 
         private val COMMAND = Regex("""eoEngine\.\w+""")
 
         /** The engine of this process. */
-        val engine = EngineSteps()
+        val engine = EngineSteps(kept = { CrashLog.steps })
 
         /** What a script calls, without what it is given. */
         fun nameOf(script: String): String = COMMAND.find(script)?.value ?: "script"
