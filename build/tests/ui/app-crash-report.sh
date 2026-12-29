@@ -7,6 +7,11 @@ launch() {
     sleep 8
     [ -n "$(center 'text="Skip"')" ] && tap_text "Skip" && sleep 2
 }
+# With another language than the last time, the app asks first which one to go on with: the answer given
+answer_language() {
+    answer=$(screen | grep -o -E "text=\"($1)[^\"]*\"" | head -1)
+    [ -z "$answer" ] || { tap_node "$answer"; sleep 4; }
+}
 adb shell appops set $PACKAGE MANAGE_EXTERNAL_STORAGE allow
 adb shell pm grant $PACKAGE android.permission.POST_NOTIFICATIONS
 adb shell "rm -rf $FILES_DIR/crash-reports"
@@ -18,10 +23,12 @@ adb logcat -c
 
 adb shell cmd locale set-app-locales $PACKAGE --user current --locales es-CO
 launch
+answer_language "Continue using|Continuar utilizando"
 expect 'text="La app se cerró de repente"'
 shot app-crash-report
 adb shell cmd locale set-app-locales $PACKAGE --user current --locales ""
 launch
+answer_language "Good|Bien"
 expect 'text="The app stopped unexpectedly"'
 report=$(adb shell "cat $FILES_DIR/crash-reports/crash-*.txt" | tr -d '\r')
 echo "$report" | head -12 | cut -c1-160 | sed 's/^/  | /'
