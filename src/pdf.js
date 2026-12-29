@@ -509,6 +509,18 @@ function installedFont(name) { return isFileFontName(name) && !fileFont(name) ? 
 			this.Memory.WriteLong(0);
 		}
 	};
+	// Moved, while a page's text boxes and shapes are written (see moveSaved)
+	var transform = metafile.transform;
+	metafile.transform = function (sx, shy, shx, sy, tx, ty) {
+		var move = this.eoMove, last = this.m_oTransform;
+		if (!move)
+			return transform.apply(this, arguments);
+		last.tx += move.x;
+		last.ty += move.y;
+		transform.call(this, sx, shy, shx, sy, tx + move.x, ty + move.y);
+		last.tx = tx;
+		last.ty = ty;
+	};
 
 	// Glyphs of a font of the file, as wide as they are there
 	var measurer = AscCommon.g_oTextMeasurer, byGid = measurer.GetGraphemeByGid, byUnicode = measurer.GetGraphemeByUnicode;
@@ -1845,6 +1857,8 @@ function pdfEngine(api) {
 		leavePage = null;
 		if (!engine["canEditPage"](page))
 			return;
+		// Now, rather than when what was written is at stake
+		savedMove(viewer.file.pages[page].originIndex);
 		viewer.currentPage = page;
 		doc.BlurActiveObject();
 		var before = (doc.GetPageInfo(page).drawings || []).slice(), fonts = api.embeddedFontsMap && JSON.stringify(api.embeddedFontsMap);
@@ -2617,10 +2631,74 @@ function pdfEngine(api) {
 
 	engine["beforeSave"] = function () {};
 	engine["savePdf"] = function () {
-		// A copy: Save's array is a view on a larger buffer, which the engine reads from its start
-		var commands = viewer.Save();
-		return commands ? new Uint8Array(commands) : null;
+		var moved = [];
+		viewer.pagesInfo.pages.forEach(function (page, i) {
+			var file = viewer.file.pages[i], move = file && file.isRecognized && page.drawings && page.drawings.length ? savedMove(file.originIndex) : null;
+			if (move)
+				page.drawings.forEach(function (drawing) { moveSaved(drawing, move); moved.push(drawing); });
+		});
+		try {
+			// A copy: Save's array is a view on a larger buffer, which the engine reads from its start
+			var commands = viewer.Save();
+			return commands ? new Uint8Array(commands) : null;
+		} finally {
+			moved.forEach(function (drawing) { delete drawing.draw; });
+		}
 	};
+	// Core writes an edited page's objects from the corner of its paper (MediaBox), as if that
+	// were always 0,0. Where it's another point (PDFs of Canva, cut pages) all would be moved: by
+	// how many mm to move them back, to the right and down. A page of the file written alone says it.
+	var savedMoves = {};
+	function savedMove(origin) {
+		if (origin === undefined || origin < 0)
+			return null;
+		if (savedMoves[origin] === undefined) {
+			savedMoves[origin] = null;
+			try {
+				var alone = viewer.file.nativeFile["SplitPages"]([origin], null);
+				var media = alone && pageBox(alone, "/MediaBox"), crop = media && pageBox(alone, "/CropBox");
+				// A cut page's left edge is where core starts already
+				var x = media && !crop ? media[0] : 0, y = media ? media[1] : 0;
+				if (Math.abs(x) > 0.01 || Math.abs(y) > 0.01)
+					savedMoves[origin] = { x: x * 25.4 / 72, y: -y * 25.4 / 72 };
+			} catch (e) {
+				console.error("page box: " + e);
+			}
+		}
+		return savedMoves[origin];
+	}
+	function pageBox(file, name) {
+		var first = name.charCodeAt(0), at = -1;
+		search: while ((at = file.indexOf(first, at + 1)) >= 0) {
+			for (var i = 1; i < name.length; ++i)
+				if (file[at + i] !== name.charCodeAt(i))
+					continue search;
+			var numbers = /^\s*\[\s*([^\]]*)\]/.exec(String.fromCharCode.apply(null, file.subarray(at + name.length, at + name.length + 120)));
+			var box = numbers ? numbers[1].trim().split(/\s+/).map(Number) : [];
+			if (box.length === 4 && box.every(isFinite))
+				return [Math.min(box[0], box[2]), Math.min(box[1], box[3])];
+		}
+		return null;
+	}
+	function moveSaved(drawing, move) {
+		drawing.draw = function (graphics) {
+			var page = graphics.m_arrayPages && graphics.m_arrayPages[graphics.m_lPagesCount - 1];
+			// Written again, whatever was the last one
+			function start(move) {
+				page.eoMove = move;
+				page.m_oTransform.sx = 2;
+				page.transform(1, 0, 0, 1, 0, 0);
+			}
+			if (page)
+				start(move);
+			try {
+				return Object.getPrototypeOf(drawing).draw.apply(drawing, arguments);
+			} finally {
+				if (page)
+					start(null);
+			}
+		};
+	}
 	engine["afterSave"] = function (success) {
 		// savesCopy: what is written is a copy, the document itself still isn't saved
 		if (success && !engine["savesCopy"])
