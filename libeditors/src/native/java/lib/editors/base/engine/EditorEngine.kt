@@ -24,8 +24,12 @@ object EditorEngine {
 
     val isAvailable: Boolean = true
 
+    // V8 lets scripts use almost 1 MB of the stack, which is all a thread has if nothing is said: what
+    // core does from a deep one, and its reading of complex files, would end the app
+    private const val STACK_BYTES = 16L * 1024 * 1024
+
     val dispatcher: CoroutineDispatcher =
-        Executors.newSingleThreadExecutor { Thread(it, "editor-engine") }.asCoroutineDispatcher()
+        Executors.newSingleThreadExecutor { Thread(null, it, "editor-engine", STACK_BYTES) }.asCoroutineDispatcher()
 
     private var isInitialized = false
 
@@ -93,9 +97,11 @@ object EditorEngine {
         }
         val handle = NativeEngine.nativeCreateDocument()
         val result = EngineSteps.engine.at("open") {
-            NativeEngine.nativeOpen(
-                handle, file.absolutePath, tempDir.absolutePath, password, text.encoding, text.delimiter, Locale.getDefault().toLanguageTag()
-            )
+            orElse(-1) {
+                NativeEngine.nativeOpen(
+                    handle, file.absolutePath, tempDir.absolutePath, password, text.encoding, text.delimiter, Locale.getDefault().toLanguageTag()
+                )
+            }
         }
         if (result != 0) {
             Log.e(TAG, "Can't open ${file.name}: $result")
@@ -117,7 +123,9 @@ object EditorEngine {
             mkdirs()
         }
         val handle = NativeEngine.nativeCreateDrawingDocument()
-        val result = EngineSteps.engine.at("open a file to read") { NativeEngine.nativeOpenDrawing(handle, file.absolutePath, password, tempDir.absolutePath) }
+        val result = EngineSteps.engine.at("open a file to read") {
+            orElse(FAILED) { NativeEngine.nativeOpenDrawing(handle, file.absolutePath, password, tempDir.absolutePath) }
+        }
         if (result == OPENED) return DrawingFileResult.Opened(NativeDrawingDocument(handle))
         NativeEngine.nativeDestroyDrawingDocument(handle)
         return if (result == NEEDS_PASSWORD) DrawingFileResult.NeedsPassword else DrawingFileResult.Failed
@@ -128,6 +136,7 @@ object EditorEngine {
 
     // eo::DrawingDocument::OpenResult
     private const val OPENED = 0
+    private const val FAILED = 1
     private const val NEEDS_PASSWORD = 2
 
     private fun copyAssets(assets: AssetManager, path: String, target: File) {
