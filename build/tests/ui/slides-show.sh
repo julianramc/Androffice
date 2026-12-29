@@ -18,22 +18,34 @@ expect 'text="On tap"'
 tap_text "Left"
 sleep 1
 shot slides-show-settings
-# To the list of the slide's: the phone's back closes the panel
+# To the list of the slide's: the phone's back closes the panel. The new one is after those that play by themselves
 tap_desc "Back"
 sleep 2
+for _ in 1 2 3 4; do
+    [ -n "$(center 'content-desc="1, Fly in')" ] && break
+    adb shell input swipe 400 2000 400 1500 300
+    sleep 1
+done
 expect 'content-desc="1, Fly in'
+shot slides-show-listed
 adb shell input keyevent BACK
 sleep 2
 
-# The show: a tap plays the animation, the next one goes to the second slide
+# The show: a tap plays the animation. This slide doesn't go on with a tap, but it does with a swipe
 adb logcat -c
 tap_desc "Slideshow"
+sleep 4
+# Android tells once how to leave a full screen
+[ -n "$(center 'text="Got it"')" ] && tap_text "Got it"
 sleep 6
 shot slides-show-begins
 adb shell input tap 900 1200
 sleep 2
 shot slides-show-played
 adb shell input tap 900 1200
+sleep 3
+expect 'content-desc="Slide 1"'
+adb shell input swipe 900 1200 200 1200 150
 sleep 4
 expect 'content-desc="Slide 2"'
 shot slides-show-second
@@ -80,6 +92,7 @@ sleep 12
 adb pull "$FILES_DIR/sample with notes.pdf" "$OUT/slides-notes.pdf" > /dev/null 2>&1 || fail "no PDF with the notes"
 shot slides-show-exported
 close_and_pull
-[ "$(count_in_file ppt/slides/slide3.xml '<p:timing')" -ge 1 ] || fail "the animated slide isn't the third"
-[ "$(count_in_file ppt/slides/slide1.xml '<p:timing')" = 0 ] || fail "the first slide has the animation"
-[ "$(count_in_file ppt/slides/slide3.xml 'presetID="2" presetClass="entr" presetSubtype="8"')" -ge 1 ] || fail "it doesn't fly in from the left"
+[ "$(count_in_file ppt/slides/slide3.xml 'nodeType="clickEffect"')" -ge 1 ] || fail "the animated slide isn't the third"
+[ "$(count_in_file ppt/slides/slide1.xml 'nodeType="clickEffect"')" = 0 ] || fail "the first slide has the animation"
+# The slide had one that comes from the left already
+[ "$(count_in_file ppt/slides/slide3.xml 'presetID="2" presetClass="entr" presetSubtype="8"')" -ge 2 ] || fail "it doesn't fly in from the left"
