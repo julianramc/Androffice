@@ -49,7 +49,7 @@ internal class CommandPalette(private val activity: Activity, private val panels
         fun list(query: String) {
             found.removeAllViews()
             val best = searchCommands(query, commands, recent).take(MOST_SHOWN)
-            best.forEach { command -> found.addView(row(command.label, command.group, command.icon as? Drawable) { run(command) }) }
+            best.forEach { command -> found.addView(row(command.label, command.group, picture(command.icon)) { run(command) }) }
             if (query.isNotBlank() && findInDocument != null) {
                 val label = activity.getString(Resources.string.editors_command_find, query.trim())
                 found.addView(row(label, "", ContextCompat.getDrawable(activity, Resources.drawable.ic_editor_search)) {
@@ -94,6 +94,9 @@ internal class CommandPalette(private val activity: Activity, private val panels
         field.requestFocus()
         field.post { activity.getSystemService(InputMethodManager::class.java)?.showSoftInput(field, 0) }
     }
+
+    // A drawable, or its id
+    private fun picture(icon: Any?) = icon as? Drawable ?: (icon as? Int)?.let { ContextCompat.getDrawable(activity, it) }
 
     private fun row(label: String, group: String, icon: Drawable?, onClick: () -> Unit) = LinearLayout(activity).apply {
         gravity = Gravity.CENTER_VERTICAL

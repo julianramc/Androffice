@@ -12,6 +12,8 @@
     <!-- Pure black around the pages (AMOLED), bars a little lighter -->
     <color name="editors_bar">#161616</color>
     <color name="editors_bar_divider">#33FFFFFF</color>
+    <!-- Over the document while the side tools are over it -->
+    <color name="editors_shade">#80000000</color>
     <color name="editors_document_background">#000000</color>
     <!-- Read aloud: the sentence, and the word in it -->
     <color name="editors_spoken">#50FFB300</color>

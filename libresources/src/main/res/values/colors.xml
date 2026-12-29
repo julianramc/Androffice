@@ -16,6 +16,8 @@
     <!-- Bars around the document: the top bar and the toolbar -->
     <color name="editors_bar">#FFFFFF</color>
     <color name="editors_bar_divider">#1F000000</color>
+    <!-- Over the document while the side tools are over it -->
+    <color name="editors_shade">#52000000</color>
     <!-- Around the pages; the pages themselves stay white -->
     <color name="editors_document_background">#E8E8E8</color>
     <!-- Read aloud: the sentence, and the word in it -->

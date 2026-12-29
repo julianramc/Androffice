@@ -92,15 +92,21 @@ internal class DataUi(
         if (filters.active) item(Resources.string.editors_filter_clear) { edit { clearFilters() } }
         val hasFilter = filters.here || filters.ranges.isNotEmpty()
         item(if (hasFilter) Resources.string.editors_filter_remove else Resources.string.editors_filter_add) { edit { toggleFilter() } }
-        item(Resources.string.editors_rules) { rules.show() }
-        item(Resources.string.editors_limits_menu) { read({ limits() }) { limits.show(it) } }
+        item(Resources.string.editors_rules) { showRules() }
+        item(Resources.string.editors_limits_menu) { showLimits() }
         item(Resources.string.editors_pivot) { showPivot() }
         if (inPivot) item(Resources.string.editors_pivot_refresh) { edit { refreshPivots() } }
         item(Resources.string.editors_sparklines) { chooseSparklines() }
     }
 
-    // The one at the cursor, or a new one of the table around it
-    private fun showPivot() {
+    /** Formats by value. */
+    fun showRules() = rules.show()
+
+    /** What the cells take: a list to choose from, or limits. */
+    fun showLimits() = read({ limits() }) { limits.show(it) }
+
+    /** The pivot table at the cursor, or a new one of the table around it. */
+    fun showPivot() {
         if (inPivot) return read({ pivot() }) { existing -> existing?.let { pivots.change(it) } }
         read({ pivotSource() }) { source ->
             if (source.fields.isEmpty()) return@read toast(Resources.string.editors_pivot_no_data)
@@ -110,7 +116,7 @@ internal class DataUi(
         }
     }
 
-    private fun chooseSparklines() = read({ hasSparklines() }) { there ->
+    fun chooseSparklines() = read({ hasSparklines() }) { there ->
         val types = listOf("line", "column", "winLoss")
         val names = listOf(Resources.string.editors_sparklines_line, Resources.string.editors_sparklines_column, Resources.string.editors_sparklines_win_loss) +
             if (there) listOf(Resources.string.editors_sparklines_remove) else emptyList()
