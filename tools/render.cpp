@@ -18,6 +18,11 @@
 
 #include "DesktopEditor/raster/BgraFrame.h"
 
+#include <csignal>
+#ifdef __GLIBC__
+#include <execinfo.h>
+#include <unistd.h>
+#endif
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -130,6 +135,19 @@ namespace
 	}
 }
 
+#ifdef __GLIBC__
+// The functions it was in, for the log of the tests
+static void SayWhereItCrashed(int signal)
+{
+	static const char said[] = "crashed at:\n";
+	void* frames[64];
+	int count = backtrace(frames, 64);
+	(void)!write(STDERR_FILENO, said, sizeof(said) - 1);
+	backtrace_symbols_fd(frames, count, STDERR_FILENO);
+	_exit(128 + signal);
+}
+#endif
+
 int main(int argc, char* argv[])
 {
 	if (argc < 4)
@@ -141,6 +159,10 @@ int main(int argc, char* argv[])
 	const double scale = argc > 4 ? std::stod(argv[4]) : 1.5;
 
 	eo::Document::Initialize(ToWide(argv[1]));
+#ifdef __GLIBC__
+	for (int signal : { SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT })
+		std::signal(signal, &SayWhereItCrashed);
+#endif
 
 	// XPS and DjVu: drawn by core's readers; PDFs too with EO_PDF_READER=1 (otherwise, as in the
 	// app, in sdkjs' PDF editor)
