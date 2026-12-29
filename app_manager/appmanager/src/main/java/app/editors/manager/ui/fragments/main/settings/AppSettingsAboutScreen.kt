@@ -170,7 +170,7 @@ private fun MainScreen(
                                     id = R.string.about_app_version,
                                     formatArgs = arrayOf(
                                         BuildConfig.VERSION_NAME,
-                                        BuildConfig.VERSION_CODE.toString(),
+                                        listOf(BuildConfig.VERSION_CODE.toString(), BuildConfig.COMMIT).filter { it.isNotEmpty() }.joinToString(" "),
                                         sdkVersion
                                     )
                                 ),

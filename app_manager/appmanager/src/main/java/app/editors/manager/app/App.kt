@@ -209,7 +209,7 @@ class App : Application(), MessengerServiceApp {
             }
         }
         // Crash reports stay on the device until the user sends them
-        CrashLog.install(this)
+        CrashLog.install(this, BuildConfig.COMMIT)
         if (getProcess() == packageName) VaultActivity.clear(this)
         // Changes made in the pinned folders
         DocumentChanges.onRenamed = { context, from, to -> RenamedDocument(from, to).follow(context, appComponent.recentDataSource) }

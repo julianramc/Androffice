@@ -88,6 +88,8 @@ android {
         manifestPlaceholders["dropboxKey"] = keystoreProperties["DROP_BOX_COM_CLIENT_ID"] as? String ?: ""
 
         buildConfigField("boolean", "IS_BETA", "false")
+        // Of the sources, which tells apart the builds of a version: -PappCommit=1234abcde
+        buildConfigField("String", "COMMIT", "\"${providers.gradleProperty("appCommit").getOrElse("")}\"")
         // The editors are included (their settings: spelling dictionaries)
         buildConfigField("boolean", "WITH_EDITORS", withEditors.toString())
         buildConfigField("String", "RELEASE_ID", "\"" + appId + "\"")

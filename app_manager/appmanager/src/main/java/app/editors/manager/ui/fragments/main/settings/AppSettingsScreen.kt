@@ -32,6 +32,7 @@ import app.editors.manager.ui.compose.passcode.PasscodeMainScreen
 import app.editors.manager.viewModels.main.AppSettingsState
 import app.editors.manager.viewModels.main.AppSettingsViewModel
 import app.editors.manager.viewModels.main.PasscodeViewModel
+import lib.compose.ui.findActivity
 import lib.compose.ui.screens.HelpAndFeedbackScreen
 import lib.compose.ui.theme.ManagerTheme
 import lib.compose.ui.views.AppArrowItem
@@ -43,6 +44,7 @@ import lib.home.provider.AndrofficeDocuments
 import lib.home.ui.AppearanceActivity
 import lib.localai.ui.ModelsActivity
 import lib.toolkit.base.managers.utils.ActivitiesUtils
+import lib.toolkit.base.managers.utils.CrashLog
 import lib.toolkit.base.managers.utils.StringUtils
 import lib.toolkit.base.managers.utils.UiUtils
 import lib.toolkit.base.managers.utils.capitalize
@@ -179,6 +181,12 @@ fun AppSettingsScreenHost(
                         dividerVisible = false,
                         onClick = onShowWhatsNew
                     )
+                    var hasReports by remember { mutableStateOf(CrashLog.hasReports()) }
+                    if (hasReports) {
+                        AppArrowItem(title = lib.toolkit.base.R.string.crash_log_reports, dividerVisible = false) {
+                            context.findActivity()?.let { activity -> CrashLog.showReports(activity) { hasReports = CrashLog.hasReports() } }
+                        }
+                    }
                 }
             }
         }

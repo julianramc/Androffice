@@ -53,4 +53,15 @@
 
     <string name="settings_fonts_title">Fonts</string>
     <string name="settings_view">View</string>
+
+    <!-- Crash reports (CrashLog) -->
+    <string name="crash_log_title">The app stopped unexpectedly</string>
+    <string name="crash_log_problem_title">Something didn’t end well</string>
+    <string name="crash_log_message">A report of what happened was saved on this device: the version of the app, the phone’s model and where it failed. Do you want to send it to help fix the problem? You choose the app to send it with, and see what it says before. It stays in Settings, under Help &amp; Feedback, until you delete it.</string>
+    <string name="crash_log_send">Send report</string>
+    <string name="crash_log_discard">Delete</string>
+    <string name="crash_log_later">Later</string>
+    <string name="crash_log_subject">Androffice problem report</string>
+    <string name="crash_log_reports">Problem reports</string>
+
 </resources>

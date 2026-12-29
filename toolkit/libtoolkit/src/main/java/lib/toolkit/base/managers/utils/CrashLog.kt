@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import lib.toolkit.base.R
 import java.io.File
@@ -30,23 +31,28 @@ object CrashLog {
     private const val DIRECTORY = "crash-reports"
     private const val PREFERENCES = "lib.toolkit.crash_log"
     private const val KEY_LAST_EXIT = "last_exit"
+    // Apart, because crashes in native code were told without where they were before: once, the ones
+    // that Android still has are read again
+    private const val KEY_LAST_NATIVE_CRASH = "last_native_crash"
     private const val MAX_NOTES = 30
-    private const val MAX_REPORTS = 5
     private const val MAX_TRACE_CHARS = 20_000
 
     private val notes = ArrayDeque<String>()
-    private var directory: File? = null
+    private var reports: CrashReports? = null
     private var appInfo = ""
     private var offered = false
 
-    /** Starts recording crashes; call once, when the app starts. */
-    fun install(context: Context) {
+    /**
+     * Starts recording crashes; call once, when the app starts. [commit]: of the app's sources, which
+     * tells apart the builds of a version.
+     */
+    fun install(context: Context, commit: String = "") {
         val app = context.applicationContext
-        directory = File(app.filesDir, DIRECTORY).apply { mkdirs() }
-        appInfo = appInfo(app)
+        reports = CrashReports(File(app.filesDir, DIRECTORY))
+        appInfo = appInfo(app, commit)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { write("Crash in thread ${thread.name}", stackTrace(error)) }
+            runCatching { write("Crash in thread ${thread.name} at ${time()}", stackTrace(error)) }
             previous?.uncaughtException(thread, error)
         }
         runCatching { readExits(app) }.onFailure { Log.w(TAG, "can't read how the app ended", it) }
@@ -68,35 +74,43 @@ object CrashLog {
     /** Something the app had to be ended for, though it didn't crash: offered as crashes are. */
     @JvmStatic
     fun report(title: String, details: String) {
-        runCatching { write("$title at ${format(System.currentTimeMillis())}", details) }.onFailure { Log.w(TAG, "can't write the report", it) }
+        runCatching { write("$title at ${time()}", details, isCrash = false) }.onFailure { Log.w(TAG, "can't write the report", it) }
     }
 
-    /** Reports not sent or discarded yet, the newest first. */
-    fun reports(): List<File> =
-        directory?.listFiles { file -> file.name.endsWith(".txt") }.orEmpty().sortedByDescending { it.name }
+    /** Whether there are reports to look at, also those that were shared. */
+    fun hasReports(): Boolean = reports?.all().orEmpty().isNotEmpty()
 
-    /**
-     * Asks whether to send the reports of earlier crashes, once per start of the app; sending
-     * shares them as text.
-     */
+    /** Asks whether to send the reports not shared yet, once per start of the app. */
     fun offerReports(activity: Activity) {
-        val reports = reports()
-        if (reports.isEmpty() || offered) return
+        val pending = reports?.pending().orEmpty()
+        if (pending.isEmpty() || offered) return
         offered = true
+        show(activity, pending, if (reports?.haveCrash(pending) == true) R.string.crash_log_title else R.string.crash_log_problem_title, R.string.crash_log_later)
+    }
+
+    /** All the reports, when the user asks for them; [onDone]: they were shared or deleted. */
+    fun showReports(activity: Activity, onDone: () -> Unit) =
+        show(activity, reports?.all().orEmpty(), R.string.crash_log_reports, R.string.common_cancel, onDone)
+
+    // Sending shares them as text; they stay, because nothing tells whether they got anywhere
+    private fun show(activity: Activity, files: List<File>, title: Int, later: Int, onDone: () -> Unit = {}) {
         AlertDialog.Builder(activity)
-            .setTitle(R.string.crash_log_title)
+            .setTitle(title)
             .setMessage(R.string.crash_log_message)
             .setPositiveButton(R.string.crash_log_send) { _, _ ->
-                val text = reports.joinToString("\n\n") { it.readText() }
                 val intent = Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_SUBJECT, activity.getString(R.string.crash_log_subject))
-                    .putExtra(Intent.EXTRA_TEXT, text)
+                    .putExtra(Intent.EXTRA_TEXT, files.joinToString("\n\n") { it.readText() })
                 runCatching { activity.startActivity(Intent.createChooser(intent, activity.getString(R.string.crash_log_send))) }
-                reports.forEach { it.delete() }
+                    .onSuccess { reports?.share(files) }
+                onDone()
             }
-            .setNegativeButton(R.string.crash_log_discard) { _, _ -> reports.forEach { it.delete() } }
-            .setNeutralButton(R.string.crash_log_later, null)
+            .setNegativeButton(R.string.crash_log_discard) { _, _ ->
+                files.forEach { it.delete() }
+                onDone()
+            }
+            .setNeutralButton(later, null)
             .show()
     }
 
@@ -104,31 +118,29 @@ object CrashLog {
     private fun readExits(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        val lastSeen = preferences.getLong(KEY_LAST_EXIT, 0)
         val exits = context.getSystemService(ActivityManager::class.java)
-            ?.getHistoricalProcessExitReasons(context.packageName, 0, 10).orEmpty()
-            .filter { it.timestamp > lastSeen }
-        for (exit in exits) {
+            ?.getHistoricalProcessExitReasons(context.packageName, 0, 0).orEmpty()
+        val last = exits.maxOfOrNull { it.timestamp } ?: return
+        // The newest is written the last
+        for (exit in exits.asReversed()) {
+            val isNative = exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+            if (!isNative && exit.reason != ApplicationExitInfo.REASON_ANR) continue
+            if (exit.timestamp <= preferences.getLong(if (isNative) KEY_LAST_NATIVE_CRASH else KEY_LAST_EXIT, 0)) continue
             // The app didn't stop then
             if (ModelProcesses.isOne(exit.processName)) continue
-            val kind = when (exit.reason) {
-                ApplicationExitInfo.REASON_CRASH_NATIVE -> "Crash in native code"
-                ApplicationExitInfo.REASON_ANR -> "Not responding (ANR)"
-                else -> continue
-            }
-            // ANRs come with the threads' stacks as text; native crashes with a binary tombstone
-            val trace = if (exit.reason == ApplicationExitInfo.REASON_ANR) {
-                runCatching { exit.traceInputStream?.bufferedReader()?.use { it.readText().take(MAX_TRACE_CHARS) } }.getOrNull()
-            } else {
-                null
-            }
-            write("$kind at ${format(exit.timestamp)} in ${exit.processName}", listOfNotNull(exit.description, trace).joinToString("\n"))
+            val details = listOfNotNull(exit.description, runCatching { traceOf(exit, isNative) }.onFailure { Log.w(TAG, "can't read the trace", it) }.getOrNull())
+            write("${if (isNative) "Crash in native code" else "Not responding (ANR)"} at ${format(exit.timestamp)} in ${exit.processName}", details.joinToString("\n"))
         }
-        exits.maxOfOrNull { it.timestamp }?.let { preferences.edit().putLong(KEY_LAST_EXIT, it).apply() }
+        preferences.edit().putLong(KEY_LAST_EXIT, last).putLong(KEY_LAST_NATIVE_CRASH, last).apply()
     }
 
-    private fun write(title: String, details: String) {
-        val dir = directory ?: return
+    // ANRs come with the threads' stacks as text; native crashes (Android 12 and later) as a tombstone
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun traceOf(exit: ApplicationExitInfo, isNative: Boolean): String? = exit.traceInputStream?.use { stream ->
+        if (isNative) Tombstone.describe(stream.readBytes()) else stream.bufferedReader().readText().take(MAX_TRACE_CHARS)
+    }
+
+    private fun write(title: String, details: String, isCrash: Boolean = true) {
         val recent = synchronized(notes) { notes.toList() }
         val text = buildString {
             appendLine(title)
@@ -141,17 +153,16 @@ object CrashLog {
                 recent.forEach { appendLine(it) }
             }
         }
-        File(dir, "crash-${System.currentTimeMillis()}.txt").writeText(text)
-        // Only the latest ones
-        reports().drop(MAX_REPORTS).forEach { it.delete() }
+        reports?.write(text, System.currentTimeMillis(), isCrash)
     }
 
-    private fun appInfo(context: Context): String {
+    private fun appInfo(context: Context, commit: String): String {
         val version = runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             "${info.versionName} (${if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()})"
         }.getOrDefault("?")
-        return "${context.packageName} $version, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
+        val build = if (commit.isEmpty()) "" else ", $commit"
+        return "${context.packageName} $version$build, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
             "${Build.MANUFACTURER} ${Build.MODEL}, ${Build.SUPPORTED_ABIS.firstOrNull()}"
     }
 
