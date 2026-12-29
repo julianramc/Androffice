@@ -57,8 +57,8 @@ class Engine:
     def __init__(self, pdf, tmp, password=""):
         tmp.mkdir(parents=True, exist_ok=True); tmp.chmod(0o777)
         self.p = subprocess.Popen(["docker", "run", "-i", "--rm", "-v", f"{pdf.parent}:/in:ro", "-v", f"{tmp}:/out", "-e", "EO_REPL=1", *(["-e", "EO_PASSWORD=" + password] if password else []), IMAGE,
-            "eo-render", "/package/bin", "/in/" + pdf.name, "/out", "1"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(tmp / "err.txt", "w"), text=True, errors="replace")
-        self.timer = threading.Timer(120, self.p.kill); self.timer.start()
+            "timeout", "-s", "KILL", "120", "eo-render", "/package/bin", "/in/" + pdf.name, "/out", "1"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(tmp / "err.txt", "w"), text=True, errors="replace")
+        self.timer = threading.Timer(125, self.p.kill); self.timer.daemon = True; self.timer.start()
         self.read()
     def read(self):
         while True:
@@ -130,13 +130,25 @@ def try_pdf(item):
         if e: e.close()
     return r, tmp
 
-todo = queue.Queue(); [todo.put(i) for i in items]; results = []
+import os
+def folder(item): return out / re.sub(r"[^A-Za-z0-9_.-]", "_", pathlib.Path(item[0]).stem)[:50]
+# Each in a process of its own: MuPDF never ends with some, and isn't made for threads
+if os.environ.get("LAB_ONE"):
+    print("@R " + json.dumps(try_pdf(items[int(os.environ["LAB_ONE"])])[0]), flush=True); sys.exit()
+def one(n):
+    try:
+        ran = subprocess.run([sys.executable, *sys.argv], env={**os.environ, "LAB_ONE": str(n)}, capture_output=True, text=True, timeout=170)
+        lines = [l for l in ran.stdout.splitlines() if l.startswith("@R ")]
+        r = json.loads(lines[-1][3:]) if lines else {"pdf": items[n][0].split("/")[-1], "crash": "lab", "err": ran.stderr[-600:]}
+    except subprocess.TimeoutExpired: r = {"pdf": items[n][0].split("/")[-1], "crash": "lab: too long"}
+    return r, folder(items[n])
+todo = queue.Queue(); [todo.put(i) for i in range(len(items))]; results = []
 def worker():
     while True:
         try: i = todo.get_nowait()
         except queue.Empty: return
-        r, tmp = try_pdf(i); results.append((r, tmp)); print("@R " + json.dumps(r), flush=True)
-ts = [threading.Thread(target=worker) for _ in range(3)]; [t.start() for t in ts]; [t.join() for t in ts]
+        r, tmp = one(i); results.append((r, tmp)); print("@R " + json.dumps(r), flush=True)
+ts = [threading.Thread(target=worker) for _ in range(4)]; [t.start() for t in ts]; [t.join() for t in ts]
 count = {}
 for r, _ in results:
     k = "crash" if "crash" in r else r["result"].split()[0] if r["result"] != "ok" else "left:changed" if r["left"] else "ok"
