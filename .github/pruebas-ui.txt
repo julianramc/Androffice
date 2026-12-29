@@ -1,0 +1,3 @@
+build/tests/ui/cells-spanish.sh
+build/tests/ui/cells-spanish.sh
+build/tests/ui/cells-spanish.sh
