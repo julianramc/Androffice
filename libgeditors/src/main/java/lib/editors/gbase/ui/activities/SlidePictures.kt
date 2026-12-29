@@ -2,12 +2,14 @@ package lib.editors.gbase.ui.activities
 
 import android.graphics.Bitmap
 import android.util.Log
+import java.nio.IntBuffer
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.sqrt
 import kotlinx.coroutines.withContext
 import lib.editors.base.engine.EditorDocument
 import lib.editors.base.engine.EditorEngine
+import lib.editors.gbase.show.LayerPixels
 import lib.editors.gbase.show.SlideMotion
 import lib.editors.gbase.show.SlidePicture
 
@@ -47,9 +49,18 @@ internal object SlidePictures {
             val bottom = if (area == null) height else ceil((area.y + area.height + AROUND_MM) * scale).toInt()
             val bitmap = Bitmap.createBitmap((right - left).coerceIn(1, 3 * width), (bottom - top).coerceIn(1, 3 * height), Bitmap.Config.ARGB_8888)
             document.renderLayer(index, slide, width, height, left, top, bitmap)
+            timesOpacity(bitmap)
             SlidePicture.Layer(bitmap, left, top)
         }
         return SlidePicture(motion, layers, width, height, scale.toFloat())
+    }
+
+    private fun timesOpacity(bitmap: Bitmap) {
+        val pixels = IntBuffer.allocate(bitmap.width * bitmap.height)
+        bitmap.copyPixelsToBuffer(pixels)
+        LayerPixels.timesOpacity(pixels.array())
+        pixels.rewind()
+        bitmap.copyPixelsFromBuffer(pixels)
     }
 
     private const val AROUND_MM = 4.0
