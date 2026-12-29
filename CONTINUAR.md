@@ -760,6 +760,8 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - Presentaciones (`slides.js`, `show/`): las animaciones de los objetos se ven al presentar, vista del presentador en el celular con las
   diapositivas en otra pantalla, puntero, teclas de un control remoto, ordenar arrastrando las miniaturas, alinear, distribuir,
   guías al mover objetos, y sacar las diapositivas como imágenes o como PDF con sus notas.
+- Al presentar, una diapositiva con animaciones salía en blanco: el motor da los colores enteros y Android los guarda multiplicados por
+  su opacidad, así que lo vacío de cada objeto se sumaba como blanco (`LayerPixels.kt`). Toda imagen "sobre nada" del motor lo necesita.
 - Corregido de paso: con un teclado conectado, Android oscurecía toda la hoja o el documento que tenía el foco
   (`defaultFocusHighlightEnabled`).
 - Pruebas de pantalla nuevas: `cells-spanish`, `cells-tools`, `docs-pages` y `slides-show`.
