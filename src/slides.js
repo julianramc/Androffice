@@ -152,7 +152,7 @@ window["eoSlides"] = function (engine, api, presentation, shared) {
 	// ---------------------------------------------------------------------------------
 	// Playing. A moment lasts STEP ms; what goes on after MOST (repeated until the next click) stops there
 
-	var STEP = 40, MOST = 12000, MOST_CLICKS = 200;
+	var STEP = 40, MOST = 12000, MOST_CLICKS = 200, SETTLED = 5;
 	var MASKS = ["blindsRows", "blindsColumns", "boxIn", "boxOut", "checkerRows", "checkerColumns", "circleIn", "circleIn", "circleOut", "diamondIn", "diamondIn",
 		"diamondOut", "dissolve", "fade", "slideTop", "slideBottom", "slideLeft", "slideRight", "plusIn", "plusOut", "bandColumnIn", "bandRowIn", "bandColumnOut",
 		"bandRowOut", "barsRows", "barsColumns", "stripsDownLeft", "stripsUpLeft", "stripsDownRight", "stripsUpRight", "wedge", "wheel1", "wheel2", "wheel3",
@@ -225,13 +225,15 @@ window["eoSlides"] = function (engine, api, presentation, shared) {
 			});
 		}
 		function play() {
-			var frames = [], time = 0;
+			var frames = [], time = 0, still = 0;
 			moment(frames, 0);
+			// What plays by itself starts some moments after the slide comes
 			do {
 				player.onFrame();
 				time += STEP;
 				moment(frames, time);
-			} while (isPlaying() && time < MOST);
+				still = isPlaying() ? 0 : still + 1;
+			} while (still < SETTLED && time < MOST);
 			steps.push(frames);
 		}
 		if (slide.timing) {
