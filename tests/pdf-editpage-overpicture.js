@@ -27,7 +27,7 @@ t.run("puts the text over it", function () {
 	t.eq("drawn by sdkjs", eoEngine.pageOrigin(0), -1);
 	var first = drawings()[0], size = [eoEngine.getPageWidth(0), eoEngine.getPageHeight(0)];
 	first.Recalculate();
-	t.ok("the picture behind", first.IsImage() && first.getRasterImageId && first.getRasterImageId() === "page-1.png");
+	t.ok("the picture behind", first.IsImage() && first.blipFill.RasterImageId === "page-1.png");
 	t.ok("as big as the page", Math.abs(first.extX - size[0]) < 0.5 && Math.abs(first.extY - size[1]) < 0.5 && Math.abs(first.x) < 0.5 && Math.abs(first.y) < 0.5);
 	t.ok("only text over it", drawings().length > 1 && drawings().slice(1).every(function (drawing) { return text(drawing).trim() !== ""; }));
 	var state = t.state();
