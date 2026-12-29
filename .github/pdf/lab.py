@@ -27,7 +27,7 @@ def differs(before, after):
     a, b = squares(before), squares(after)
     if a.shape != b.shape: return -1, 0
     c = (np.abs(a - b).max(2) > 40).sum()
-    return int(c), round(100 * c / (a.shape[0] * a.shape[1]), 2)
+    return int(c), float(round(100 * c / (a.shape[0] * a.shape[1]), 2))
 
 class Engine:
     def __init__(self, pdf, tmp):
@@ -64,7 +64,7 @@ def try_pdf(item):
             r.update(json.loads(e(f"JSON.stringify(lab.stats({page}))")))
             e(f"!render {page} /out/after.png")
             r["changed"], r["percent"] = differs(look(tmp / "before.png"), look(tmp / "after.png"))
-            r["left"] = r["percent"] > 1.5 or r["changed"] < 0
+            r["left"] = bool(r["percent"] > 1.5 or r["changed"] < 0)
             r["tap"] = json.loads(e(f"JSON.stringify(lab.tap({page}))"))
             e(f"!render {page} /out/typed.png")
             saved = e("!save /out/saved.pdf"); r["saved"] = saved
