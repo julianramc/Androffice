@@ -49,6 +49,8 @@ class ConvertActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // What an editor shows, to begin with
+        if (savedInstanceState == null && viewModel.source == null) intent.data?.let(viewModel::choose)
         setContentView(ComposeView(this).apply {
             setContent {
                 ManagerTheme {
