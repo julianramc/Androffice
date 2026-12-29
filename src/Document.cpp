@@ -1,6 +1,7 @@
 #include "Document.h"
 #include "DrawingDocument.h"
 #include "JavaStrings.h"
+#include "PdfBoxes.h"
 
 #include "cells_js.h"
 #include "markdown_js.h"
@@ -23,18 +24,26 @@
 #include "DesktopEditor/graphics/pro/Fonts.h"
 #include "DesktopEditor/graphics/pro/Image.h"
 #include "DesktopEditor/raster/BgraFrame.h"
+#include "OfficeUtils/src/OfficeUtils.h"
 #include "PdfFile/PdfFile.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+#include <fcntl.h>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 #ifdef __ANDROID__
@@ -509,13 +518,57 @@ namespace eo
 
 	// sdkjs' PDF editor (pdf.js) on core's PDF reader. Its scripts are part of the document
 	// editor's, so docbuilder opens a blank document for the context first.
+	// Adds to the engine's copy of a PDF what core's writer needs to be in its pages (PdfBoxes.h)
+	static void WritePageBoxes(const std::wstring& path)
+	{
+		std::string name = Utf8FromWide(path), update;
+		int file = open(name.c_str(), O_RDONLY);
+		struct stat info;
+		if (file < 0)
+			return;
+		if (fstat(file, &info) == 0 && info.st_size > 0)
+		{
+			void* data = mmap(nullptr, (size_t)info.st_size, PROT_READ, MAP_PRIVATE, file, 0);
+			if (data != MAP_FAILED)
+			{
+				update = PageBoxesUpdate(std::string_view((const char*)data, (size_t)info.st_size), [](std::string_view deflated)
+				{
+					COfficeUtils zip;
+					std::string text;
+					// Its size isn't known: up to a thousand times, the most deflate does
+					for (size_t size = deflated.size() * 8 + 1024; size <= deflated.size() * 1032 + 65536; size *= 4)
+					{
+						text.resize(size);
+						ULONG length = (ULONG)size;
+						if (zip.Uncompress((BYTE*)&text[0], &length, (BYTE*)deflated.data(), (ULONG)deflated.size()) == S_OK)
+							return text.substr(0, length);
+					}
+					return std::string();
+				});
+				munmap(data, (size_t)info.st_size);
+			}
+		}
+		close(file);
+		if (update.empty())
+			return;
+		std::ofstream copy(name, std::ios::binary | std::ios::app);
+		copy.write(update.data(), (std::streamsize)update.size());
+		copy.close();
+		// All of it or nothing
+		if (!copy && truncate(name.c_str(), info.st_size) != 0)
+			NSFile::CFileBinary::Remove(path);
+	}
+
 	int Document::OpenPdf(const std::wstring& path, const std::wstring& tempDir, const std::wstring& password)
 	{
 		Timer timer;
 		m_private->builder->CloseFile();
 		m_private->pdfCopy = tempDir + L"/original.pdf";
 		m_private->pdfPages.reset(new DrawingDocument());
-		DrawingDocument::OpenResult opened = NSFile::CFileBinary::Copy(path, m_private->pdfCopy)
+		bool copied = NSFile::CFileBinary::Copy(path, m_private->pdfCopy);
+		if (copied)
+			WritePageBoxes(m_private->pdfCopy);
+		DrawingDocument::OpenResult opened = copied
 			? m_private->pdfPages->Open(m_private->pdfCopy, password, tempDir) : DrawingDocument::Failed;
 		if (opened != DrawingDocument::Opened)
 		{
@@ -800,6 +853,9 @@ namespace eo
 		}
 	}
 
+	// How long to draw a page's picture, about
+	static const double MAX_PICTURE_MS = 8000;
+
 	// What is behind the text of a page of the PDF, for pdf.js' editPageOverPicture: a picture in the
 	// images directory, sharp enough to be printed
 	void Document::WritePagePicture()
@@ -809,20 +865,33 @@ namespace eo
 		std::wstring name = L"page-" + std::to_wstring(++m_private->pagePictures) + L".png";
 		PageSize size = m_private->pdfPages && page >= 0 ? m_private->pdfPages->GetPageSize(page) : PageSize();
 		int width = 0, height = 0;
-		if (size.widthMm > 0 && size.heightMm > 0 && !dir.empty())
+		std::vector<unsigned char> pixels;
+		// Draws it at so many pixels a mm; tells how many milliseconds it took, less than 0 if it can't
+		auto draw = [&](double scale) -> double
 		{
-			// 200 dots an inch, fewer for a poster
-			double scale = std::min(200 / 25.4, 3200 / std::max(size.widthMm, size.heightMm));
+			auto start = std::chrono::steady_clock::now();
 			width = std::max(1, (int)(size.widthMm * scale));
 			height = std::max(1, (int)(size.heightMm * scale));
-			std::vector<unsigned char> pixels((size_t)width * height * 4);
+			pixels.assign((size_t)width * height * 4, 0);
+			if (!m_private->pdfPages->RenderTile(page, width, height, 0, 0, width, height, pixels.data(), false, false, false))
+				return -1;
+			return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+		};
+		if (size.widthMm > 0 && size.heightMm > 0 && !dir.empty())
+		{
+			// 200 dots an inch, fewer for a poster. A page of hundreds of parts seen through masks would
+			// take minutes: a small one first tells how large it can be, down to 100 dots
+			double scale = std::min(200 / 25.4, 3200 / std::max(size.widthMm, size.heightMm)), small = scale / 4;
+			double took = draw(small);
+			if (took * 16 > MAX_PICTURE_MS)
+				scale = std::max(scale / 2, small * std::sqrt(MAX_PICTURE_MS / took));
+			bool drawn = took >= 0 && took * 4 <= 2 * MAX_PICTURE_MS && draw(scale) >= 0;
 			CBgraFrame frame;
 			frame.put_Data(pixels.data());
 			frame.put_Width(width);
 			frame.put_Height(height);
 			frame.put_Stride(4 * width);
-			if (!m_private->pdfPages->RenderTile(page, width, height, 0, 0, width, height, pixels.data(), false, false, false) ||
-			    !frame.SaveFile(dir + L"/" + name, 4 /* PNG */))
+			if (!drawn || !frame.SaveFile(dir + L"/" + name, 4 /* PNG */))
 				width = 0;
 			// The pixels are the vector's
 			frame.put_Data(nullptr);
