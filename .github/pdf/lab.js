@@ -26,6 +26,7 @@ window.lab = {
 		eoEngine.mouse(0, p, x, y, 1, false, false); eoEngine.mouse(2, p, x, y, 1, false, false);
 		var s = JSON.parse(eoEngine.getState());
 		var r = { cursor: !!s.cursor, before: this.content(best).GetText({ "ParaSeparator": " " }).slice(0, 40), error: s.error };
+		if (!s.cursor) r.instead = { drawings: (s.drawings || []).length, url: s.openUrl, navigate: s.navigate, annot: s.pdf && s.pdf.annotation, field: s.pdf && s.pdf.field, box: [best.x, best.y, best.extX, best.extY], over: this.drawings(p).filter(function (d) { return d !== best && x > d.x && x < d.x + d.extX && y > d.y && y < d.y + d.extY; }).map(function (d) { return (self.content(d) ? "text" : d.IsImage && d.IsImage() ? "image" : "shape") + (self.drawings(p).indexOf(d) > self.drawings(p).indexOf(best) ? " above" : " below"); }).slice(0, 6), field_at: (this.doc.GetPageInfo(p).fields || []).length };
 		eoEngine.commitText("QZX");
 		s = JSON.parse(eoEngine.getState());
 		r.typed = this.content(best).GetText({ "ParaSeparator": " " }).indexOf("QZX") >= 0; r.error = r.error || s.error;

@@ -1,2 +1,5 @@
+build/tests/ui/pdf-edit-reasons.sh
 build/tests/ui/pdf-lab-seen-1.sh
+build/tests/ui/pdf-edit-look.sh
+build/tests/ui/pdf-edit-text.sh
 build/tests/ui/pdf-lab-seen-2.sh

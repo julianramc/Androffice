@@ -68,6 +68,9 @@ def try_pdf(item):
             r["tap"] = json.loads(e(f"JSON.stringify(lab.tap({page}))"))
             e(f"!render {page} /out/typed.png")
             saved = e("!save /out/saved.pdf"); r["saved"] = saved
+            if saved != "0":
+                r["save_error"] = e("try { eoEngine.savePdf(); 'sdkjs is fine' } catch (x) { x + ' ' + String(x && x.stack).slice(0, 400) }")[:500].replace("\n", " ")
+                r["err"] = (tmp / "err.txt").read_text(errors="replace")[-400:]
             try:
                 d = pymupdf.open(tmp / "saved.pdf"); text = d[page].get_text()
                 r["saved_typed"] = "QZX" in text; r["saved_chars"] = len(text.strip())

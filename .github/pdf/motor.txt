@@ -3,6 +3,8 @@ editors-engine/tests/pdf-editpage-coediting.js
 editors-engine/tests/pdf-editpage-fonts.js
 editors-engine/tests/pdf-editpage-leave.js
 editors-engine/tests/pdf-editpage-limits.js
+editors-engine/tests/pdf-editpage-ownfonts.js
+editors-engine/tests/pdf-editpage-picture.js
 editors-engine/tests/pdf-editpage-turned.js
 editors-engine/tests/pdf-editpage-unreadable.js
 editors-engine/tests/pdf-editpage.js
