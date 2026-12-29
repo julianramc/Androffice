@@ -122,6 +122,11 @@ internal class Slideshow(
             isPen
         }
         dialog.setContentView(root)
+        // The slide keeps the focus: without one, the first key after touching the screen, of a remote
+        // control too, would only give it to a button
+        view.isFocusableInTouchMode = true
+        view.defaultFocusHighlightEnabled = false
+        view.requestFocus()
         dialog.window?.let { window ->
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
