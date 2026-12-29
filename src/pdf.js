@@ -1956,6 +1956,14 @@ function pdfEngine(api) {
 			content.CheckRunContent(function (run) {
 				var fonts = run.Pr && run.Pr.RFonts, name = fonts && fonts.Ascii ? fonts.Ascii.Name : "", own = keeps ? takeFileFont(name) : null;
 				if (own) {
+					// Letters that came as spaces, which aren't drawn
+					replaceFileLetters(run, function (item) {
+						var seen = AscCommon.IsSpace(item.Value) || isLostCode(item.Value) ? isSeen(name, item.GetGid()) : !item.IsSpace();
+						if (seen !== item.IsSpace())
+							return item;
+						return seen ? new AscWord.CPdfRunText(item.GetGid(), isLostCode(item.Value) ? item.Value : 0xE000 + (item.GetGid() & 0xFFF), item.originWidth, item.originSize) :
+							new AscWord.CPdfRunSpace(item.GetGid(), 32, item.originWidth, item.originSize);
+					});
 					restoreSize(run, function (item) {
 						return AscCommon.g_oTextMeasurer.GetGraphemeByGid(item.GetGid(), name, 0, item.Value);
 					});
@@ -1979,12 +1987,25 @@ function pdfEngine(api) {
 						run.Set_RFonts(changed);
 				}
 				replaceFileLetters(run, function (item) {
+					if (isLostCode(item.Value))
+						return new AscWord.CPdfRunSpace(0, 32, item.originWidth, item.originSize);
 					var Letter = item.IsSpace() ? AscWord.CPdfRunSpace : AscWord.CPdfRunText;
 					return new Letter(0, item.Value, item.originWidth, item.originSize);
 				});
 				return false;
 			});
 		});
+	}
+	// If a font of the file draws something for a glyph: a space's is empty
+	function isSeen(name, gid) {
+		var seen = fileFont(name).seen = fileFont(name).seen || {};
+		if (gid && seen[gid] === undefined) {
+			var measurer = AscCommon.g_oTextMeasurer;
+			measurer.SetFontInternal(name, AscFonts.MEASURE_FONTSIZE, 0);
+			var box = measurer.GetBBox(gid);
+			seen[gid] = !!box && box.fMaxX > box.fMinX && box.fMaxY > box.fMinY;
+		}
+		return !!gid && seen[gid];
 	}
 	// Core's reader gives sizes in whole points, cut off: 9.96, what most programs write for 10, comes as
 	// 9, and the letters stay as far apart as they were. How wide they are in the file tells their size
@@ -2027,9 +2048,14 @@ function pdfEngine(api) {
 	}
 	function hasLetters(drawing) {
 		return textsOf(drawing).some(function (content) {
-			var found = false;
+			var found = false, space = 0;
 			content.CheckRunContent(function (run) {
-				found = found || run.Content.some(function (item) { return item.IsText(); });
+				// Letters that the file doesn't tell come as spaces, each with its glyph (see unreadableFonts)
+				found = found || run.Content.some(function (item) {
+					if (item.IsText() || space && item.IsPdfText() && item.GetGid() && item.GetGid() !== space)
+						return true;
+					space = item.IsPdfText() && item.GetGid() || space;
+				});
 				return found;
 			});
 			return found;
@@ -2070,6 +2096,19 @@ function pdfEngine(api) {
 			"\nfields " + (info.fields || []).length + ", annotations " + (info.annots || []).length + ", turned " + (viewer.file.pages[page].eoRotate || 0) +
 			(engine["isSigned"]() ? ", signed" : "");
 	}
+	// Codes that sdkjs takes for tabs and line breaks, without their glyphs: of fonts whose letters the
+	// file doesn't tell they are letters as the others
+	var LOST_CODES = 0xE000;
+	function isLostCode(code) { return code === LOST_CODES + 9 || code === LOST_CODES + 10 || code === LOST_CODES + 13; }
+	(function () {
+		var add = AscWord.CRun.prototype.AddPdfOriginText;
+		AscWord.CRun.prototype.AddPdfOriginText = function (gids, text) {
+			var args = Array.prototype.slice.call(arguments);
+			if (typeof text === "string" && !this.IsMathRun())
+				args[1] = text.replace(/[\t\n\r]/g, function (code) { return String.fromCharCode(LOST_CODES + code.charCodeAt(0)); });
+			return add.apply(this, args);
+		};
+	})();
 	// The fonts of a scanned page whose letters the file doesn't tell (no ToUnicode), by their names:
 	// the reader gives the codes of the font then, which also make control characters, and the scan
 	// spaces for those it can't take for letters (each with the glyph of its letter: a font has one
@@ -2085,7 +2124,7 @@ function pdfEngine(api) {
 						if (!item.IsPdfText())
 							return;
 						font.letters++;
-						if (item.Value < 32 || item.Value >= 0x7F && item.Value < 0xA0 || item.Value === 0xFFFD)
+						if (item.Value < 32 || isLostCode(item.Value) || item.Value >= 0x7F && item.Value < 0xA0 || item.Value === 0xFFFD)
 							font.unknown++;
 						else if (item.Value === 32)
 							font.spaces[item.GetGid()] = (font.spaces[item.GetGid()] || 0) + 1;
@@ -2136,9 +2175,10 @@ function pdfEngine(api) {
 	function replaceFileLetters(run, letter) {
 		for (var i = 0; i < run.Content.length; i++) {
 			var item = run.Content[i];
-			if (item.IsPdfText()) {
+			var changed = item.IsPdfText() ? letter(item) : item;
+			if (changed !== item) {
 				run.Remove_FromContent(i, 1);
-				run.Add_ToContent(i, letter(item));
+				run.Add_ToContent(i, changed);
 			}
 		}
 	}

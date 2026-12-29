@@ -34,6 +34,12 @@ t.run("makes it editable with them", function () {
 	t.eq("no problem", eoEngine.editPageProblem(), "");
 	t.eq("drawn by sdkjs", eoEngine.pageOrigin(0), -1);
 	t.ok("text boxes", drawings().length > 0);
+	// sdkjs takes some codes for spaces, which it doesn't draw
+	var seen = 0;
+	drawings().forEach(function (drawing) {
+		drawing.getDocContent().CheckRunContent(function (run) { run.Content.forEach(function (item) { seen += item.IsText() ? 1 : 0; }); });
+	});
+	t.ok("with letters to see: " + seen, seen > 10);
 	t.ok("in the file's font: " + fonts(), fonts().length > 0 && fonts().every(function (name) { return name.indexOf(AscFonts.getEmbeddedFontPrefix()) === 0; }));
 });
 t.run("what is typed is in an installed one", function () {

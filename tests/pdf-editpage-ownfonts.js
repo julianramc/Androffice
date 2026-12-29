@@ -73,22 +73,22 @@ t.run("types others in the installed one", function () {
 	t.ok("in one font", word("Quibdó").every(function (letter) { return !inFile(letter) && letter.font === word("Quibdó")[0].font; }));
 	t.ok("as big as the others", word("Quibdó").every(function (letter) { return Math.abs(letter.size - 9.96) < 0.06 && letter.width > 0; }));
 	t.ok("the rest stays in the file's", word("Saldo").every(inFile) && word("nota").every(inFile));
-	t.ok("in their order", textBox("nota Quibdó Saldo final") !== undefined);
+	t.ok("in their order", textBox("nota Quibdó Esta constancia") !== undefined);
 	eoEngine.commitText("todo ");
-	t.ok("typing goes on after them", textBox("nota Quibdó todo Saldo final") !== undefined);
+	t.ok("typing goes on after them", textBox("nota Quibdó todo Esta constancia") !== undefined);
 });
 t.run("composes a word as keyboards do", function () {
 	eoEngine.setComposingText("sal");
 	eoEngine.setComposingText("saldo");
 	eoEngine.commitText("saldo ");
 	t.noError("composing");
-	t.ok("once: " + textBox("Quibdó").getDocContent().GetText({}), textBox("todo saldo Saldo final") !== undefined);
+	t.ok("once: " + textBox("Quibdó").getDocContent().GetText({}), textBox("todo saldo Esta constancia") !== undefined);
 });
 t.run("deletes them", function () {
 	eoEngine.keyDown(8, false, false);
-	t.ok("the last one", textBox("todo saldoSaldo final") !== undefined);
+	t.ok("the last one", textBox("todo saldoEsta constancia") !== undefined);
 	eoEngine.commitText(" ");
-	t.ok("typed again", textBox("todo saldo Saldo final") !== undefined);
+	t.ok("typed again", textBox("todo saldo Esta constancia") !== undefined);
 });
 t.run("makes a word bold in the installed font", function () {
 	tapStart("Quibdó");
