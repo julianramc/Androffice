@@ -193,6 +193,9 @@ namespace eo
 		// Readers opened since (see ReplacePdfReader)
 		int pdfReaders = 0;
 
+		// The fonts of the PDF among the engine's (AddFileFonts)
+		std::vector<std::wstring> fileFonts;
+
 		// Decoded images and metafiles, so tiles don't decode them again
 		NSImages::IImageFilesCache* imageCache = nullptr;
 
@@ -559,6 +562,7 @@ namespace eo
 		if (m_private->builder)
 			m_private->builder->CloseFile();
 		m_private->builder.reset();
+		RemoveFileFonts();
 		// After sdkjs, which reads it
 		m_private->pdfPages.reset();
 		RELEASEINTERFACE(m_private->imageCache);
@@ -749,9 +753,11 @@ namespace eo
 		std::string text = done && result.IsString()
 			? Utf8FromWide(result.ToString().c_str()) : std::string();
 		// What the scripts ask of the engine after a command
-		int requests = (int)m_private->RunNumber(L"(window.eoPdfReopen ? 1 : 0) + (window.eoImages ? 2 : 0)");
+		int requests = (int)m_private->RunNumber(L"(window.eoPdfReopen ? 1 : 0) + (window.eoImages ? 2 : 0) + (window.eoFileFonts ? 4 : 0)");
 		if (requests & 2)
 			WriteImages();
+		if (requests & 4)
+			AddFileFonts();
 		if (m_private->isPdf && (requests & 1))
 			ReopenPdf();
 		return text;
@@ -786,6 +792,54 @@ namespace eo
 				file.CloseFile();
 			}
 		}
+	}
+
+	// The PDF's own fonts that pages made editable are drawn with (pdf.js' takeFileFont): the graphics
+	// find fonts by name, so each becomes one more of the list, under a name nothing else has: with
+	// its own ("Calibri ..."), documents' Calibri would be drawn with the few letters of the PDF's
+	void Document::AddFileFonts()
+	{
+		static int count = 0;
+		CPdfFile* file = m_private->pdfPages ? dynamic_cast<CPdfFile*>(m_private->pdfPages->File()) : nullptr;
+		for (;;)
+		{
+			CDocBuilderValue font;
+			if (!m_private->Run(L"eoEngine.takeFileFont()", &font) || !font.IsString())
+				return;
+			std::wstring name = font.ToString().c_str();
+			if (name.empty())
+				return;
+			// A copy: the reader that extracted it is replaced as the document is saved, and the
+			// graphics keep fonts by their paths
+			std::wstring number = std::to_wstring(++count);
+			std::wstring path = NSFile::GetDirectoryName(m_private->pdfCopy) + L"/filefont" + number;
+			std::wstring drawn = L"~filefont~" + number;
+			std::wstring source = file ? file->GetEmbeddedFontPath(name) : std::wstring();
+			if (!source.empty() && NSFile::CFileBinary::Copy(source, path))
+			{
+				g_fonts->GetList()->GetFonts()->push_back(new NSFonts::CFontInfo(drawn, L"Regular", path, 0, FALSE, FALSE, FALSE, nullptr,
+					0, 0, 0, 0, 0, 0, 400, 5, 0, NSFonts::fontUnknown, 0, 0, 0, 0, 0, 0, 0));
+				m_private->fileFonts.push_back(drawn);
+			}
+			m_private->Run(L"eoEngine.fileFontAdded(" + JsString(drawn) + L");");
+		}
+	}
+
+	void Document::RemoveFileFonts()
+	{
+		if (g_fonts && !m_private->fileFonts.empty())
+		{
+			std::vector<NSFonts::CFontInfo*>* fonts = g_fonts->GetList()->GetFonts();
+			for (size_t i = fonts->size(); i-- > 0;)
+			{
+				NSFonts::CFontInfo* info = (*fonts)[i];
+				if (std::find(m_private->fileFonts.begin(), m_private->fileFonts.end(), info->m_wsFontName) == m_private->fileFonts.end())
+					continue;
+				fonts->erase(fonts->begin() + i);
+				delete info;
+			}
+		}
+		m_private->fileFonts.clear();
 	}
 
 	// Co-editing opens the server's file (pdf.js asks for it, eoPdfReopen): the engine's reader
@@ -970,9 +1024,11 @@ namespace eo
 		bool drawn = m_private->Run(draw);
 		// Textures and patterns the tile has for the first time become files (engine.js' imageFile),
 		// which the graphics draw from: once they are written, the tile is drawn again
-		if (drawn && m_private->RunNumber(L"window.eoImages ? 1 : 0") == 1)
+		if (drawn && m_private->RunNumber(L"window.eoImages || window.eoFileFonts ? 1 : 0") == 1)
 		{
 			WriteImages();
+			if (m_private->isPdf)
+				AddFileFonts();
 			drawn = m_private->Run(L"eoEngine.beginTile();") && AttachTile(pixels, width, height, rgba) && m_private->Run(draw);
 		}
 		return drawn;
