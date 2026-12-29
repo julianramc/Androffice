@@ -79,6 +79,11 @@ object EditorsContract {
      */
     const val UNLOCK_CLASSNAME = "lib.pdftools.ui.UnlockPdfActivity"
     const val KEY_UNLOCK_PASSWORD = "KEY_UNLOCK_PASSWORD"
+    /** The app's tools for PDFs: with the files of [Intent.EXTRA_STREAM] to begin with. */
+    const val PDF_TOOLS_CLASSNAME = "lib.pdftools.ui.PdfToolsActivity"
+    /** Signing a PDF with a certificate, and converting a file: of the intent's data. */
+    const val SIGN_PDF_CLASSNAME = "lib.pdftools.ui.SignPdfActivity"
+    const val CONVERT_CLASSNAME = "lib.convert.ui.ConvertActivity"
     /** Sharing a copy of a PDF (the intent's data) without its author's data, and without its comments with [KEY_CLEAN_COMMENTS]. */
     const val CLEAN_CLASSNAME = "lib.pdftools.ui.CleanPdfActivity"
     const val KEY_CLEAN_COMMENTS = "KEY_CLEAN_COMMENTS"

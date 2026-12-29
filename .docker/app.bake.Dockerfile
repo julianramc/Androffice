@@ -104,6 +104,8 @@ FROM android-toolchain AS editors-sources
     COPY --from=core-android-arm64 / /src/build/out/core-android/arm64-v8a
     COPY --from=core-android-x64 / /src/build/out/core-android/x86_64
     COPY --from=sdkjs-native / /src/build/out/sdkjs
+    # What the editor engine joins shapes with (editors-engine's tools.js)
+    COPY sdkjs/common/Drawings/Format/path-boolean-min.js /src/build/out/sdkjs/common/Drawings/path-boolean-min.js
     COPY --from=dictionaries / /src/build/out/dictionaries
 
 FROM editors-sources AS apk-editors-build
