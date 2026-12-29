@@ -4194,6 +4194,14 @@ window["eoStartEngine"] = function () {
 	// The slides' animations (slides.js)
 	if (isPresentation)
 		slideLayers = window["eoSlides"](engine, api, logicDocument, { changed: function () { allPagesChanged(); } });
+	// The tools of the app's side panels (tools.js)
+	previewKinds["wordArt"] = function () { return window["eoTools"].wordArtPreviews(api); };
+	window["eoTools"][isPresentation ? "presentations" : "documents"](engine, api, logicDocument, {
+		changed: function () { allPagesChanged(); }, ascColor: ascColor, table: applyTable,
+		drawing: function (action) { drawingCommand(action)(); },
+		selectedTable: function () { return selectedElement(Asc.c_oAscTypeSelectElement.Table); },
+		headings: function () { return api.asc_GetAllHeadingParagraphs(); }
+	});
 
 	// Inserts a picture the app copied into the images directory as name; its size in pixels
 	// goes into sdkjs' image loader, which would load it in a browser
@@ -6339,6 +6347,9 @@ function spreadsheetEngine(window, api) {
 	});
 	engine["setCrop"] = edit(engine["setCrop"]);
 	engine["alignDrawings"] = edit(engine["alignDrawings"]);
+	// The tools of the app's side panels (tools.js)
+	previewKinds["wordArt"] = function () { return window["eoTools"].wordArtPreviews(api); };
+	window["eoTools"].sheets(engine, api, { view: view, edit: edit });
 
 	engine["getImagesDirectory"] = function () { return native["GetImagesPath"](); };
 	engine["pdfCommands"] = function () { return pdfCommands(api); };
