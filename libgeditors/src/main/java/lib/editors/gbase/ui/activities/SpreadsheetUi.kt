@@ -43,6 +43,7 @@ import lib.editors.gbase.keyboard.SheetAction
 import lib.editors.gbase.keyboard.cellKeyOf
 import lib.editors.gbase.keyboard.press
 import lib.editors.gbase.tools.CellBar
+import lib.editors.gbase.tools.ListKeys
 import lib.editors.gbase.ui.views.CellText
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.cellReference
@@ -103,6 +104,7 @@ internal class SpreadsheetUi(
     // What was entered last, with its cell: it can be corrected if the cell refuses it
     private var entered: Triple<Int, Int, String>? = null
     private var suggestions: ListPopupWindow? = null
+    private val listKeys = ListKeys()
 
     // A reference inserted into a formula by tapping cells; the next tap replaces it
     private var referenceStart = -1
@@ -202,7 +204,11 @@ internal class SpreadsheetUi(
             if (event.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0) return@setOnKeyListener false
             val down = event.action == KeyEvent.ACTION_DOWN
             val list = suggestions?.takeIf { it.isShowing }
-            if (list != null && (if (down) list.onKeyDown(keyCode, event) else list.onKeyUp(keyCode, event))) return@setOnKeyListener true
+            val isEnter = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+            if (list != null && (!isEnter || listKeys.isPicking) && (if (down) list.onKeyDown(keyCode, event) else list.onKeyUp(keyCode, event))) {
+                if (!isEnter) listKeys.moved()
+                return@setOnKeyListener true
+            }
             val key = cellKeyOf(event.press(), typedOver && !isEditingFormula()) ?: return@setOnKeyListener false
             if (down) cellKey(key)
             true
@@ -218,6 +224,7 @@ internal class SpreadsheetUi(
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
+                listKeys.typed()
                 if (showing || !cellText.hasFocus()) return
                 bar.typed()
                 drawTyped()
