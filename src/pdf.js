@@ -372,9 +372,11 @@ var fileFonts = {}, fileFontsToAdd = [];
 function isFileFontName(name) { return typeof name === "string" && name.indexOf(AscFonts.getEmbeddedFontPrefix()) === 0; }
 // The font of the file with this name if a page made editable here uses it, else null
 function fileFont(name) { return isFileFontName(name) && fileFonts.hasOwnProperty(name) ? fileFonts[name] : null; }
-// The same for a page being made editable: loads it the first time
+// The same for a page being made editable: loads it the first time. Not of fonts that the file only
+// names, which core's reader stands in for: their glyphs' numbers aren't of the font it gives.
+// Those in the file have a hash after their name (core's ComputeFontHash)
 function takeFileFont(name) {
-	if (isFileFontName(name) && !fileFont(name) && loadFileFont(name)) {
+	if (isFileFontName(name) && !fileFont(name) && / [0-9A-F]{32}$/.test(name) && loadFileFont(name)) {
 		fileFonts[name] = { drawn: "", letters: lettersOfFile(name), substitute: substituteFont(name) };
 		fileFontsToAdd.push(name);
 		window["eoFileFonts"] = true;
@@ -1712,7 +1714,39 @@ function pdfEngine(api) {
 		if (leavePage)
 			leavePage();
 	};
-	engine["editPage"] = function (page, limitMs) {
+	engine["editPage"] = function (page, limitMs) { editPage(page, limitMs, null); };
+	// The same for a page that looks different then, as sdkjs doesn't have all that a page can (parts
+	// seen through others, masks): only its text becomes text boxes, over a picture of the rest,
+	// which the engine draws first (Document::WritePagePicture)
+	var pagePicture = null;
+	engine["preparePagePicture"] = function (page) {
+		pagePicture = null;
+		if (!engine["canEditPage"](page))
+			return;
+		pagePicture = { page: page, name: "" };
+		window["eoPagePicture"] = true;
+	};
+	engine["takePagePicture"] = function () {
+		window["eoPagePicture"] = false;
+		return pagePicture ? viewer.file.pages[pagePicture.page].originIndex : -1;
+	};
+	engine["pagePictureWritten"] = function (name, width, height) {
+		if (!name)
+			pagePicture = null;
+		if (!pagePicture)
+			return;
+		preloadImage(api, name, width, height);
+		pagePicture.name = name;
+	};
+	engine["editPageOverPicture"] = function (page, limitMs) {
+		var picture = pagePicture && pagePicture.page === page && pagePicture.name;
+		pagePicture = null;
+		if (!picture)
+			editPageProblem = "changed";
+		else
+			editPage(page, limitMs, picture);
+	};
+	function editPage(page, limitMs, picture) {
 		finishComposing();
 		editPageProblem = editPageFacts = "";
 		leavePage = null;
@@ -1771,6 +1805,8 @@ function pdfEngine(api) {
 			attempt(function () {
 				api.asc_EditPage();
 				scanned = (doc.GetPageInfo(page).drawings || []).filter(function (drawing) { return before.indexOf(drawing) < 0; });
+				if (picture)
+					scanned = overPicture(page, scanned, picture);
 				turnAsInFile(page, scanned);
 				unreadable = unreadableFonts(scanned);
 				var keeps = !(window["eoCoState"] && window["eoCoState"].socket);
@@ -1819,7 +1855,49 @@ function pdfEngine(api) {
 		state["dirtyPages"][page] = true;
 		if (editPageProblem === "failed")
 			throw error;
-	};
+	}
+	// The objects of a scanned page with its text over a picture of all the rest
+	function overPicture(page, drawings, name) {
+		var info = doc.GetPageInfo(page), size = pageSize(page, true), turned = (viewer.file.pages[page].eoRotate || 0) % 180;
+		var texts = drawings.filter(hasLetters), place = info.drawings.indexOf(drawings[0]);
+		if (!texts.length)
+			return drawings;
+		drawings.forEach(function (drawing) {
+			if (texts.indexOf(drawing) < 0)
+				info.RemoveDrawing(drawing.GetId());
+		});
+		texts.forEach(function (drawing) {
+			if (drawing.IsShape()) {
+				drawing.spPr.setFill(AscFormat.CreateNoFillUniFill());
+				drawing.spPr.setLn(AscFormat.CreateNoFillLine());
+			}
+			// Lines and colors behind letters are in the picture
+			textsOf(drawing).forEach(function (content) {
+				content.CheckRunContent(function (run) {
+					run.SetUnderline(undefined);
+					run.SetStrikeout(undefined);
+					run.SetHighlightColor(undefined);
+					return false;
+				});
+			});
+		});
+		var image = new AscPDF.CPdfImage();
+		// As it is seen, which turnAsInFile turns
+		AscFormat.fillImage(image, name, 0, 0, turned ? size[1] : size[0], turned ? size[0] : size[1]);
+		image.SetFromScan(true);
+		doc.AddDrawing(image, page, Math.max(0, place));
+		image.SetNeedRecalc(true);
+		image.eoBehind = true;
+		return [image].concat(texts);
+	}
+	// It is the page's paper: not selected or moved by a tap beside the text
+	(function () {
+		var underMouse = viewer.getPageDrawingByMouse;
+		viewer.getPageDrawingByMouse = function () {
+			var drawing = underMouse.apply(this, arguments);
+			return drawing && drawing.eoBehind ? null : drawing;
+		};
+	})();
 	// Core's reader here gives the objects of a turned page (/Rotate) as it is seen; the web editor's
 	// (WASM) as in the file, where sdkjs puts them and turns the page after (see layout)
 	function turnAsInFile(page, drawings) {

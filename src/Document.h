@@ -87,6 +87,7 @@ namespace eo
 		int ExportMarkdown(const std::wstring& path);
 		void ReopenPdf();
 		void WriteImages();
+		void WritePagePicture();
 		void AddFileFonts();
 		void RemoveFileFonts();
 		bool AttachTile(unsigned char* pixels, int width, int height, bool rgba);

@@ -1,4 +1,5 @@
 #include "DrawingDocument.h"
+#include "NoTextRenderer.h"
 
 #include "DesktopEditor/common/File.h"
 #include "DesktopEditor/graphics/pro/Graphics.h"
@@ -697,7 +698,7 @@ namespace eo
 
 	bool DrawingDocument::RenderTile(int page, int pageWidth, int pageHeight,
 	                                 int x, int y, int width, int height,
-	                                 unsigned char* pixels, bool rgba, bool annotations)
+	                                 unsigned char* pixels, bool rgba, bool annotations, bool text)
 	{
 		if (!m_private->file || page < 0 || page >= GetPageCount())
 			return false;
@@ -712,6 +713,8 @@ namespace eo
 		frame.put_Stride(4 * width);
 
 		NSGraphics::IGraphicsRenderer* renderer = NSGraphics::Create();
+		if (!text)
+			renderer = new NoTextRenderer(renderer);
 		renderer->SetFontManager(m_private->fontManager);
 		renderer->CreateFromBgraFrame(&frame);
 		renderer->SetSwapRGB(rgba);

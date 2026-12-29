@@ -22,6 +22,7 @@
 #include "DesktopEditor/doctrenderer/embed/GraphicsEmbed.h"
 #include "DesktopEditor/graphics/pro/Fonts.h"
 #include "DesktopEditor/graphics/pro/Image.h"
+#include "DesktopEditor/raster/BgraFrame.h"
 #include "PdfFile/PdfFile.h"
 
 #include <algorithm>
@@ -192,6 +193,9 @@ namespace eo
 		std::unique_ptr<DrawingDocument> pdfPages;
 		// Readers opened since (see ReplacePdfReader)
 		int pdfReaders = 0;
+
+		// Pictures of pages without their text so far (WritePagePicture)
+		int pagePictures = 0;
 
 		// The fonts of the PDF among the engine's (AddFileFonts)
 		std::vector<std::wstring> fileFonts;
@@ -753,11 +757,13 @@ namespace eo
 		std::string text = done && result.IsString()
 			? Utf8FromWide(result.ToString().c_str()) : std::string();
 		// What the scripts ask of the engine after a command
-		int requests = (int)m_private->RunNumber(L"(window.eoPdfReopen ? 1 : 0) + (window.eoImages ? 2 : 0) + (window.eoFileFonts ? 4 : 0)");
+		int requests = (int)m_private->RunNumber(L"(window.eoPdfReopen ? 1 : 0) + (window.eoImages ? 2 : 0) + (window.eoFileFonts ? 4 : 0) + (window.eoPagePicture ? 8 : 0)");
 		if (requests & 2)
 			WriteImages();
 		if (requests & 4)
 			AddFileFonts();
+		if (requests & 8)
+			WritePagePicture();
 		if (m_private->isPdf && (requests & 1))
 			ReopenPdf();
 		return text;
@@ -792,6 +798,36 @@ namespace eo
 				file.CloseFile();
 			}
 		}
+	}
+
+	// What is behind the text of a page of the PDF, for pdf.js' editPageOverPicture: a picture in the
+	// images directory, sharp enough to be printed
+	void Document::WritePagePicture()
+	{
+		int page = (int)m_private->RunNumber(L"eoEngine.takePagePicture()");
+		std::wstring dir = WideFromUtf8(Execute(L"eoEngine.getImagesDirectory()"));
+		std::wstring name = L"page-" + std::to_wstring(++m_private->pagePictures) + L".png";
+		PageSize size = m_private->pdfPages && page >= 0 ? m_private->pdfPages->GetPageSize(page) : PageSize();
+		int width = 0, height = 0;
+		if (size.widthMm > 0 && size.heightMm > 0 && !dir.empty())
+		{
+			// 200 dots an inch, fewer for a poster
+			double scale = std::min(200 / 25.4, 3200 / std::max(size.widthMm, size.heightMm));
+			width = std::max(1, (int)(size.widthMm * scale));
+			height = std::max(1, (int)(size.heightMm * scale));
+			std::vector<unsigned char> pixels((size_t)width * height * 4);
+			CBgraFrame frame;
+			frame.put_Data(pixels.data());
+			frame.put_Width(width);
+			frame.put_Height(height);
+			frame.put_Stride(4 * width);
+			if (!m_private->pdfPages->RenderTile(page, width, height, 0, 0, width, height, pixels.data(), false, false, false) ||
+			    !frame.SaveFile(dir + L"/" + name, 4 /* PNG */))
+				width = 0;
+			// The pixels are the vector's
+			frame.put_Data(nullptr);
+		}
+		m_private->Run(L"eoEngine.pagePictureWritten(" + JsString(width > 0 ? name : L"") + L", " + std::to_wstring(width) + L", " + std::to_wstring(height) + L");");
 	}
 
 	// The PDF's own fonts that pages made editable are drawn with (pdf.js' takeFileFont): the graphics
