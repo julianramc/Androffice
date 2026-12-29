@@ -1,7 +1,7 @@
 // document: $OUT_DIR/docs-pdf.pdf
 // save: pdf-editpage.pdf
 // Editing a page's content (the web PDF editor's "Edit page"): its text as text boxes in the
-// fonts installed, its pictures as files, undo, typing; pdf-editpage.reopen.js opens the saved file
+// fonts of the file, its pictures as files, undo, typing; pdf-editpage.reopen.js opens the saved file
 var doc = Asc.editor.getPDFDoc();
 function drawings() { return doc.GetPageInfo(0).drawings || []; }
 function text(drawing) {
@@ -34,12 +34,21 @@ t.run("makes the page editable", function () {
 	t.ok("an undo step", state.interface.CanUndo === true);
 });
 
-t.run("has its text in installed fonts", function () {
+t.run("has its text in the file's fonts", function () {
 	var fonts = {};
 	drawings().forEach(function (drawing) { drawing.getAllFonts(fonts); });
-	t.ok("the file's fonts matched", Object.keys(Asc.editor.embeddedFontsMap || {}).length > 0);
-	t.ok("Liberation Sans", fonts["Liberation Sans"] === true);
-	t.ok("none of the file's", Object.keys(fonts).every(function (name) { return name.indexOf(AscFonts.getEmbeddedFontPrefix()) !== 0; }));
+	t.ok("fonts", Object.keys(fonts).length > 0);
+	t.ok("only the file's: " + Object.keys(fonts), Object.keys(fonts).every(function (name) { return name.indexOf(AscFonts.getEmbeddedFontPrefix()) === 0; }));
+	t.ok("installed ones to show instead", Object.keys(Asc.editor.embeddedFontsMap || {}).length > 0);
+	t.ok("fonts for the engine to draw with", window.eoFileFonts === true);
+});
+
+t.run("tells where its text boxes are", function () {
+	var frames = JSON.parse(eoEngine.textBoxFrames()), box = textBox("key tools");
+	t.ok("some", frames.length > 0 && frames.every(function (frame) { return frame.page === 0 && frame.points.length === 8; }));
+	t.ok("one around the text", frames.some(function (frame) { return Math.abs(frame.points[0] - box.x) < 0.5 && Math.abs(frame.points[1] - box.y) < 0.5; }));
+	t.ok("and how many there were, in numbers: " + eoEngine.editPageFacts(), /^text boxes [1-9]\d*, letters [1-9]\d*, pictures and shapes \d+\nfonts [1-9]/.test(eoEngine.editPageFacts()) && eoEngine.editPageFacts().indexOf("key") < 0);
+	t.eq("a document that wasn't signed", eoEngine.isSigned(), false);
 });
 
 t.run("keeps its pictures as files", function () {

@@ -840,6 +840,12 @@ function pdfEngine(api) {
 		var info = viewer.file.pages[page];
 		return !info || info.originIndex === undefined || info.isRecognized ? -1 : info.originIndex;
 	};
+	// The same also for a page whose text was made editable: its signatures and stamps are still
+	// drawn from there
+	engine["fileOrigin"] = function (page) {
+		var info = viewer.file.pages[page];
+		return !info || info.originIndex === undefined ? -1 : info.originIndex;
+	};
 
 	// What sdkjs draws by its picture in the file while it isn't changed (signatures, stamps, fields
 	// that aren't of a form), by its number there: the engine draws those
@@ -1696,7 +1702,8 @@ function pdfEngine(api) {
 	};
 	var SCAN_BINARY = 2;
 	// Why the last page wasn't made editable, "" if it was: "unreadable" (its file doesn't tell which
-	// letters its text has), "slow" (it takes longer than EDIT_PAGE_MS), "failed" or "changed" (leavePage)
+	// letters its text has), "picture" (it has no text), "slow" (it takes longer than EDIT_PAGE_MS),
+	// "failed" or "changed" (leavePage)
 	var editPageProblem = "", leavePage = null;
 	engine["editPageProblem"] = function () { return editPageProblem; };
 	// Right after editPage: the page goes back to how it was, as if it hadn't been made editable
@@ -1707,7 +1714,7 @@ function pdfEngine(api) {
 	};
 	engine["editPage"] = function (page, limitMs) {
 		finishComposing();
-		editPageProblem = "";
+		editPageProblem = editPageFacts = "";
 		leavePage = null;
 		if (!engine["canEditPage"](page))
 			return;
@@ -1734,7 +1741,7 @@ function pdfEngine(api) {
 			pageRead = null;
 			return read && read.origin === origin && mode === SCAN_BINARY ? read.content : scanPage.apply(this, arguments);
 		};
-		var end = Date.now() + (limitMs || EDIT_PAGE_MS), scanned = [], error = null;
+		var end = Date.now() + (limitMs || EDIT_PAGE_MS), scanned = [], error = null, unreadable = {};
 		function attempt(action) {
 			if (editPageProblem)
 				return;
@@ -1765,10 +1772,14 @@ function pdfEngine(api) {
 				api.asc_EditPage();
 				scanned = (doc.GetPageInfo(page).drawings || []).filter(function (drawing) { return before.indexOf(drawing) < 0; });
 				turnAsInFile(page, scanned);
-				var unreadable = unreadableFonts(scanned), keeps = !(window["eoCoState"] && window["eoCoState"].socket);
+				unreadable = unreadableFonts(scanned);
+				var keeps = !(window["eoCoState"] && window["eoCoState"].socket);
 				// Drawn by its glyphs, text looks right also when the file doesn't tell which letters it has
 				if (Object.keys(unreadable).some(function (name) { return !keeps || !takeFileFont(name); }))
 					editPageProblem = "unreadable";
+				// Scanned, or drawn as shapes: once editable there would be nothing to tap
+				else if (!scanned.some(hasLetters))
+					editPageProblem = "picture";
 				else
 					scanned.forEach(function (drawing) { settleFonts(drawing, unreadable, keeps); });
 			});
@@ -1782,6 +1793,11 @@ function pdfEngine(api) {
 			// Laid out now and not as the page is drawn: what takes too long or fails is known
 			// while the page can still be left as it was
 			attempt(function () { scanned.forEach(function (drawing) { drawing.Recalculate(); }); });
+			try {
+				editPageFacts = factsOf(page, scanned, unreadable) + (error ? "\n" + (error.stack || error.message) : "");
+			} catch (e) {
+				editPageFacts = String(error && error.stack || e);
+			}
 			if (editPageProblem)
 				leave();
 			else
@@ -1930,6 +1946,51 @@ function pdfEngine(api) {
 				});
 		})(drawing);
 		return contents;
+	}
+	function hasLetters(drawing) {
+		return textsOf(drawing).some(function (content) {
+			var found = false;
+			content.CheckRunContent(function (run) {
+				found = found || run.Content.some(function (item) { return item.IsText(); });
+				return found;
+			});
+			return found;
+		});
+	}
+	// Where the text boxes of the pages made editable are, for the app to show what can be tapped
+	engine["textBoxFrames"] = function () {
+		var frames = [];
+		viewer.file.pages.forEach(function (file, page) {
+			((file.isRecognized && viewer.pagesInfo.pages[page] || {}).drawings || []).forEach(function (drawing) {
+				if (drawing.IsShape() && drawing.transform && hasLetters(drawing))
+					frames.push({ "page": page, "points": drawingFrame(drawing.transform, drawing.extX, drawing.extY) });
+			});
+		});
+		return JSON.stringify(frames);
+	};
+	engine["isSigned"] = function () {
+		return doc.widgets.some(function (field) { return field.GetType() === AscPDF.FIELD_TYPES.signature && field.IsFilled(); });
+	};
+	// What the last editPage found, for a report of what went wrong: how many there are of what,
+	// nothing of what the page says
+	var editPageFacts = "";
+	engine["editPageFacts"] = function () { return editPageFacts; };
+	function factsOf(page, drawings, unreadable) {
+		var info = viewer.pagesInfo.pages[page] || {}, boxes = drawings.filter(hasLetters), letters = 0, fonts = {};
+		boxes.forEach(function (drawing) {
+			textsOf(drawing).forEach(function (content) {
+				content.CheckRunContent(function (run) {
+					letters += run.Content.length;
+					fonts[run.Pr && run.Pr.RFonts && run.Pr.RFonts.Ascii ? run.Pr.RFonts.Ascii.Name : ""] = true;
+					return false;
+				});
+			});
+		});
+		var own = Object.keys(fonts).filter(fileFont).length;
+		return "text boxes " + boxes.length + ", letters " + letters + ", pictures and shapes " + (drawings.length - boxes.length) +
+			"\nfonts " + Object.keys(fonts).length + ", of the file " + own + ", without letters " + Object.keys(unreadable).length +
+			"\nfields " + (info.fields || []).length + ", annotations " + (info.annots || []).length + ", turned " + (viewer.file.pages[page].eoRotate || 0) +
+			(engine["isSigned"]() ? ", signed" : "");
 	}
 	// The fonts of a scanned page whose letters the file doesn't tell (no ToUnicode), by their names:
 	// the reader gives the codes of the font then, which also make control characters, and the scan

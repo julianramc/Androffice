@@ -948,6 +948,7 @@ namespace eo
 		// transparent white), turned as the page is, over the page
 		std::wstring index = std::to_wstring(page);
 		int origin = (int)m_private->RunNumber(L"eoEngine.pageOrigin(" + index + L")");
+		int fileOrigin = (int)m_private->RunNumber(L"eoEngine.fileOrigin(" + index + L")");
 		int pageRotation = (int)m_private->RunNumber(L"eoEngine.pageRotation(" + index + L")");
 		int objectRotation = (int)m_private->RunNumber(L"eoEngine.objectRotation(" + index + L")");
 		DrawTurned(pageRotation, pageWidth, pageHeight, x, y, width, height, pixels,
@@ -956,7 +957,7 @@ namespace eo
 				if (origin < 0 || !m_private->pdfPages->RenderTile(origin, w, h, tx, ty, tw, th, target, rgba, false))
 					memset(target, 0xFF, (size_t)tw * th * 4);
 				else
-					DrawStamps(m_private->RunNumbers(L"eoEngine.stampAreas(" + index + L")"), origin, w, h, tx, ty, tw, th, target, rgba);
+					DrawStamps(m_private->RunNumbers(L"eoEngine.stampAreas(" + index + L")"), origin, w, h, tx, ty, tw, th, target, rgba, false);
 				return true;
 			});
 		std::vector<unsigned char> objects((size_t)width * height * 4);
@@ -964,29 +965,47 @@ namespace eo
 			[&](int w, int h, int tx, int ty, int tw, int th, unsigned char* target)
 			{
 				bool drawn = DrawTile(page, w, h, tx, ty, tw, th, target, rgba);
-				// Signatures that weren't changed are pictures in the file
-				if (drawn && origin >= 0)
-					m_private->pdfPages->DrawFields(origin, m_private->RunNumbers(L"eoEngine.pictureFields(" + index + L")"),
+				// Signatures that weren't changed are pictures in the file, also of pages made editable
+				if (drawn && fileOrigin >= 0)
+					m_private->pdfPages->DrawFields(fileOrigin, m_private->RunNumbers(L"eoEngine.pictureFields(" + index + L")"),
 						w, h, tx, ty, tw, th, target, rgba);
 				return drawn;
 			});
 		// The objects over the page, by their opacity (the byte order is the same in both)
-		for (size_t i = 0; i < objects.size(); i += 4)
+		auto drawOver = [pixels](const std::vector<unsigned char>& over)
 		{
-			unsigned int alpha = objects[i + 3];
-			if (alpha == 0)
-				continue;
-			for (size_t c = 0; c < 3; ++c)
-				pixels[i + c] = (unsigned char)((objects[i + c] * alpha + pixels[i + c] * (255 - alpha) + 127) / 255);
+			for (size_t i = 0; i < over.size(); i += 4)
+			{
+				unsigned int alpha = over[i + 3];
+				if (alpha == 0)
+					continue;
+				for (size_t c = 0; c < 3; ++c)
+					pixels[i + c] = (unsigned char)((over[i + c] * alpha + pixels[i + c] * (255 - alpha) + 127) / 255);
+			}
+		};
+		drawOver(objects);
+		// The stamps of a page made editable: over its content, which sdkjs draws
+		std::vector<int> stamped = origin < 0 && fileOrigin >= 0 ? m_private->RunNumbers(L"eoEngine.stampAreas(" + index + L")") : std::vector<int>();
+		if (!stamped.empty())
+		{
+			std::vector<unsigned char> stamps((size_t)width * height * 4);
+			DrawTurned(pageRotation, pageWidth, pageHeight, x, y, width, height, stamps.data(),
+				[&](int w, int h, int tx, int ty, int tw, int th, unsigned char* target)
+				{
+					DrawStamps(stamped, fileOrigin, w, h, tx, ty, tw, th, target, rgba, true);
+					return true;
+				});
+			drawOver(stamps);
 		}
 		return drawn;
 	}
 
-	// The stamps that weren't changed: what core's reader draws with its annotations where they are
+	// The stamps that weren't changed: what core's reader draws with its annotations where they are,
+	// with the page under them or alone (what differs from the page without its annotations)
 	void Document::DrawStamps(const std::vector<int>& areas, int origin, int pageWidth, int pageHeight,
-	                          int x, int y, int width, int height, unsigned char* pixels, bool rgba)
+	                          int x, int y, int width, int height, unsigned char* pixels, bool rgba, bool alone)
 	{
-		std::vector<unsigned char> annotated;
+		std::vector<unsigned char> annotated, plain;
 		for (size_t i = 0; i + 3 < areas.size(); i += 4)
 		{
 			// Of the page (0 to 10000) in the tile's pixels, and those it touches
@@ -1001,11 +1020,28 @@ namespace eo
 				annotated.resize((size_t)width * height * 4);
 				if (!m_private->pdfPages->RenderTile(origin, pageWidth, pageHeight, x, y, width, height, annotated.data(), rgba, true))
 					return;
+				if (alone)
+				{
+					plain.resize(annotated.size());
+					if (!m_private->pdfPages->RenderTile(origin, pageWidth, pageHeight, x, y, width, height, plain.data(), rgba, false))
+						return;
+				}
 			}
 			for (int row = top; row < bottom; ++row)
 			{
 				size_t start = ((size_t)row * width + left) * 4;
-				memcpy(pixels + start, annotated.data() + start, (size_t)(right - left) * 4);
+				if (!alone)
+				{
+					memcpy(pixels + start, annotated.data() + start, (size_t)(right - left) * 4);
+					continue;
+				}
+				for (size_t i = start; i < start + (size_t)(right - left) * 4; i += 4)
+				{
+					if (memcmp(annotated.data() + i, plain.data() + i, 3) == 0)
+						continue;
+					memcpy(pixels + i, annotated.data() + i, 3);
+					pixels[i + 3] = 255;
+				}
 			}
 		}
 	}

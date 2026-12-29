@@ -1,8 +1,8 @@
 // document: editors-engine/tests/documents/subset-fonts.pdf
 // save: pdf-editpage-fonts.pdf
-// A page whose fonts are embedded as subsets, as most programs write them: their glyphs are
-// numbered differently than the installed fonts', so once its text is editable in those the
-// letters are found by what they are, not by their number in the file's font
+// A page whose fonts are embedded as subsets, as most programs write them: its text keeps them,
+// with the glyphs it has there; what is typed or made bold and they don't have is in the
+// installed ones, whose glyphs are numbered differently
 var doc = Asc.editor.getPDFDoc();
 var LINES = ["CERTIFICADO DE EJEMPLO", "Zoe Quintana Ibáñez, ingeniera, escribe este texto inventado.", "1.234.567", "Esta línea usa otra fuente", "¿Se lee igual después de editar la página? ¡Sí!"];
 function drawings() { return doc.GetPageInfo(0).drawings || []; }
