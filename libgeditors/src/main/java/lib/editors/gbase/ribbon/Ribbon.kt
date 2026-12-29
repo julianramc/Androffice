@@ -25,8 +25,10 @@ enum class RibbonTool {
 object Ribbon {
 
     private const val MIN_WIDTH_DP = 840
+    // Lower ones are phones held sideways: their tools are beside the document (SideToolsUi)
+    private const val MIN_HEIGHT_DP = 480
 
-    fun fits(widthDp: Int): Boolean = widthDp >= MIN_WIDTH_DP
+    fun fits(widthDp: Int, heightDp: Int): Boolean = widthDp >= MIN_WIDTH_DP && heightDp >= MIN_HEIGHT_DP
 
     fun tabs(kind: RibbonKind): List<RibbonTab> = when (kind) {
         RibbonKind.SHEET -> listOf(RibbonTab.HOME, RibbonTab.INSERT, RibbonTab.DATA, RibbonTab.LAYOUT, RibbonTab.REVIEW)

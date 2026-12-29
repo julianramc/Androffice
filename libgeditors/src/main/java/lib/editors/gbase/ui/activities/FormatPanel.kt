@@ -539,7 +539,7 @@ internal class FormatPanel(
             Triple(Alignment.RIGHT, Resources.drawable.ic_editor_align_right, Resources.string.editors_align_right),
             Triple(Alignment.JUSTIFY, Resources.drawable.ic_editor_align_justify, Resources.string.editors_align_justify)
         )
-        private val TABLE_BORDERS = listOf(
+        val TABLE_BORDERS = listOf(
             Triple(Resources.drawable.ic_editor_border_all, Resources.string.editors_cells_borders_all, "all"),
             Triple(Resources.drawable.ic_editor_border_outer, Resources.string.editors_cells_borders_outer, "outer"),
             Triple(Resources.drawable.ic_editor_border_inner, Resources.string.editors_cells_borders_inner, "inner"),
