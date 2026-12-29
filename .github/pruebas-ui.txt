@@ -1,0 +1,3 @@
+build/tests/ui/slides-show.sh
+build/tests/ui/docs-typing.sh
+build/tests/ui/docs-ink.sh
