@@ -31,7 +31,7 @@ shot slides-show-listed
 adb shell input keyevent BACK
 sleep 2
 
-# The show: a tap plays the animation. This slide doesn't go on with a tap, but it does with a swipe
+# The show: the slide's own animations play by themselves, a tap plays the new one, and a swipe goes on
 adb logcat -c
 tap_desc "Slideshow"
 sleep 4
@@ -42,9 +42,9 @@ shot slides-show-begins
 adb shell input tap 900 1200
 sleep 2
 shot slides-show-played
-adb shell input tap 900 1200
-sleep 3
 expect 'content-desc="Slide 1"'
+# A picture of a slide in white and black is small
+[ "$(wc -c < "$OUT/slides-show-played.png")" -gt 60000 ] || fail "there is nothing on the slide"
 adb shell input swipe 900 1200 200 1200 150
 sleep 4
 expect 'content-desc="Slide 2"'
