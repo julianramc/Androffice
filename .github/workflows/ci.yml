@@ -160,6 +160,7 @@ jobs:
         run: |
           build/scripts/version.sh >>"$GITHUB_ENV"
           echo "DICTIONARIES_COMMIT=$(git rev-parse HEAD:dictionaries)" >>"$GITHUB_ENV"
+          echo "APP_COMMIT=$(git rev-parse HEAD)" >>"$GITHUB_ENV"
       - name: Build scripts' tests
         run: python3 -m unittest discover -s build/tests/scripts
       # Checked before the build, which takes long; without it the APK is built all the same

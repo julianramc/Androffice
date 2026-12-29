@@ -36,6 +36,11 @@ variable "VERSION_CODE" {
   default = ""
 }
 
+# The commit the app is built from, which its problem reports and "About" tell
+variable "APP_COMMIT" {
+  default = ""
+}
+
 # The dictionaries commit MobileEditors pins (git rev-parse HEAD:dictionaries), for the index of
 # the dictionaries the app downloads
 variable "DICTIONARIES_COMMIT" {
@@ -197,7 +202,11 @@ target "apk" {
   dockerfile = "./documents-app-android/.docker/app.bake.Dockerfile"
   target     = "apk-editors"
   args = {
-    GRADLE_TASK = VERSION_NAME == "" ? GRADLE_TASK : "${GRADLE_TASK} -PappVersionName=${VERSION_NAME} -PappVersionCode=${VERSION_CODE}"
+    GRADLE_TASK = join(" ", compact([
+      GRADLE_TASK,
+      VERSION_NAME == "" ? "" : "-PappVersionName=${VERSION_NAME} -PappVersionCode=${VERSION_CODE}",
+      APP_COMMIT == "" ? "" : "-PappCommit=${substr(APP_COMMIT, 0, 9)}"
+    ]))
   }
   contexts = {
     android-ndk        = "target:android-ndk"

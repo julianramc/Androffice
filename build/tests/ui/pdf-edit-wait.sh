@@ -50,6 +50,6 @@ expect 'content-desc="Close"'
 adb exec-out "cat $FILES_DIR/$NAME" > "$OUT/now.pdf"
 cmp -s "$OUT/now.pdf" "$PDF" || fail "the file changed"
 # What happened is kept to be sent, which the app asks at its next start: not in the tests that come after
-adb shell "ls $FILES_DIR/crash-reports 2> /dev/null" | grep -q "crash-" || fail "there is no report of it"
+adb shell "ls $FILES_DIR/crash-reports 2> /dev/null" | grep -q "problem-" || fail "there is no report of it"
 adb shell am force-stop $PACKAGE
 adb shell "rm -rf $FILES_DIR/crash-reports"
