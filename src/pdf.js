@@ -1894,12 +1894,19 @@ function pdfEngine(api) {
 		image.eoBehind = true;
 		return [image].concat(texts);
 	}
-	// It is the page's paper: not selected or moved by a tap beside the text
 	(function () {
-		var underMouse = viewer.getPageDrawingByMouse;
-		viewer.getPageDrawingByMouse = function () {
-			var drawing = underMouse.apply(this, arguments);
-			return drawing && drawing.eoBehind ? null : drawing;
+		var handle = AscFormat.handleFloatObjects;
+		AscFormat.handleFloatObjects = function (controller, drawings, e, x, y, group, page) {
+			var args = Array.prototype.slice.call(arguments), result;
+			if (!group && viewer.file.pages[page] && viewer.file.pages[page].isRecognized) {
+				// Text of a page made editable is tapped to edit it, also under a shape one can see it
+				// through: pages often have some all over them
+				args[1] = drawings.filter(function (drawing) { return drawing.IsShape() && drawing.GetPage() === page && hasLetters(drawing); });
+				result = handle.apply(this, args);
+				// The picture behind the text is the page's paper: a tap beside the text doesn't take it
+				args[1] = drawings.filter(function (drawing) { return !drawing.eoBehind; });
+			}
+			return result || handle.apply(this, args);
 		};
 		// Text of a page made editable is tapped to edit it, also where it is a link or highlighted
 		var annotUnderMouse = viewer.getPageAnnotByMouse;
