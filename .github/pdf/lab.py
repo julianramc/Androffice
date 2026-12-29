@@ -58,15 +58,16 @@ class Engine:
         tmp.mkdir(parents=True, exist_ok=True); tmp.chmod(0o777)
         self.p = subprocess.Popen(["docker", "run", "-i", "--rm", "-v", f"{pdf.parent}:/in:ro", "-v", f"{tmp}:/out", "-e", "EO_REPL=1", *(["-e", "EO_PASSWORD=" + password] if password else []), IMAGE,
             "timeout", "-s", "KILL", "120", "eo-render", "/package/bin", "/in/" + pdf.name, "/out", "1"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(tmp / "err.txt", "w"), text=True, errors="replace")
+        self.began = time.time(); self.last = "opening"
         self.timer = threading.Timer(125, self.p.kill); self.timer.daemon = True; self.timer.start()
         self.read()
     def read(self):
         while True:
             l = self.p.stdout.readline()
-            if not l: raise EOFError("the engine ended")
+            if not l: raise EOFError(f"the engine ended: {self.p.wait(10)} after {time.time() - self.began:.0f} s, at {self.last[:60]}")
             if l.startswith("@@"): return l[2:].rstrip("\n")
     def __call__(self, line):
-        self.p.stdin.write(line + "\n"); self.p.stdin.flush(); return self.read()
+        self.last = line; self.p.stdin.write(line + "\n"); self.p.stdin.flush(); return self.read()
     def close(self):
         self.timer.cancel()
         try: self.p.stdin.close(); self.p.wait(20)
@@ -118,6 +119,17 @@ def try_pdf(item):
                 rest = [i for i in words if r["tap"].get("typed") is None or not (i[0] < x + w + 3 and i[2] > x - 3 and i[1] < y + h + 30 and i[3] > y - 3)]
                 k = 110 / 72; one = source.get_pixmap(dpi=110); size = (one.width, one.height)
                 r["like_saved"] = likeness(gray(one), gray(d[page].get_pixmap(dpi=110), size), rest, k, k)
+                if (r["like_saved"]["mean"] or 1) < 0.7:
+                    r["how"] = []
+                    for f in d[page].get_fonts(full=True)[:3]:
+                        o = d.xref_object(f[0], compressed=True); r["how"].append(o[:400])
+                        m = re.search(r"/DescendantFonts\[(\d+)", o) or re.search(r"/DescendantFonts (\d+)", o)
+                        if m:
+                            o = d.xref_object(int(m.group(1)), compressed=True); r["how"].append(o[:500])
+                            m = re.match(r"\[(\d+) 0 R", o)
+                            if m: r["how"].append(d.xref_object(int(m.group(1)), compressed=True)[:500])
+                    text = b"".join(d.xref_stream(x) for x in d[page].get_contents()); at = max(0, text.find(b"BT"))
+                    r["how"].append(text[at:at + 1200].decode("latin1")); r["how"].append(str(d[page].mediabox) + str(d[page].cropbox))
                 there = {i[4] for i in d[page].get_text("words")}
                 r["words_kept"] = round(sum(i[4] in there for i in rest) / max(1, len(rest)), 3)
                 im = Image.open(tmp / "saved.png")
@@ -125,7 +137,7 @@ def try_pdf(item):
                 r["saved_changed"], r["saved_percent"] = differs(look(tmp / "typed.png"), look(tmp / "saved.png"))
             except Exception as x: r["saved_error"] = str(x)[:80]
     except Exception as x:
-        r["crash"] = repr(x)[:120]; r["err"] = (tmp / "err.txt").read_text(errors="replace")[-1500:] if (tmp / "err.txt").exists() else ""
+        r["crash"] = repr(x)[:200]; r["err"] = (tmp / "err.txt").read_text(errors="replace")[-1500:] if (tmp / "err.txt").exists() else ""
     finally:
         if e: e.close()
     return r, tmp
