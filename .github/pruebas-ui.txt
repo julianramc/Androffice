@@ -1,0 +1,3 @@
+build/tests/ui/app-crash-report.sh
+build/tests/ui/wide-screens.sh
+build/tests/ui/app-crash-report.sh
