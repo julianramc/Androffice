@@ -96,7 +96,9 @@ import lib.editors.base.engine.PdfMarkup
 import lib.editors.base.engine.PdfMarkupKind
 import lib.editors.base.engine.PagedDocument
 import lib.editors.base.engine.TextBlock
+import lib.editors.base.engine.TextFormat
 import lib.editors.base.engine.TextOptions
+import lib.editors.base.engine.ToolStates
 import lib.editors.base.engine.TouchAction
 import lib.editors.base.engine.WRITABLE_FORMATS
 import lib.editors.gbase.R
@@ -123,6 +125,10 @@ import lib.editors.gbase.reader.OcrSource
 import lib.editors.gbase.reader.Chapter
 import lib.editors.gbase.reader.LeftPlace
 import lib.editors.gbase.reader.PageColors
+import lib.editors.gbase.sidebar.SideKind
+import lib.editors.gbase.sidebar.SideTab
+import lib.editors.gbase.sidebar.sideTabs
+import lib.editors.gbase.sidebar.usable
 import lib.editors.gbase.theme.EditorAccent
 import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.speech.DocumentSpeech
@@ -457,10 +463,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             documentView.addOnLayoutChangeListener(mobileViewResize)
             documentView.pageColors = PageColors.from(viewPreferences.getString(PAGE_COLORS, null))
             documentView.pill = SelectionPill(documentView, ::highlightColors, ::highlight, ::pillActions)
-            reading = ReadingUi(this, lifecycleScope, documentView, ::isReading, ::chapters)
+            reading = ReadingUi(this, lifecycleScope, documentView, ::isReading, ::chapters) { part -> sideTools?.onBars(part) }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            BackPreview.install(this, closes = { searchBar?.isShown != true && inkUi?.isShown != true }, onBack = ::onBack)
+            BackPreview.install(this, closes = { searchBar?.isShown != true && inkUi?.isShown != true && sideTools?.isOpen != true }, onBack = ::onBack)
         }
 
         findViewById<View>(R.id.toolClose).setOnClickListener { onBack() }
@@ -482,6 +488,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             view.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
+        setUpSideTools()
     }
 
     // ---------------------------------------------------------------------------------
@@ -539,10 +546,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private var pageStrip: View? = null
+    private var thumbnails: PageStrip? = null
 
     // The bars stay while they are needed, and for screen readers
     private fun isReading() = !editing && (document != null || drawingDocument != null) && searchBar?.isShown != true &&
-        pageStrip?.isVisible != true && !linkBar.isVisible && !readsScreen()
+        pageStrip?.isVisible != true && !linkBar.isVisible && sideTools?.isOpen != true && !readsScreen()
 
     private fun readsScreen() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
 
@@ -782,6 +790,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             findViewById<View>(R.id.toolEdit).setOnClickListener { enableEditing() }
         }
         if (editorConfig != null) startCoEditing(if (isEditable) editorConfig else viewerConfig(editorConfig))
+        showSideTools()
     }
 
     // ---------------------------------------------------------------------------------
@@ -1326,6 +1335,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Back closes the search first; changes (edits, or comments when only commenting) are saved before leaving
     private fun onBack() {
         when {
+            sideTools?.back() == true -> Unit
             searchBar?.isShown == true -> searchBar?.hide()
             inkUi?.isShown == true -> inkUi?.close()
             redactUi?.isShown == true -> redactUi?.close {}
@@ -1397,6 +1407,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         showFileTools()
         this@BaseEditorActivity.pdfText = pdfText
         if (extension == "pdf" && isEditable()) enablePdfChanges(pdfText)
+        showSideTools()
     }
 
     // A new password, typed twice: the document is saved with it from now on
@@ -1624,7 +1635,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             // Co-editing's timer runs often; a state that changes nothing isn't applied (that redraws)
             if (isTick && isIdle(result.first, appliedState)) return@launch
             if (!isSpreadsheet) {
-                result.second?.let(documentView::updatePages)
+                result.second?.let {
+                    documentView.updatePages(it)
+                    thumbnails?.update(it)
+                }
                 goToLeftPlace(isWhole = !result.first.layoutPending)
             }
             appliedState = result.first
@@ -1726,6 +1740,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         formsUi?.update(state)
         documentUi?.update(state)
         state.sheet?.let { dataUi.update(it) }
+        sideTextFormat = textFormat
+        sideState = state
+        updateSideTools()
         followChanges(state, previousSheet)
         val link = state.link?.takeIf { state.selection.isEmpty() }
         val editsText = isEditable() && editing && !fillsForms()
@@ -1835,7 +1852,9 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Pictures and shapes
 
     // Formatting and comments: bottom sheets on phones, beside the document on large screens
-    private val panels by lazy { PanelHost(this, findViewById(R.id.editorSidePane), findViewById(R.id.editorPaneDivider)) }
+    private val panels by lazy {
+        PanelHost(this, findViewById(R.id.editorSidePane), findViewById(R.id.editorPaneDivider)).apply { onSide = { sideTools?.close() } }
+    }
     private val iconPicker by lazy { IconPicker(this, panels) }
     private val colorPicker by lazy { ColorPicker(this, panels) { onLoaded -> read({ themeColors() }) { colors -> colors?.let(onLoaded) } } }
 
@@ -2322,7 +2341,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // Shown on wide windows unless it was hidden; on others once it is chosen
     private var rulerChosen: Boolean
-        get() = viewPreferences.getBoolean(RULER, Ribbon.fits(resources.configuration.screenWidthDp))
+        get() = viewPreferences.getBoolean(RULER, Ribbon.fits(resources.configuration.screenWidthDp, resources.configuration.screenHeightDp))
         set(value) = viewPreferences.edit().putBoolean(RULER, value).apply()
 
     // It is for the pages: mobile view has none
@@ -2334,7 +2353,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val shown = canUseRuler && rulerChosen
         if (!shown && !rulerCreated) return
         rulerCreated = true
-        rulerUi.show(shown, withVertical = Ribbon.fits(configuration.screenWidthDp) && configuration.screenHeightDp >= VERTICAL_RULER_DP)
+        rulerUi.show(shown, withVertical = Ribbon.fits(configuration.screenWidthDp, configuration.screenHeightDp) && configuration.screenHeightDp >= VERTICAL_RULER_DP)
     }
 
     private var rulerCreated = false
@@ -2370,7 +2389,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Which of the two shows; again after another width, and when editing or the pens start or end
     private fun adaptToolbar() {
         val toolbar = findViewById<View?>(R.id.editorToolbar) ?: return
-        val wide = editing && !isPdfEditor && !fillsForms() && document != null && Ribbon.fits(resources.configuration.screenWidthDp)
+        val wide = editing && !isPdfEditor && !fillsForms() && document != null && Ribbon.fits(resources.configuration.screenWidthDp, resources.configuration.screenHeightDp)
         if (wide && ribbon == null) ribbon = createRibbon().also { ribbon ->
             val topBar = findViewById<ViewGroup>(R.id.editorTopBar)
             topBar.addView(ribbon.tabs, topBar.indexOfChild(findViewById(R.id.editorTopButtons)))
@@ -2381,6 +2400,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         if (ribbon != null && ribbon.isShown != wide) ribbon.isShown = wide
         if (editing) toolbar.isVisible = !wide && inkUi?.isShown != true && redactUi?.isShown != true
         adaptRuler()
+        updateSideTools()
     }
 
     private val ribbonKind get() = when {
@@ -2459,6 +2479,252 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 if (canReadAloud) item(Resources.string.editors_read_aloud, Resources.drawable.ic_editor_read_aloud) { readAloud.start() }
                 if (canDictate) item(Resources.string.editors_dictate, Resources.drawable.ic_editor_mic) { dictate() }
                 if (assistantIntent != null) item(Resources.string.editors_assistant, Resources.drawable.ic_editor_assistant) { showAssistant() }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------
+    // The tools at the side, all of them by their names (SideToolsUi, EditorTools)
+
+    private var sideTools: SideToolsUi? = null
+    private var sideState: EditorState? = null
+    private var sideTextFormat = TextFormat()
+    private var sideStates = ToolStates()
+    private var sideReading: Job? = null
+
+    // What the document can be asked for, whether it is being edited yet or not
+    private val sideKind get() = when {
+        document == null || !isEditable() || !isPdfEditor && fillsForms() -> SideKind.READER
+        isPdfEditor -> SideKind.PDF
+        isSpreadsheet -> SideKind.SHEET
+        editorsType == EditorsType.PRESENTATION -> SideKind.SLIDES
+        else -> SideKind.DOCUMENT
+    }
+
+    private fun setUpSideTools() {
+        if (convertTo != null) return
+        sideTools = SideToolsUi(this, object : SideToolsUi.Host {
+            override fun tabs(): List<SideTab> {
+                val state = sideState?.takeIf { editing }
+                return sideTabs(sideKind, inTable = !isPdfEditor && state?.structure?.inTable == true, drawing = if (isPdfEditor) pdfDrawing else state?.drawings?.any { !it.tracking } == true)
+            }
+
+            override fun groups(tab: SideTab) = editorTools.groups(tab)
+
+            override fun header(tab: SideTab) = editorTools.header(tab)
+
+            // The pens and what is redacted have the screen for them alone
+            override val isUsable get() = (document != null || drawingDocument != null) && inkUi?.isShown != true && redactUi?.isShown != true
+
+            override val isEditing get() = editing && ribbon?.isShown != true
+
+            override fun search() = showCommands()
+
+            override fun onOpened(open: Boolean) {
+                if (open) {
+                    panels.dismiss()
+                    updateSideTools()
+                }
+                reading?.update()
+            }
+        })
+    }
+
+    // Once the document is there: the first time with one of its kind they show by themselves
+    private fun showSideTools() {
+        val tools = sideTools ?: return
+        tools.update()
+        val kind = sideKind
+        if (kind != SideKind.READER) findViewById<View>(R.id.editorContent).post { if (!isDestroyed) tools.showOnce(kind.name.lowercase()) }
+    }
+
+    // Now, and with what is on or off in the document once the engine told it
+    private fun updateSideTools() {
+        val tools = sideTools ?: return
+        tools.update()
+        if (!tools.isOpen) return
+        editorTools.updateHeader()
+        val asked = document?.takeIf { sideKind != SideKind.PDF && sideKind != SideKind.READER } ?: return
+        sideReading?.cancel()
+        sideReading = lifecycleScope.launch {
+            delay(SIDE_TOOLS_MS)
+            val states = withContext(EditorEngine.dispatcher) { runCatching { asked.toolStates() }.getOrNull() } ?: return@launch
+            if (states == sideStates) return@launch
+            sideStates = states
+            tools.update()
+        }
+    }
+
+    private val editorTools by lazy { EditorTools(this, toolHost) }
+
+    private val toolHost = object : EditorTools.Host {
+        override val kind get() = sideKind
+        override val isEditing get() = editing
+        override fun startEditing() = enableEditing()
+        override val state get() = sideState
+        override val textFormat get() = sideTextFormat
+        override val cellFormat get() = sideState?.sheet?.cellFormat?.copy(
+            bold = sideTextFormat.bold, italic = sideTextFormat.italic, underline = sideTextFormat.underline, alignment = sideTextFormat.alignment
+        )
+        override val states get() = sideStates
+
+        override fun edit(command: EditorDocument.() -> EditorState) {
+            spreadsheetUi?.enterPending()
+            this@BaseEditorActivity.edit(command = command)
+        }
+
+        override fun <T> read(query: EditorDocument.() -> T?, onResult: (T?) -> Unit) = this@BaseEditorActivity.read(query, onResult)
+
+        override val panels get() = this@BaseEditorActivity.panels
+        override val colors get() = colorPicker
+        override val previews get() = previewPicker
+        override val document get() = documentUi
+        override val letters get() = lettersUi.takeIf { documentUi != null }
+        override val slides get() = slidesUi
+        override val sheet get() = spreadsheetUi
+        override val data get() = dataUi
+        override val drawing get() = drawingUi
+        override val inserting get() = editingTools
+        override val charts get() = chartUi
+        override val pages get() = pageSettingsUi
+        override val comments get() = commentsUi
+        override val file get() = fileUi
+        override val pdf get() = pdfTools.takeIf { isPdfEditor }
+
+        override fun paste(textOnly: Boolean) = this@BaseEditorActivity.paste(textOnly)
+        override fun copy(cut: Boolean) = this@BaseEditorActivity.copy(cut)
+        override fun showFormat() = this@BaseEditorActivity.showFormat()
+        override fun showSpacing() = formatPanel.showSpacing()
+        override fun chooseStyle(current: String) = chooseParagraphStyle(current, null)
+        override fun chooseCellStyle(current: String) = this@BaseEditorActivity.chooseCellStyle(current, panels::dismiss)
+        override fun chooseList(kind: ListKind) = chooseListPreset(kind, panels::dismiss)
+        override fun chooseTableStyle() = previewPicker.show(getString(Resources.string.editors_table_style), "tableStyles", keepOpen = true) { style ->
+            edit { setTableStyle(style.id) }
+        }
+        override fun chooseDesign() = chooseDesign(null)
+        override fun chooseBackground() = fillPanel.show(FillTarget.SLIDE, panels::dismiss)
+        override fun cropPicture() = cropPanel.show(null)
+        override fun changesAreForced() = documentUi?.trackChangesForced == true
+
+        override val isPainting get() = editing && !isPdfEditor && editingTools.isPainting
+        override fun togglePainting() {
+            findViewById<View>(R.id.toolPainter).performClick()
+        }
+
+        override val isPenOn get() = inkUi?.isShown == true
+        override val pen get() = { inkUi?.toggle(); Unit }.takeIf { sideKind != SideKind.READER }
+        override val search get() = { showSearch(); Unit }.takeIf { searchBar != null }
+        override val commands = ::showCommands
+        override val addComment get() = commentAction()?.second
+        // The top bar's button does it, seen or not
+        override val contents get() = findViewById<View>(R.id.toolNavigation).takeIf { it.hasOnClickListeners() }?.let { button -> { button.performClick(); Unit } }
+        override val goToPage get() = { askPage(documentView.pageCount) }.takeIf { !isSpreadsheet && !documentView.continuous && documentView.pageCount > 1 }
+
+        override val spellCheck get() = spellCheckOn.takeIf { !isSpreadsheet && !isPdfEditor }
+        override fun setSpellCheck(on: Boolean) = this@BaseEditorActivity.setSpellCheck(on)
+        override fun chooseDocumentLanguage() = this@BaseEditorActivity.chooseDocumentLanguage()
+
+        override val mobileView get() = mobileViewWanted.takeIf { !isSpreadsheet && canUseMobileView() }
+        override fun toggleMobileView() = this@BaseEditorActivity.toggleMobileView()
+        override val ruler get() = rulerChosen.takeIf { !isSpreadsheet && canUseRuler }
+        override fun toggleRuler() {
+            rulerChosen = !rulerChosen
+            adaptRuler()
+            ribbon?.refresh()
+            sideTools?.update()
+        }
+        override val pageColors get() = ::choosePageColors.takeIf { !isSpreadsheet }
+        override var screenStaysOn
+            get() = keepsScreenOn
+            set(value) {
+                keepsScreenOn = value
+                sideTools?.update()
+            }
+        override val openBeside: (() -> Unit)? get() = { this@BaseEditorActivity.openBeside() }.takeIf { besideIntent != null }
+
+        override val assistant get() = ::showAssistant.takeIf { assistantIntent != null }
+        override val ocr get() = when {
+            ocrIntent == null -> null
+            scannedPdf != null -> Resources.string.editors_ocr_pdf to ::showOcr
+            canInsertOcr -> Resources.string.editors_ocr_photo to ::showOcr
+            else -> null
+        }
+        override val dictate get() = {
+            enableEditing()
+            this@BaseEditorActivity.dictate()
+        }.takeIf { sideKind != SideKind.READER && !isPdfEditor }
+        override val readAloud get() = { this@BaseEditorActivity.readAloud.start(); Unit }.takeIf { canReadAloud }
+
+        override val save get() = ::saveNow.takeIf { canSave() }
+        override val isModified get() = modified
+        // Documents of the vault leave none outside of it
+        override val versions get() = { versionsUi.show(); Unit }.takeIf { canSave() && !isPrivate && extension in WRITABLE_FORMATS }
+        private val canLock get() = canSave() && !isPdfEditor && extension in ENCRYPTABLE_FORMATS
+        override val setPassword get() = ::askNewPassword.takeIf { canLock }
+        override val removePassword get() = { changePassword("") }.takeIf { canLock && documentPassword.isNotEmpty() }
+        override val encoding: Pair<Int, () -> Unit>?
+            get() {
+                val text = textOptions ?: return null
+                val file = textFile?.takeIf { coConnection == null } ?: return null
+                return (if (text.delimiter >= 0) Resources.string.editors_text_options_csv else Resources.string.editors_text_options) to {
+                    TextOptionsDialog(this@BaseEditorActivity, file, text, discards = modified, onChosen = ::reopenWith).show()
+                }
+            }
+        override val homeIcon get() = documentUri?.toString()?.takeIf { shortcuts.canPin(it) }?.let { address -> { putIcon(address) } }
+        override val exports get() = slidesExport
+    }
+
+    // One letter for each person of a list
+    private val listFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { lettersUi.read(it) } }
+
+    private val lettersUi: LettersUi by lazy {
+        LettersUi(
+            this, lifecycleScope, { document }, panels, { command -> edit(command = command) }, { listFile.launch(LettersUi.TYPES) }, ::withTypedText,
+            { baseName }, ::deliverCopy, { file -> fileUi.hand(listOf(file)) }, workDir
+        )
+    }
+
+    private val pdfTools = object : EditorTools.PdfHost {
+        override val page get() = documentView.visiblePage()
+        override fun editText() = editPageText()
+        override val canEditText get() = pdfPageEditable
+        override fun addTextBox() = this@BaseEditorActivity.addTextBox()
+        override fun drawSignature() = this@BaseEditorActivity.drawSignature()
+        override fun place(picture: File, widthMm: Double) {
+            placePicture(picture, widthMm)
+            toast(getString(Resources.string.editors_tool_sign_ready))
+        }
+
+        override fun insertPicture(sizeMm: Double) = pickPictureFile { name, width, height ->
+            read({ File(imagesDirectory(), name) }) { picture ->
+                picture?.let { placePicture(it, if (width >= height) sizeMm else sizeMm * width / height) }
+            }
+        }
+
+        override val pictures get() = File(workDir, "stamps")
+
+        override fun changePages(command: EditorDocument.(page: Int) -> EditorState) {
+            val page = documentView.visiblePage()
+            this@BaseEditorActivity.edit { command(page) }
+        }
+
+        override val redact get() = { showRedacting() }.takeIf { canRedact }
+
+        override fun open(tool: EditorTools.PdfTool): (() -> Unit)? {
+            val screen = Intent().setClassName(
+                packageName, when (tool) {
+                    EditorTools.PdfTool.ORGANIZE -> EditorsContract.PDF_TOOLS_CLASSNAME
+                    EditorTools.PdfTool.CERTIFICATE -> EditorsContract.SIGN_PDF_CLASSNAME
+                    EditorTools.PdfTool.CONVERT -> EditorsContract.CONVERT_CLASSNAME
+                }
+            )
+            if (screen.resolveActivity(packageManager) == null) return null
+            return {
+                fileUi.export("pdf") { file ->
+                    val uri = FileProvider.getUriForFile(this@BaseEditorActivity, "$packageName.asc.provider", file)
+                    if (tool == EditorTools.PdfTool.ORGANIZE) screen.putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(uri)) else screen.setData(uri)
+                    startActivity(screen.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                }
             }
         }
     }
@@ -2585,7 +2851,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         documentView.selectionActions = pdfSelectionActions(textBox = false)
         setUpInk()
         findViewById<View>(R.id.toolSign).isVisible = true
-        findViewById<View>(R.id.toolSign).setOnClickListener { SignaturePad(this) { picture, aspect -> placeSignature(picture, aspect) }.show() }
+        findViewById<View>(R.id.toolSign).setOnClickListener { drawSignature() }
         findViewById<View>(R.id.toolTextBox).isVisible = true
         findViewById<View>(R.id.toolTextBox).setOnClickListener { addTextBox() }
         findViewById<View>(R.id.toolEditText).setOnClickListener { editPageText() }
@@ -2627,6 +2893,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private fun isOnDocument(x: Float, y: Float): Boolean {
+        if (sideTools?.covers(x, y) == true) return false
         val view = findViewById<View>(if (isSpreadsheet) R.id.sheetView else R.id.documentView) ?: return false
         val place = IntArray(2)
         view.getLocationInWindow(place)
@@ -2877,8 +3144,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
     }
 
-    // A drawn signature, 50 mm wide in the middle of the page shown, selected to be moved
-    private fun placeSignature(picture: File, aspect: Float) {
+    // A drawn signature or another picture, so wide in the middle of the page shown, selected to be moved
+    private fun placePicture(picture: File, widthMm: Double) {
         val document = document ?: return
         val page = documentView.visiblePage()
         lifecycleScope.launch {
@@ -2897,11 +3164,13 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     return@launch
                 }
             } ?: copy.name
-            val width = minOf(50.0, size.widthMm * 0.8)
-            val height = width / aspect
+            val width = minOf(widthMm, size.widthMm * 0.8)
+            val height = width * bounds.outHeight / bounds.outWidth.coerceAtLeast(1)
             edit { placeImage(name, bounds.outWidth, bounds.outHeight, page, (size.widthMm - width) / 2, (size.heightMm - height) / 2, width, height) }
         }
     }
+
+    private fun drawSignature() = SignaturePad(this) { picture, _ -> placePicture(picture, SIGNATURE_MM) }.show()
 
     // PDF files: marking selected text up and signing, written into the file
     private fun enablePdfChanges(text: PdfText) {
@@ -2986,6 +3255,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         val strip = PageStrip(this, lifecycleScope, pages,
             render = { page, width, height -> renderTile(page, width, height, 0, 0, width, height) },
             onPage = { documentView.goToPage(it) }, vertical = sideStrips)
+        thumbnails = strip
         addStrip(strip.view)
         documentView.onVisiblePageChanged = { strip.setCurrent(it) }
         findViewById<View>(R.id.toolPages).isVisible = true
@@ -3000,7 +3270,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 EditorDialog(this@BaseEditorActivity)
                     .setTitle(Resources.string.editors_pages_contents)
                     .setItems(labels.toTypedArray()) { _, position ->
-                        if (position == 0) askPage(pages.size) else outline[position - 1].let { documentView.goToPage(it.page, it.yMm) }
+                        if (position == 0) askPage(documentView.pageCount) else outline[position - 1].let { documentView.goToPage(it.page, it.yMm) }
                     }
                     .show()
             }
@@ -3079,6 +3349,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         }
         val own = getString(Resources.string.editors_command)
         commands += CommandPalette.ofMenu(this, findViewById(R.id.editorTopBar), getString(Resources.string.editors_command_file), fileUi::fillMenu).filter { it.label != own }
+        // Those at the side, by their themes: what is in no menu, too
+        for (tab in sideTabs(sideKind)) {
+            val theme = getString(SideToolsUi.name(tab))
+            commands += editorTools.groups(tab).usable().filter { (name, _) -> name != own }.map { (name, tool) -> Command(name, theme, "", tool.run, tool.icon) }
+        }
         val search = searchBar
         commandPalette.show(commands, if (search == null) null else { text ->
             search.find(text)
@@ -3916,6 +4191,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         const val TEXT_SCALE = "mobileViewTextScale"
         const val MOBILE_VIEW_SETTLE_MS = 3000L
         private const val TEXT_BOX_WIDTH_MM = 200 * 25.4 / 72
+        private const val SIGNATURE_MM = 50.0
         private const val TEXT_BOX_HEIGHT_MM = 85 * 25.4 / 72
 
         val ENGINE_EDITORS = setOf(EditorsType.DOCS, EditorsType.PRESENTATION, EditorsType.CELLS)
@@ -3927,6 +4203,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         const val FORMAT_PULSE = 1.25f
         const val ZOOM_STEP = 1.25f
         const val FORMAT_PULSE_MS = 150L
+        const val SIDE_TOOLS_MS = 150L
         const val MEDIA_PREFIX = "media/"
         const val CO_TICK_BUDGET_MS = 20
         /** Formats the engine saves encrypted with a password (Office's and ODF). */

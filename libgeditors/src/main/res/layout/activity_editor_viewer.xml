@@ -59,6 +59,13 @@
             android:orientation="vertical"
             android:visibility="gone" />
 
+        <!-- The place of the tools at the side, which are over it (SideToolsUi) -->
+        <View
+            android:id="@+id/editorToolSpace"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
     </LinearLayout>
 
     <include layout="@layout/editor_toolbar" />

@@ -353,6 +353,12 @@ internal class SlidesUi(
         animationsPanel?.show(onBack)
     }
 
+    /** The current slide's, for whoever speaks. */
+    fun editNotes() = editNotes(currentSlide)
+
+    /** The current slide is skipped in slideshows. */
+    val isHidden get() = slides.getOrNull(currentSlide)?.hidden == true
+
     private fun editNotes(index: Int) {
         val input = EditText(context).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -377,15 +383,15 @@ internal class SlidesUi(
     // ---------------------------------------------------------------------------------
     // Slideshow
 
-    /** From the current slide on; or only it, to see its animations ([single]). */
-    fun startSlideshow(single: Boolean = false) {
+    /** From the current slide on, or from the beginning ([fromFirst]); or only it, to see its animations ([single]). */
+    fun startSlideshow(single: Boolean = false, fromFirst: Boolean = false) {
         val document = document() ?: return
         scope.launch {
             val list = withContext(EditorEngine.dispatcher) { runCatching { document.slides() }.getOrNull() } ?: return@launch
             Slideshow(
                 context, scope, list,
                 load = { slide, width, height -> document()?.let { SlidePictures.load(it, slide, width, height, slideWidthMm()) } },
-                slideAspect(), currentSlide, single
+                slideAspect(), if (fromFirst) 0 else currentSlide, single
             ).start()
         }
     }
