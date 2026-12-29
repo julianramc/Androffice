@@ -1,6 +1,6 @@
 #!/bin/bash
 # What one sees after "Edit text" on real PDFs: a picture every so often
-LAB_PDFS="demo-text test_2645_1 example"
+LAB_PDFS="minimal-signed-twice-both-created extensions-direct"
 X=/src/build/work/corpus/x
 for pdf in $LAB_PDFS; do
     file=$(find $X -name "$pdf.pdf" | head -1)

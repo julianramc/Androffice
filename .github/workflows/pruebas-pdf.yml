@@ -166,4 +166,4 @@ jobs:
         run: sudo grep -hE "EditorViewer|CrashLog|sdkjs:|FATAL|AndroidRuntime" build/work/ui-tests/*.log | cut -c1-260 | tail -200
       - name: Images
         if: always()
-        run: .github/pruebas-imagenes.sh build/work/ui-tests
+        run: bash .github/pruebas-imagenes.sh build/work/ui-tests

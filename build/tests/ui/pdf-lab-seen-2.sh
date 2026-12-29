@@ -1,6 +1,6 @@
 #!/bin/bash
 # What one sees after "Edit text" on real PDFs: a picture every so often
-LAB_PDFS="test_4180 test_3070 demo-table-nested"
+LAB_PDFS="graph_ocred demo-table-nested"
 X=/src/build/work/corpus/x
 for pdf in $LAB_PDFS; do
     file=$(find $X -name "$pdf.pdf" | head -1)
