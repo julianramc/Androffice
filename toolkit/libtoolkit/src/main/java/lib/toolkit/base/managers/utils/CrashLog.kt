@@ -2,6 +2,7 @@ package lib.toolkit.base.managers.utils
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.Intent
@@ -42,6 +43,11 @@ object CrashLog {
     private var appInfo = ""
     private var offered = false
 
+    /** Where the engine writes what it does, for the report of a crash in native code. */
+    @Volatile
+    var steps: KeptSteps? = null
+        private set
+
     /**
      * Starts recording crashes; call once, when the app starts. [commit]: of the app's sources, which
      * tells apart the builds of a version.
@@ -56,6 +62,8 @@ object CrashLog {
             previous?.uncaughtException(thread, error)
         }
         runCatching { readExits(app) }.onFailure { Log.w(TAG, "can't read how the app ended", it) }
+        // Once those of the process before are read
+        steps = runCatching { KeptSteps.open(stepsFile(app, processName())) }.onFailure { Log.w(TAG, "can't keep the steps", it) }.getOrNull()
     }
 
     /** An error that didn't crash the app, for the next report. */
@@ -128,11 +136,21 @@ object CrashLog {
             if (exit.timestamp <= preferences.getLong(if (isNative) KEY_LAST_NATIVE_CRASH else KEY_LAST_EXIT, 0)) continue
             // The app didn't stop then
             if (ModelProcesses.isOne(exit.processName)) continue
-            val details = listOfNotNull(exit.description, runCatching { traceOf(exit, isNative) }.onFailure { Log.w(TAG, "can't read the trace", it) }.getOrNull())
+            val trace = runCatching { traceOf(exit, isNative) }.onFailure { Log.w(TAG, "can't read the trace", it) }.getOrNull()
+            // Those of the last time that process ran
+            val steps = if (exit !== exits.first { it.processName == exit.processName }) emptyList() else KeptSteps.read(stepsFile(context, exit.processName))
+            val details = listOfNotNull(exit.description, trace, steps.takeIf { it.isNotEmpty() }?.joinToString("\n", "\nThe engine's last steps:\n"))
             write("${if (isNative) "Crash in native code" else "Not responding (ANR)"} at ${format(exit.timestamp)} in ${exit.processName}", details.joinToString("\n"))
         }
         preferences.edit().putLong(KEY_LAST_EXIT, last).putLong(KEY_LAST_NATIVE_CRASH, last).apply()
     }
+
+    // Each process has its own: the part of its name after the colon
+    private fun stepsFile(context: Context, processName: String) =
+        File(context.filesDir, "$DIRECTORY/steps${processName.substringAfter(':', "").let { if (it.isEmpty()) "" else "-$it" }}")
+
+    private fun processName(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Application.getProcessName() else ""
 
     // ANRs come with the threads' stacks as text; native crashes (Android 12 and later) as a tombstone
     @RequiresApi(Build.VERSION_CODES.R)
