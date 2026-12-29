@@ -2133,7 +2133,8 @@ function pdfEngine(api) {
 			return;
 		sizes.sort(function (a, b) { return a - b; });
 		var size = Math.round(sizes[sizes.length >> 1] * 100) / 100;
-		if (!(size > given && size < given + 1))
+		// Also 7.995, which browsers write, rounded
+		if (!(size > given && size <= given + 1))
 			return;
 		run.SetFontSize(size);
 		run.Content.forEach(function (item) {
