@@ -1,0 +1,6 @@
+build/tests/ui/docs-side-tools.sh
+build/tests/ui/cells-side-tools.sh
+build/tests/ui/slides-side-tools.sh
+build/tests/ui/pdf-side-tools.sh
+build/tests/ui/docs-toolbar.sh
+build/tests/ui/cells-tools.sh
