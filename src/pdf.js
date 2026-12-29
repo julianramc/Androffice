@@ -580,6 +580,10 @@ var pendingUploads = [];
 // are drawn as in the file (the app frames the selected one)
 AscPDF.CPdfShape.prototype.ShouldDrawImaginaryBorder = function () { return false; };
 
+// sdkjs can't write spaces to sign (WriteToBinary), which it tried with those that nobody signed as they
+// have no appearance: nothing of the file was saved then. They stay in the file as they are
+AscPDF.CSignatureField.prototype.IsNeedWriteOnSave = function () { return false; };
+
 // ---------------------------------------------------------------------------------
 
 window["eoOpenPdf"] = function () {
