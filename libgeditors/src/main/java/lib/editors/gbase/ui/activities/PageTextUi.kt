@@ -37,11 +37,12 @@ internal class PageTextUi(private val activity: Activity, private val canRead: (
     }
 
     /** The signature of a document tells that nobody changed it: saved with other text it doesn't hold. */
-    fun showSigned() {
+    fun showSigned(onRead: () -> Unit) {
         EditorDialog(activity)
             .setTitle(Resources.string.editors_pdf_signed_title)
             .setMessage(Resources.string.editors_pdf_signed)
             .setPositiveButton(Resources.string.editors_pdf_signed_go_on, null)
+            .setOnDismissListener { onRead() }
             .show()
     }
 

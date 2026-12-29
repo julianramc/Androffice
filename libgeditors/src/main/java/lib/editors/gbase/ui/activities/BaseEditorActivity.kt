@@ -2800,10 +2800,12 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             coConnection?.let { connection -> uploadPagePictures(connection, document) }
             hasEditedPages = true
             showTextBoxes()
-            toast(getString(Resources.string.editors_pdf_edit_text_done), long = true)
+            val done = { toast(getString(Resources.string.editors_pdf_edit_text_done), long = true) }
             if (!toldSigned && withContext(EditorEngine.dispatcher) { document.isSigned() }) {
                 toldSigned = true
-                pageTextUi.showSigned()
+                pageTextUi.showSigned(done)
+            } else {
+                done()
             }
         }
         preparingPage?.invokeOnCompletion { runOnUiThread { if (!isDestroyed) updatePdfTools() } }
