@@ -6,6 +6,7 @@
 #include "markdown_js.h"
 #include "pages_js.h"
 #include "slides_js.h"
+#include "tools_js.h"
 #include "engine_js.h"
 #include "html_js.h"
 #include "pdf_js.h"
@@ -486,8 +487,10 @@ namespace eo
 		std::wstring pagesJs = WideFromUtf8(kPagesJs);
 		std::wstring markdownJs = WideFromUtf8(kMarkdownJs);
 		std::wstring slidesJs = WideFromUtf8(kSlidesJs);
+		std::wstring toolsJs = WideFromUtf8(kToolsJs);
 		if (!m_private->Run(htmlJs) || !m_private->Run(cellsJs) || !m_private->Run(pagesJs) ||
-			!m_private->Run(markdownJs) || !m_private->Run(slidesJs) || !m_private->Run(engineJs))
+			!m_private->Run(markdownJs) || !m_private->Run(slidesJs) || !m_private->Run(toolsJs) ||
+			!m_private->Run(engineJs))
 		{
 			Close();
 			return -1;
