@@ -1,0 +1,4 @@
+#pragma once
+
+// Generated from tools.js by CMake
+static const char* const kToolsJs = R"EOJS(@TOOLS_JS@)EOJS";
