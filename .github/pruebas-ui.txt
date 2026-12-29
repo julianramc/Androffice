@@ -1,0 +1,4 @@
+build/tests/ui/slides-show.sh
+build/tests/ui/pdf-tools.sh
+build/tests/ui/docs-window.sh
+build/tests/ui/docs-ribbon.sh
