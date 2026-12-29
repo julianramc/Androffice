@@ -92,16 +92,17 @@ object CrashLog {
     fun offerReports(activity: Activity) {
         val pending = reports?.pending().orEmpty()
         if (pending.isEmpty() || offered) return
-        offered = true
-        show(activity, pending, if (reports?.haveCrash(pending) == true) R.string.crash_log_title else R.string.crash_log_problem_title, R.string.crash_log_later)
+        val title = if (reports?.haveCrash(pending) == true) R.string.crash_log_title else R.string.crash_log_problem_title
+        // Not before the user answers: turning the phone, or another language, takes the dialog away
+        show(activity, pending, title, R.string.crash_log_later) { offered = true }
     }
 
-    /** All the reports, when the user asks for them; [onDone]: they were shared or deleted. */
-    fun showReports(activity: Activity, onDone: () -> Unit) =
-        show(activity, reports?.all().orEmpty(), R.string.crash_log_reports, R.string.common_cancel, onDone)
+    /** All the reports, when the user asks for them; [onAnswer]: they may have been deleted. */
+    fun showReports(activity: Activity, onAnswer: () -> Unit) =
+        show(activity, reports?.all().orEmpty(), R.string.crash_log_reports, R.string.common_cancel, onAnswer)
 
     // Sending shares them as text; they stay, because nothing tells whether they got anywhere
-    private fun show(activity: Activity, files: List<File>, title: Int, later: Int, onDone: () -> Unit = {}) {
+    private fun show(activity: Activity, files: List<File>, title: Int, later: Int, onAnswer: () -> Unit) {
         AlertDialog.Builder(activity)
             .setTitle(title)
             .setMessage(R.string.crash_log_message)
@@ -112,13 +113,14 @@ object CrashLog {
                     .putExtra(Intent.EXTRA_TEXT, files.joinToString("\n\n") { it.readText() })
                 runCatching { activity.startActivity(Intent.createChooser(intent, activity.getString(R.string.crash_log_send))) }
                     .onSuccess { reports?.share(files) }
-                onDone()
+                onAnswer()
             }
             .setNegativeButton(R.string.crash_log_discard) { _, _ ->
                 files.forEach { it.delete() }
-                onDone()
+                onAnswer()
             }
-            .setNeutralButton(later, null)
+            .setNeutralButton(later) { _, _ -> onAnswer() }
+            .setOnCancelListener { onAnswer() }
             .show()
     }
 
