@@ -1934,7 +1934,7 @@ function pdfEngine(api) {
 			if (!group && viewer.file.pages[page] && viewer.file.pages[page].isRecognized) {
 				// Text of a page made editable is tapped to edit it, also under a shape one can see it
 				// through: pages often have some all over them
-				args[1] = drawings.filter(function (drawing) { return drawing.IsShape() && drawing.GetPage() === page && hasLetters(drawing); });
+				args[1] = drawings.filter(function (drawing) { return drawing.IsShape && drawing.IsShape() && drawing.GetPage() === page && hasLetters(drawing); });
 				result = handle.apply(this, args);
 				// The picture behind the text is the page's paper: a tap beside the text doesn't take it
 				args[1] = drawings.filter(function (drawing) { return !drawing.eoBehind; });
