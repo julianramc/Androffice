@@ -19,6 +19,7 @@ The apps talk to the engine through `eo::Document` (C++) and the commands of `en
 | `src/cells.js`, `src/pages.js` | Run before `engine.js`: commands for the data tools of spreadsheets, and for pictures and the pages of text documents |
 | `src/markdown.js` | Runs before `engine.js`: a text document as Markdown, which x2t can't write on Android |
 | `src/slides.js` | Runs before `engine.js`: the animations of slides, and what a slide show needs to play them |
+| `src/tools.js` | Runs before `engine.js`: the named tools of the app's side panels (`runTool`), as drop caps, printing and duplicates |
 | `src/DrawingDocument.h/.cpp` | `eo::DrawingDocument`: PDF, XPS and DjVu through core's readers (PdfFile, XpsFile, DjVuFile), no sdkjs: pages, tiles, PDF passwords; the pages under sdkjs' PDF editor and saving its changes |
 | `tools/render.cpp` | Desktop check: renders page 1 whole and from tiles, compares both and saves PNGs |
 

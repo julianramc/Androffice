@@ -34,6 +34,8 @@ FROM core-host AS engine-host
     # Runtime: sdkjs, the font index of core-fonts, the PDF editor's blank document
     # and DoctRenderer.config (core's renderer loads these scripts before sdkjs)
     COPY --from=sdkjs-native / ${RUNTIME}/sdkjs
+    # What the web editor loads to join shapes (tools.js)
+    COPY sdkjs/common/Drawings/Format/path-boolean-min.js ${RUNTIME}/sdkjs/common/Drawings/path-boolean-min.js
     COPY core-fonts /core-fonts
     COPY document-templates/new/en-US/new.docx ${RUNTIME}/empty/new.docx
     RUN mkdir -p ${RUNTIME}/fonts && \
