@@ -1,6 +1,6 @@
 # A crash in native code: the next start tells about it in the phone's language and offers a report that
 # says where it was; sharing it doesn't lose it, and it is deleted from the settings
-reports() { adb shell "ls $FILES_DIR/crash-reports 2> /dev/null" | tr -d '\r'; }
+reports() { adb shell "ls $FILES_DIR/crash-reports 2> /dev/null" | tr -d '\r' | grep txt; }
 launch() {
     adb shell am force-stop $PACKAGE
     adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
@@ -28,6 +28,7 @@ echo "$report" | head -12 | cut -c1-160 | sed 's/^/  | /'
 echo "$report" | grep -q "^Crash in native code at .* in $PACKAGE" || fail "the report doesn't tell what it is"
 echo "$report" | grep -q "^SIGSEGV" || fail "the report doesn't tell the signal"
 echo "$report" | grep -q "^#00 " || fail "the report doesn't tell where it was"
+echo "$report" | grep -q "^The engine's last steps:" || fail "the report doesn't tell what the engine did"
 
 tap_text "Send report"
 sleep 4
