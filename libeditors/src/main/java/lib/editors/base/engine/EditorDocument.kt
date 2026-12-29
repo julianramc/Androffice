@@ -833,6 +833,16 @@ interface EditorDocument : PagedDocument {
      */
     fun editPage(page: Int): EditorState = command("eoEngine.editPage($page)")
 
+    /**
+     * As [editPage] for a page that looks different with it: only its text becomes text boxes, over a
+     * picture of all the rest. Not while co-editing (the others don't get the picture).
+     */
+    fun editPageOverPicture(page: Int): EditorState {
+        // The engine draws the picture after this
+        execute("eoEngine.preparePagePicture($page)")
+        return command("eoEngine.editPageOverPicture($page)")
+    }
+
     /** Reads what [page] has, for [editPage] right after it (which reads it otherwise): apart one knows which of both takes long. */
     fun readPage(page: Int) {
         execute("eoEngine.readPage($page)")

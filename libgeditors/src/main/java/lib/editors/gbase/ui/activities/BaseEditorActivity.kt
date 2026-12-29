@@ -2775,10 +2775,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                     if (coConnection == null && !evenIfChanged) lookOf(document, page) else null
                 }
                 // Looked at before it is shown: a page that is left as it was doesn't blink
-                edit {
-                    val edited = editPage(page)
-                    if (before != null && editPageProblem() == null && lookOf(this, page)?.differsFrom(before) == true) leavePage() else edited
-                }
+                edit { if (before != null || evenIfChanged) editPageAsItLooks(this, page, before) else editPage(page) }
                 val problem = withContext(EditorEngine.dispatcher) { document.editPageProblem() }
                 // Until it is drawn again, too (asked for as the view draws)
                 delay(DRAWING_ASKED_MS)
@@ -2810,6 +2807,19 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             }
         }
         preparingPage?.invokeOnCompletion { runOnUiThread { if (!isDestroyed) updatePdfTools() } }
+    }
+
+    // One that looks different as text boxes, shapes and pictures is tried with its text over a picture
+    // of the rest; if that does too it goes back to how it was. Without the look before, it stays so
+    private fun editPageAsItLooks(document: EditorDocument, page: Int, before: PageLook?): EditorState {
+        fun differs() = document.editPageProblem() == null && before != null && lookOf(document, page)?.differsFrom(before) == true
+        if (before != null) {
+            val edited = document.editPage(page)
+            if (!differs()) return edited
+            document.leavePage()
+        }
+        val overPicture = document.editPageOverPicture(page)
+        return if (document.editPageProblem() == null && !differs()) overPicture else document.leavePage()
     }
 
     private var toldSigned = false
