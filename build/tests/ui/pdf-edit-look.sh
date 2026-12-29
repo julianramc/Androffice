@@ -1,6 +1,6 @@
 #!/bin/bash
 # "Edit text" on pages that sdkjs would draw differently afterwards: one turned in the file stays
-# where it was, and one that can't be kept as it looks isn't changed
+# where it was, and one with a mask looks as it did, its text over a picture of the rest
 edit_text() {
     screen | grep -q 'content-desc="Edit"' && tap_desc "Edit" && sleep 1
     adb logcat -c
@@ -19,5 +19,6 @@ sleep 2
 open_document /src/build/tests/ui/files/masks.pdf || return
 shot pdf-look-masks-before
 edit_text
-adb logcat -d -s EditorViewer | grep -q "page 1 stays as it was: CHANGED" || fail "the page with a mask was changed"
+adb logcat -d -s EditorViewer | grep "stays as it was" && fail "the page with a mask wasn't made editable"
+[ -n "$(center 'content-desc="Undo"')" ] || fail "nothing to undo"
 shot pdf-look-masks-after

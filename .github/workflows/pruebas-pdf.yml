@@ -41,6 +41,7 @@ jobs:
         run: |
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pymupdf pillow numpy
           bash .github/pdf/fetch.sh /tmp/corpus
+          mkdir -p /tmp/corpus/x/own && cp editors-engine/tests/documents/*.pdf build/tests/ui/files/*.pdf /tmp/corpus/x/own/
       - name: Try them
         run: /tmp/venv/bin/python .github/pdf/lab.py /tmp/corpus/x .github/pdf/list.json /tmp/lab ${{ matrix.shard }} 2 $(cat .github/pdf/only.txt 2>/dev/null)
 

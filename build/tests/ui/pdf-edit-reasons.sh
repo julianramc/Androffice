@@ -36,7 +36,7 @@ wait_changed
 shot pdf-reasons-picture-written
 
 # One that would look different: only if one wants
-open_document /src/build/tests/ui/files/masks.pdf || return
+open_document /src/build/tests/ui/files/outlined.pdf || return
 edit_text
 expect 'text="Edit anyway"'
 shot pdf-reasons-changed
