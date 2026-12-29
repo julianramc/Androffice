@@ -47,9 +47,11 @@ expect 'text="Black screen"'
 shot slides-show-presenter
 # Pointing at the slide
 adb shell input swipe 540 500 700 600 1500 &
+swipe=$!
 sleep 1
 shot slides-show-pointer
-wait
+# Only for the swipe: the emulator runs in the background too, and never ends
+wait "$swipe"
 tap_desc "Next"
 sleep 3
 tap_text "End"
