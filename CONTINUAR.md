@@ -801,13 +801,16 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 
 - En un S26 Ultra salió el aviso de que la app se cerró. El informe solo decía que la falla fue en código nativo, el 28 de
   diciembre a las 9:59, sin decir dónde: `CrashLog` descartaba lo que Android guarda de esas fallas. **La causa no se conoce todavía.**
+  Se buscó con el código de esa hora y no se repitió: su motor pasa sus 88 pruebas con 1 MB de pila y no pasa de 300 MB con un PDF
+  muy cargado, y pegar emojis no cierra la app.
 - Desde ahora el informe dice la señal, el motivo y la pila del hilo que falló (`Tombstone.kt` lee el registro de Android 12 en
   adelante), los últimos pasos del motor (`KeptSteps.kt`, en memoria que también es un archivo, porque en una falla nativa no corre
   nada más de la app) y el commit del APK (`-PappCommit`, que CI pasa como `APP_COMMIT`; sale también en Acerca de).
   La primera vez que se abre esta versión vuelve a leer las fallas nativas que Android conserve, así que el aviso puede salir otra vez
   por una vieja: ese informe sí dirá dónde fue.
 - Compartir un informe ya no lo borra: queda en Ajustes, en Ayuda y comentarios, hasta que se borre (`CrashReports.kt`). El aviso sale en
-  español, y cuando la app no se cerró (un PDF que el motor no terminó) no dice que se cerró.
+  español, vuelve a preguntar si girar el celular se lo llevó, y cuando la app no se cerró (un PDF que el motor no terminó) no dice
+  que se cerró.
 - De paso, en el motor: una excepción de C++ ya no cierra la app, Java la recibe (`Guarded` en `JniSupport.h`); medio emoji o letras de otra
   codificación en un enlace no rompen la conversión de textos (`JavaStrings.h`, con su prueba en `tests/strings.cpp`, que corre al compilar las
   herramientas de escritorio); un documento cerrado no tiene páginas, y el hilo del motor tiene 16 MB de pila: V8 deja que los scripts usen
