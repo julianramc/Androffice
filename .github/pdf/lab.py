@@ -107,7 +107,7 @@ def try_pdf(item):
             saved = e("!save /out/saved.pdf"); r["saved"] = saved
             if saved != "0":
                 r["save_error"] = e("try { eoEngine.savePdf(); 'sdkjs is fine' } catch (x) { x + ' ' + String(x && x.stack).slice(0, 400) }")[:500].replace("\n", " ")
-                r["err"] = (tmp / "err.txt").read_text(errors="replace")[-400:]
+                r["err"] = (tmp / "err.txt").read_text(errors="replace")[-3000:]
             try:
                 d = pymupdf.open(tmp / "saved.pdf"); r["saved_locked"] = bool(d.needs_pass)
                 if d.needs_pass: d.authenticate(item[8] if len(item) > 8 else "")
@@ -137,7 +137,7 @@ def try_pdf(item):
                 r["saved_changed"], r["saved_percent"] = differs(look(tmp / "typed.png"), look(tmp / "saved.png"))
             except Exception as x: r["saved_error"] = str(x)[:80]
     except Exception as x:
-        r["crash"] = repr(x)[:200]; r["err"] = (tmp / "err.txt").read_text(errors="replace")[-1500:] if (tmp / "err.txt").exists() else ""
+        r["crash"] = repr(x)[:200]; r["err"] = (tmp / "err.txt").read_text(errors="replace")[-3500:] if (tmp / "err.txt").exists() else ""
     finally:
         if e: e.close()
     return r, tmp
