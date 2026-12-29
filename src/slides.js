@@ -37,7 +37,11 @@ window["eoSlides"] = function (engine, api, presentation, shared) {
 			return "";
 		var content = drawing.getDocContent ? drawing.getDocContent() : null;
 		var text = content && content.GetText ? String(content.GetText()).replace(/\s+/g, " ").trim() : "";
-		return text ? text.slice(0, 40) : drawing.getObjectName ? drawing.getObjectName() || "" : "";
+		if (text)
+			return text.slice(0, 40);
+		// Some files number their objects with nine digits: its place on the slide tells it apart better
+		var name = drawing.getObjectName ? drawing.getObjectName() || "" : "", index = current().cSld.spTree.indexOf(drawing);
+		return name.replace(/ \d{6,}$/, index < 0 ? "" : " " + (index + 1));
 	}
 
 	// The current slide's, in their order: [{label, kind (KINDS), preset, subtype, start (STARTS),
