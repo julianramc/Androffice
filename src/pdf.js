@@ -584,6 +584,38 @@ AscPDF.CPdfShape.prototype.ShouldDrawImaginaryBorder = function () { return fals
 // have no appearance: nothing of the file was saved then. They stay in the file as they are
 AscPDF.CSignatureField.prototype.IsNeedWriteOnSave = function () { return false; };
 
+// An annotation that sdkjs can't read (some that other programs draw) kept the whole PDF from opening:
+// it goes without it, which stays in the file
+(function () {
+	var pdf = AscPDF.CPDFDoc.prototype, add = pdf.private_AddAnnotsByInfo;
+	pdf.private_AddAnnotsByInfo = function (infos, offset) {
+		var doc = this, viewer = this.Viewer, lists = [this.annots].concat(viewer.pagesInfo.pages.map(function (page) { return page.annots; }));
+		var before = lists.map(function (list) { return list ? list.length : 0; });
+		function read(some) {
+			try {
+				return add.call(doc, some, offset);
+			} catch (error) {
+				viewer.IsOpenAnnotsInProgress = false;
+				lists.forEach(function (list, i) {
+					if (list)
+						list.length = before[i];
+				});
+				return null;
+			}
+		}
+		var all = read(infos);
+		if (all)
+			return all;
+		// One by one, each with its replies
+		function isReply(info) { return info["RefTo"] != null && info["type"] === AscPDF.ANNOTATIONS_TYPES.Text; }
+		return infos.reduce(function (found, info) {
+			before = lists.map(function (list) { return list ? list.length : 0; });
+			var number = info["AP"] && info["AP"]["i"];
+			return isReply(info) ? found : found.concat(read([info].concat(infos.filter(function (other) { return isReply(other) && other["RefTo"] === number; }))) || []);
+		}, []);
+	};
+})();
+
 // ---------------------------------------------------------------------------------
 
 window["eoOpenPdf"] = function () {

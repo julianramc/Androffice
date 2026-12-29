@@ -1,0 +1,42 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 290] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R 7 0 R] >>
+endobj
+4 0 obj
+<< /Length 58 >>
+stream
+BT /F1 14 Tf 40 250 Td (Texto con un dibujo encima) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Annot /Subtype /Polygon /Rect [40 100 160 180] /Vertices [40 180 45 105 160 100 155 178] /M (D:20260101120000+00'00) /T (Prueba) /Contents () /NM (muestra-1) /F 4 /C [0 0.5 0.9] /CA 1 /Border [0 0 1] /LE [/None /None] /P 3 0 R >>
+endobj
+7 0 obj
+<< /Type /Annot /Subtype /Text /Rect [200 100 220 120] /M (D:20260101120000+00'00) /T (Prueba) /Contents (Una nota) /NM (muestra-2) /F 4 /C [1 1 0] /P 3 0 R >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000269 00000 n 
+0000000377 00000 n 
+0000000474 00000 n 
+0000000729 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+904
+%%EOF
