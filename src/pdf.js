@@ -1897,6 +1897,15 @@ function pdfEngine(api) {
 			var drawing = underMouse.apply(this, arguments);
 			return drawing && drawing.eoBehind ? null : drawing;
 		};
+		// Text of a page made editable is tapped to edit it, also where it is a link or highlighted
+		var annotUnderMouse = viewer.getPageAnnotByMouse;
+		viewer.getPageAnnotByMouse = function () {
+			var annot = annotUnderMouse.apply(this, arguments);
+			if (!annot || !(annot.IsLink() || annot.IsTextMarkup()) || annot === doc.mouseDownAnnot || !viewer.file.pages[annot.GetPage()].isRecognized)
+				return annot;
+			var drawing = viewer.getPageDrawingByMouse();
+			return drawing && drawing.IsShape() && hasLetters(drawing) ? null : annot;
+		};
 	})();
 	// Core's reader here gives the objects of a turned page (/Rotate) as it is seen; the web editor's
 	// (WASM) as in the file, where sdkjs puts them and turns the page after (see layout)
