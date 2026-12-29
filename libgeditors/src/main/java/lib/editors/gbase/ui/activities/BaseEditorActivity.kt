@@ -2810,7 +2810,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     // One that looks different as text boxes, shapes and pictures is tried with its text over a picture
-    // of the rest; if that does too it goes back to how it was. Without the look before, it stays so
+    // of the rest; if that does too it goes back to how it was. Without the look before it stays
+    // editable, whatever it looks like
     private fun editPageAsItLooks(document: EditorDocument, page: Int, before: PageLook?): EditorState {
         fun differs() = document.editPageProblem() == null && before != null && lookOf(document, page)?.differsFrom(before) == true
         if (before != null) {
@@ -2819,7 +2820,11 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             document.leavePage()
         }
         val overPicture = document.editPageOverPicture(page)
-        return if (document.editPageProblem() == null && !differs()) overPicture else document.leavePage()
+        return when {
+            document.editPageProblem() == null && !differs() -> overPicture
+            before == null -> document.editPage(page)
+            else -> document.leavePage()
+        }
     }
 
     private var toldSigned = false
