@@ -30,4 +30,10 @@ class WideLayoutsTest {
     fun `the main screen has the same parts on every screen`() {
         assertEquals(emptyMap<String, Set<String>>(), missing("activity_main.xml") { true })
     }
+
+    @Test
+    fun `the button of the left drawer isn't white on a white bar`() {
+        // The bar draws it as it is, without a color of its own
+        assertTrue(File(resources, "drawable/ic_workspace_sidebar.xml").readText().contains("android:tint=\"@color/colorPrimary\""))
+    }
 }
