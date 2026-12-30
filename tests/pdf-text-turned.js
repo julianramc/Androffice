@@ -20,6 +20,10 @@ t.run("finds it", function () {
 	eoEngine.endFind();
 });
 for (var page = 0; page < 3; ++page) (function (page) {
+	t.run("reads page " + (page + 1) + " to screen readers", function () {
+		var block = JSON.parse(eoEngine.textBlocks(page)).filter(function (block) { return block.text.indexOf("Turned") >= 0; })[0];
+		t.ok("where it's seen: " + JSON.stringify(block), block && block.left > 19 && block.left < 23 && block.right > block.left + 15 && block.top > 17 && block.bottom < 34);
+	});
 	t.run("selects a word of page " + (page + 1), function () {
 		eoEngine.mouse(0, page, 30, 26, 2, false, false);
 		eoEngine.mouse(2, page, 30, 26, 2, false, false);

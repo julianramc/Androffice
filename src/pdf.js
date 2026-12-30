@@ -2881,19 +2881,46 @@ function pdfEngine(api) {
 		state["search"] = null;
 	};
 
-	// The text boxes of a page made editable, for screen readers: [{text, left, top, right, bottom}]
+	// The text of a page, for screen readers: its lines or, once it's editable, its text boxes:
+	// [{text, left, top, right, bottom}]
 	engine["textBlocks"] = function (page) {
-		var blocks = [], file = viewer.file.pages[page];
-		((file && file.isRecognized && viewer.pagesInfo.pages[page] || {}).drawings || []).forEach(function (drawing) {
-			if (!drawing.IsShape() || !drawing.transform || !hasLetters(drawing))
-				return;
-			var points = drawingFrame(drawing.transform, drawing.extX, drawing.extY);
+		var file = viewer.file.pages[page], blocks = [];
+		if (!file)
+			return "[]";
+		function add(text, points) {
 			var xs = points.filter(function (value, i) { return i % 2 === 0; }), ys = points.filter(function (value, i) { return i % 2 === 1; });
-			blocks.push({ "text": drawing.GetDocContent().GetText({ "ParaSeparator": "\n" }).trim(), "left": Math.min.apply(null, xs), "top": Math.min.apply(null, ys),
-				"right": Math.max.apply(null, xs), "bottom": Math.max.apply(null, ys) });
-		});
+			if (text.trim())
+				blocks.push({ "text": text.trim(), "left": Math.min.apply(null, xs), "top": Math.min.apply(null, ys), "right": Math.max.apply(null, xs), "bottom": Math.max.apply(null, ys) });
+		}
+		if (file.isRecognized) {
+			viewer.pagesInfo.pages[page].drawings.forEach(function (drawing) {
+				if (drawing.IsShape() && drawing.transform && hasLetters(drawing))
+					add(drawing.GetDocContent().GetText({ "ParaSeparator": "\n" }), drawingFrame(drawing.transform, drawing.extX, drawing.extY));
+			});
+			return JSON.stringify(blocks);
+		}
+		loadText(page);
+		// As sdkjs reads it for the selection: each line from (x, y) in the direction (dx, dy), in mm
+		var stream = viewer.file.getPageTextStream(page), scale = file.Dpi / 25.4;
+		while (stream && stream.pos < stream.size) {
+			var x = stream.GetDouble(), y = stream.GetDouble(), isTurned = stream.GetChar();
+			var dx = isTurned ? stream.GetDouble() : 1, dy = isTurned ? stream.GetDouble() : 0;
+			var ascent = stream.GetDouble(), descent = stream.GetDouble(), width = stream.GetDouble(), text = "", points = [];
+			for (var i = 0, count = stream.GetLong(); i < count; ++i) {
+				if (i)
+					stream.Skip(4);
+				var code = stream.GetLong();
+				stream.Skip(4);
+				text += code === 0xFFFF ? " " : codeText(code);
+			}
+			[[0, -ascent], [width, -ascent], [width, descent], [0, descent]].forEach(function (corner) {
+				points = points.concat(fromPage(page, (x + corner[0] * dx - corner[1] * dy) * scale, (y + corner[0] * dy + corner[1] * dx) * scale));
+			});
+			add(text, points);
+		}
 		return JSON.stringify(blocks);
 	};
+	function codeText(code) { return code > 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : " "; }
 
 	// ---------------------------------------------------------------------------------
 	// Saving (Document::SavePdf): sdkjs' changes as edit commands, which core applies to the file
