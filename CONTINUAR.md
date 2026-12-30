@@ -909,6 +909,10 @@ Solo cambiaron `editors-android` y `documents-app-android`. No hay comandos nuev
   - Lo escrito al final de un renglón de un PDF bajaba al siguiente (`widenForTyped` en `pdf.js`). Las páginas editadas ya dan su texto a los
     lectores de pantalla (`textBlocks`).
   - La negrita quedaba fuera de la vista en la barra de Word, junto a las pestañas de la derecha.
-  - `docs-letters` y `docs-sources` no terminaban con `t.done()`: nunca habían dado resultado, así que cartas y citas están **sin comprobar**
-    hasta la próxima corrida.
+  - `docs-letters` y `docs-sources` no terminaban con `t.done()`: nunca habían dado resultado. Las cartas estaban bien; las citas, no.
   - `pdf-sizes-apart.reopen`: el texto editado queda medio milímetro más abajo si el PDF no trae sus letras; se admite hasta 1 mm.
+- Segunda corrida, **52770160470** (raíz `1b9d8d7`): pantalla, 53 de 54; motor, 147 de 151. Corregido después (falta que la CI lo confirme):
+  - Con un modelo de IA en el celular la app se cerraba al abrirse: `workspace_right_badge_ready` tenía un "%" suelto (`FormattedTextsTest`).
+  - La lista de referencias perdía el final de su campo: al renovarla se duplicaba y el Word quedaba con un campo abierto. Las fuentes con "&"
+    se guardaban como XML dañado (`tools.js`).
+  - Lo escrito en renglones justificados de un PDF también se queda en su renglón, y las páginas sin editar dan su texto a los lectores de pantalla.
