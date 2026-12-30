@@ -67,6 +67,9 @@ Actualiza la sección "Estado" al terminar cada paso.
   herramientas (`ToolsHubFragment`), barra lateral izquierda de navegación/creación y barra lateral derecha de Copiloto IA 100 % local y
   sugerencias contextuales (`MainSidebars`), más redacción libre y análisis directo de cualquier archivo en `AssistantActivity`. Compilada y
   verificada con pruebas unitarias locales: falta generar/instalar el APK en el celular y la confirmación del usuario.
+- [ ] Fase 10, Word, Excel y PowerPoint en el celular (ver "Fase 10: cómo quedó"): cinta por pestañas y barra inferior con las
+  herramientas de cada editor, barras laterales izquierdas e IA a un toque. Compilada y con pruebas unitarias; las pantallas se vieron en
+  el emulador con datos inventados. Falta probarla con el motor y documentos de verdad (APK en el celular) y la confirmación del usuario.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -100,6 +103,8 @@ La etapa 4 (encima de la 3) está en las ramas `fase-8-etapa-4` (raíz), `fase-8
 La fase 9 (encima de la etapa 4) está en las ramas `fase-9` (raíz), `fase-9-app` (`documents-app-android`), `fase-9-editores`
 (`editors-android`) y `fase-9-motor` (`editors-engine`). Unifica y completa lo que había quedado separado en `pruebas/pdf-*-4` y
 `pruebas/paneles-6*` del 29 dic 2026.
+La fase 10 (encima de la 9) está en las ramas `fase-10` (raíz), `fase-10-app`, `fase-10-editores` y `fase-10-motor` (esta última igual a
+la de la fase 9: el motor no cambió).
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -849,3 +854,39 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
      - *Izquierda* (botón superior izquierdo o deslizar desde el borde): navegación por las 5 secciones, creación rápida de Word/Excel/Presentación/Nota por voz/Escaneo, accesos directos a Bóveda, Plantillas, Búsqueda global y Apariencia, y carpetas fijadas.
      - *Derecha* (botón superior derecho `✦` o deslizar desde el borde): Copiloto Inteligente 100 % local, estado del modelo Qwen2.5 activo, contadores del espacio de trabajo, tarjeta de *Continuar lectura* con barra de progreso en PDFs a medio leer, sugerencias contextuales (`SmartWorkspaceAdvisor`: extraer datos de facturas, firmar contratos PDF, resumir último archivo) y acciones IA en 1 toque.
    - **Asistente IA autónomo y sobre cualquier archivo (`AssistantActivity`, `Assistant.kt`, `AssistantPanel.kt`)**: ahora funciona también sin tener un editor abierto para redactar correos, informes o cláusulas desde cero con chips de arranque rápido, o analizando/extrayendo datos directamente de cualquier archivo elegido o reciente.
+
+## Fase 10: cómo quedó
+
+Solo cambiaron `editors-android` y `documents-app-android`. No hay comandos nuevos del motor ni iconos nuevos.
+
+1. **Cinta y barra inferior en el celular**:
+   - `Ribbon.place(ancho, alto, wanted)` decide dónde va la cinta (`RibbonPlace`): arriba en pantallas anchas, como antes; en el celular, abajo
+     y solo si se despliega: pestañas sobre herramientas, o todo en una fila en horizontal. Se abre con la flecha `toolRibbon` de la cápsula y se
+     pliega con la suya o tocando la pestaña abierta. Se recuerda en la preferencia `phone_ribbon`.
+   - `RibbonButtons` tiene los botones que comparten `RibbonUi` y `QuickToolsUi`; `QuickTools.of(...)` dice cuáles lleva cada editor.
+     Las acciones van a `runQuickTool` en `BaseEditorActivity`.
+   - En la cápsula caben unas 5 herramientas; las demás se ven deslizándola.
+2. **Barras laterales izquierdas** (botón `toolNavigation`): `NavDrawer` es la base común de `DocNavDrawerUi`, `SheetNavDrawerUi` y
+   `SlideNavDrawerUi`. `PdfNavDrawerUi` sigue aparte, sin tocar. La lógica pura está en `gbase/nav`.
+   - Lo escrito en las notas se guarda al cambiar de diapositiva o de pestaña, al cerrar la barra y al salir de la app (`keepTyped`).
+   - En la pestaña "Con IA": un tema corto va a la IA como petición (`isTopic`), un texto largo como documento, y un esquema escrito a mano
+     se convierte en diapositivas sin IA (`TypedOutline`).
+   - Sin hacer: las tablas dinámicas no salen en la pestaña Rangos, y los nombres de las tablas solo si el motor los da en `cellNames()`.
+3. **IA a un toque**: `AssistantAction` dice qué tareas tiene cada editor. `showAssistant(action, about)` las manda en
+   `EditorsContract.KEY_ASSISTANT_TASK` y `KEY_ASSISTANT_PROMPT`, y `AssistantStart` (`feature_local_ai`) decide si empieza sola.
+   Están en la segunda fila de la píldora de selección, el botón del rayo de la barra (menú), la barra de fórmulas (`cellAssistant`), el
+   resumen de las celdas seleccionadas (`CellStatsUi`) y las barras laterales.
+4. **Comprobado el 30 dic 2026**:
+   - `:libgeditors`: 446 de 447 pruebas; falla `DraftStoreTest` "a new draft takes the place of the one before", ya conocida.
+   - `:feature_local_ai`: 142 de 146; fallan 4 de `AiSettingsTest` ("A deleted model leaves nothing", "How the GPU did is kept for each
+     model", "A damaged file is like none", "What one screen chooses, another one reads"). `AiSettings.kt` no se tocó en esta fase. Parece la misma causa que
+     `DraftStoreTest`: en Windows `File.renameTo` no reemplaza un archivo que existe.
+   - Compilan los editores y `:appmanager`.
+   - En el emulador, con una pantalla de prueba ya borrada y datos inventados: cinta, barra, barras laterales y píldora, en claro, en oscuro
+     con letra grande y en horizontal.
+   - **Sin probar**: nada con el motor, un documento abierto o el modelo de IA, porque aquí no está compilado `sdkjs`/`core`. Al probar el APK,
+     mirar primero: mover, duplicar y ocultar diapositivas desde la barra, guardar notas, las miniaturas, saltar a un capítulo en lectura
+     y en edición, y cada tarea de IA.
+   - Las pruebas de `build/tests/ui` tampoco se pasaron ni se revisaron contra los botones nuevos.
+5. **Gradle en Windows**: a veces falla con "Unable to delete directory" o `Error: ...merged.dir`. Es una carpeta generada en
+   `build/intermediates` o `build/test-results` que Windows tiene bloqueada: borrar esa carpeta y repetir.
