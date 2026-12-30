@@ -9,8 +9,8 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
-import android.provider.DocumentsContract
 import android.provider.Settings
+import android.system.Os
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
@@ -36,6 +36,7 @@ object SharedModels {
     const val BUSY = 2
 
     private const val PART = ".parte"
+    private val IN_STORAGE = Regex("^/(?:storage/emulated|data/media|mnt/[a-z_]+/\\d+/emulated)/\\d+/(.+)$")
     private const val ANSWER_S = 8L
     private val NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,120}\\.$EXTENSION")
     private val NOT_IN_NAMES = Regex("[^A-Za-z0-9._-]")
@@ -76,13 +77,19 @@ object SharedModels {
     /** The models in the [folder], those of any app. */
     fun list(folder: File?): List<File> = folder?.listFiles { file -> isName(file.name) }.orEmpty().sorted().filter(::isModel)
 
-    /** The file itself of what the user picked, if it's in the phone's storage and may be read there. */
-    fun fileOf(uri: Uri): File? {
-        if (!isAllowed || uri.authority != "com.android.externalstorage.documents") return null
-        val id = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return null
-        if (!id.startsWith("primary:")) return null
-        return File(Environment.getExternalStorageDirectory(), id.removePrefix("primary:")).takeIf { it.isFile }
+    /** The file itself of what the user picked, if it's in the phone's storage: whichever app shows it, once open it tells where it is. */
+    fun fileOf(context: Context, uri: Uri): File? {
+        if (!isAllowed) return null
+        return runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { opened ->
+                val path = pathInStorage(Os.readlink("/proc/self/fd/${opened.fd}")) ?: return null
+                File(Environment.getExternalStorageDirectory(), path).takeIf { it.isFile && it.length() == opened.statSize }
+            }
+        }.getOrNull()
     }
+
+    /** Where in the phone's storage a file is, which processes see at different places. Null if it's not in there. */
+    internal fun pathInStorage(path: String): String? = IN_STORAGE.find(path)?.groupValues?.get(1)?.takeUnless { it.startsWith("Android/data/") }
 
     /**
      * Stores what [input] has as [target]: nobody sees half of it, and one that is there stays, as
