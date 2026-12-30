@@ -2873,9 +2873,18 @@ function pdfEngine(api) {
 		state["search"] = null;
 	};
 
-	// Lines of text of a page, for screen readers: [{text, left, top, right, bottom}]
+	// The text boxes of a page made editable, for screen readers: [{text, left, top, right, bottom}]
 	engine["textBlocks"] = function (page) {
-		return "[]";
+		var blocks = [], file = viewer.file.pages[page];
+		((file && file.isRecognized && viewer.pagesInfo.pages[page] || {}).drawings || []).forEach(function (drawing) {
+			if (!drawing.IsShape() || !drawing.transform || !hasLetters(drawing))
+				return;
+			var points = drawingFrame(drawing.transform, drawing.extX, drawing.extY);
+			var xs = points.filter(function (value, i) { return i % 2 === 0; }), ys = points.filter(function (value, i) { return i % 2 === 1; });
+			blocks.push({ "text": drawing.GetDocContent().GetText({ "ParaSeparator": "\n" }).trim(), "left": Math.min.apply(null, xs), "top": Math.min.apply(null, ys),
+				"right": Math.max.apply(null, xs), "bottom": Math.max.apply(null, ys) });
+		});
+		return JSON.stringify(blocks);
 	};
 
 	// ---------------------------------------------------------------------------------
@@ -2953,8 +2962,11 @@ function pdfEngine(api) {
 	}
 	engine["afterSave"] = function (success) {
 		// savesCopy: what is written is a copy, the document itself still isn't saved
-		if (success && !engine["savesCopy"])
+		if (success && !engine["savesCopy"]) {
 			doc.History.Reset_SavedIndex();
+			// Else it counts as modified until something else is done, and is kept as a draft when it's left
+			api.CheckChangedDocument();
+		}
 	};
 	engine["getImagesDirectory"] = function () { return native["GetImagesPath"](); };
 

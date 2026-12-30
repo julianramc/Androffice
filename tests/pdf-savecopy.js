@@ -5,7 +5,6 @@ function write(copy) {
 	eoEngine.beforeSave();
 	eoEngine.afterSave(true);
 	eoEngine.savesCopy = false;
-	Asc.editor.CheckChangedDocument();
 }
 t.run("a copy", function () {
 	t.ok("not modified yet", t.state().modified === false);

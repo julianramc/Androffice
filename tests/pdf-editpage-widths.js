@@ -17,6 +17,9 @@ t.run("edits a line", function () {
 		return false;
 	});
 	t.ok("as big as they were: " + Object.keys(sizes), Object.keys(sizes).every(function (size) { return Math.abs(size - 11.995) < 0.02; }));
+	// For screen readers
+	var read = JSON.parse(eoEngine.textBlocks(0)).filter(function (block) { return block.text.indexOf("Nota") >= 0; })[0];
+	t.ok("read where it is", read && Math.abs(read.left - box.x) < 0.5 && Math.abs(read.bottom - box.y - box.extY) < 0.5);
 	function lines() {
 		box.Recalculate();
 		return box.getDocContent().Content.reduce(function (sum, paragraph) { return sum + paragraph.Lines.length; }, 0);
