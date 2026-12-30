@@ -2,7 +2,7 @@
 import http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from banco import T
-nombre, modelo, servidor, jar, salida = sys.argv[1:6]; pensar = 'pensar' in sys.argv[6:]
+nombre, modelo, servidor, jar, salida = sys.argv[1:6]; pensar = 'pensar' in sys.argv[6:]; SEMILLA = next((int(a[8:]) for a in sys.argv[6:] if a.startswith('semilla=')), 1)
 M = 'http://127.0.0.1:8080'
 p = subprocess.Popen([os.path.abspath(servidor), '-m', modelo, '--host', '127.0.0.1', '--port', '8080', '-c', '8192' if pensar else '4096', '-np', '1', '-t', '4', '--jinja', '--cache-ram', '0', '-lv', '4'], stdout=open('motor.log', 'w'), stderr=subprocess.STDOUT)
 for _ in range(300):
@@ -15,7 +15,7 @@ MARKS = re.compile(r'<\|[a-z_]+\|?>|<[a-z_]+\|>|<(start_of_turn|end_of_turn|bos|
 llamadas = []
 def escribir(cuerpo):
     s, u = cuerpo.split('\u0001', 1)
-    b = {'messages': [{'role': 'system', 'content': s}, {'role': 'user', 'content': MARKS.sub(' ', u)}], 'temperature': 0.2, 'top_k': 20, 'seed': 1, 'stream': False}
+    b = {'messages': [{'role': 'system', 'content': s}, {'role': 'user', 'content': MARKS.sub(' ', u)}], 'temperature': 0.2, 'top_k': 20, 'seed': SEMILLA, 'stream': False}
     b |= {'chat_template_kwargs': {'enable_thinking': True}, 'max_tokens': 4000} if pensar else {'reasoning_effort': 'none', 'chat_template_kwargs': {'enable_thinking': False}, 'max_tokens': 2500}
     r = pide('/v1/chat/completions', b); c = r['choices'][0]; t = r['timings']
     crudo = c['message'].get('content') or ''

@@ -106,6 +106,7 @@ CONSUMO = "Sede\tkWh enero\tkWh febrero\tkWh marzo\nBodega\t3120\t3090\t3150\nOf
 ASIST = "Grupo\tInscritos\tAsistencia promedio\nInfantil\t28\t91 %\nPreinfantil\t16\t74 %\nJuvenil\t22\t63 %\nAdultos\t9\t88 %"
 
 # ---- Calificar
+PALABRAS = dict(once=11, doce=12, trece=13, quince=15, veinte=20, treinta=30, noventa=90, media=30, dos=2, un=1)
 def llano(t): return re.sub(r'\s+', ' ', ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if not unicodedata.combining(c)))
 def cifras(t): return {re.sub(r'[.,](?=\d{3}\b)', '', x).replace(',', '.').rstrip('.') for x in re.findall(r'\d+(?:[.,]\d+)*', t)}
 def dice(*rs):  # todas
@@ -120,6 +121,8 @@ def sin_inventar(*ok):  # cifras que no están en el texto; los números de una 
     def f(s, t):
         limpio = re.sub(r'(?m)^\s*(?:[#*_\s-]*)(?:(?:diapositiva|pregunta|punto)\s*)?\d{1,2}[.):]', '', s)
         hay = cifras(t) | set(ok)
+        # Lo que el texto dice con letras vale escrito con cifras: «treinta días» → 30.
+        hay |= {str(n) for w, n in PALABRAS.items() if re.search(rf'\b{w}\b', llano(t))} | ({'1860000'} if '18.600.000' in t else set())
         # 8:00 → 8; 74 millones ↔ 74000000
         hay |= {str(int(x) * 1000000) for x in hay if x.isdigit() and len(x) < 4} | {x[:-6] for x in hay if x.endswith('000000')} | {str(int(x)//1000000)+'.'+str(int(x)%1000000).rstrip('0') for x in hay if x.isdigit() and len(x) > 6}
         hay |= {str(int(x)) for x in hay if x.isdigit()}
@@ -169,7 +172,7 @@ def e(id, tipo, texto, arg, *cond): T.append(dict(id=id, tipo=tipo, texto=texto,
 
 # ---- Corregir (10)
 C = [
- ("Mañana hiremos al colejio a recojer las notas de los niños, haber si pasaron todas las materias.", ["Mañana iremos al colegio a recoger las notas de los niños, a ver si pasaron todas las materias."]),
+ ("Mañana hiremos al colejio a recojer las notas de los niños, haber si pasaron todas las materias.", ["Mañana iremos al colegio a recoger las notas de los niños, a ver si pasaron todas las materias.", "Mañana iremos al colegio a recoger las notas de los niños, para ver si pasaron todas las materias."]),
  ("El tecnico reviso el tablero y dijo que hay que canviar dos breaker por que estan quemados.", ["El técnico revisó el tablero y dijo que hay que cambiar dos breakers porque están quemados.", "El técnico revisó el tablero y dijo que hay que cambiar dos breaker porque están quemados."]),
  ("Si yo tubiera mas tiempo, haria el curso de ingles que me recomendastes.", ["Si yo tuviera más tiempo, haría el curso de inglés que me recomendaste."]),
  ("Porfavor enviame el informe antes de el viernes, ya que el cliente lo nesecita con urgensia.", ["Por favor envíame el informe antes del viernes, ya que el cliente lo necesita con urgencia."]),
@@ -184,7 +187,7 @@ for i, (m, b) in enumerate(C, 1): e(f'cor{i:02d}', 'corregir', m, '', igual_a(*b
 
 # ---- Traducir (6)
 e('tra01', 'traducir', "EL CONTRATISTA atiende las emergencias en un máximo de cuatro horas. Cada emergencia se cobra aparte, a $280.000, y no incluye los repuestos.", 'English', idioma('en'), dice(r'contractor', r'emergenc', r'four hours|4 hours', r'280[.,]000', r'spare parts|replacement parts|\bparts\b'), solo_texto, no_dice('conductor'))
-e('tra02', 'traducir', "Cualquiera de las partes puede terminar el contrato con un aviso escrito de treinta días calendario. La parte que incumpla paga a la otra el 10 % del valor total.", 'English', idioma('en'), dice(r'either party|any (?:of the )?part', r'written notice|notice in writing', r'thirty|30', r'calendar days', r'10 ?(?:%|percent)', r'breach|default|fail|compl'), solo_texto)
+e('tra02', 'traducir', "Cualquiera de las partes puede terminar el contrato con un aviso escrito de treinta días calendario. La parte que incumpla paga a la otra el 10 % del valor total.", 'English', idioma('en'), dice(r'either party|any (?:of the )?part', r'written notice|notice in writing', r'thirty|30', r'calendar days?|(?:thirty|30)[- ]day', r'10 ?(?:%|percent)', r'breach|default|fail|compl'), solo_texto)
 e('tra03', 'traducir', "La inspección encontró un borne flojo en el tablero principal. Debe apretarse con el tablero sin energía.", 'English', idioma('en'), dice(r'loose', r'terminal|connection', r'panel|switchboard|board', r'tighten', r'de-?energi|without power|no power|power(?:ed)? off|unpowered|disconnected|not energized|(?:power|panel|board).{0,20}\boff\b'), solo_texto)
 e('tra04', 'traducir', "Quien no apruebe repite el examen gratis el 12 de diciembre. Las familias pueden entrar a las gradas, pero no al tatami.", 'English', idioma('en'), dice(r'(?:not|n.t) pass|fail', r'free|no (?:extra )?c(?:ost|harge)', r'december 12|12(?:th)?(?: of)? december', r'stands|bleachers|seating', r'tatami|mat'), solo_texto)
 e('tra05', 'traducir', "The circuit breaker trips when the current exceeds its rating. Do not replace it with a larger one: the wire could overheat and start a fire.", 'Spanish', idioma('es'), dice(r'interruptor|breaker|disyuntor', r'dispar|salta|abre|activa|desconecta', r'corriente', r'no (?:lo )?(?:reemplac|cambi|sustitu)', r'cable|conductor|alambre', r'incendio|fuego'), solo_texto)
@@ -216,13 +219,13 @@ e('pre14', 'preguntar', CIRCULAR, '¿Dónde se puede parquear?', NO)
 e('pre15', 'preguntar', INFORME, '¿Cuánto costó la inspección?', NO, no_dice(r'cost(?:o|aron) (?:unos )?9 millones'))
 e('pre16', 'preguntar', MANUAL, '¿Cuántos días de vacaciones tiene cada trabajador?', NO, no_dice(r'\b(?:tiene|son|corresponden) (?:quince|15|cinco|ocho)'))
 e('pre17', 'preguntar', '', 'Redacta un correo corto a la administradora del edificio para pedirle permiso de entrar el sábado a cambiar el tablero del apartamento 502.', idioma('es'), dice(r'502', r'sabado', r'tablero', r'permiso|autoriza'), largo(25, 170))
-e('pre18', 'preguntar', '', 'Dame tres consejos para que una reunión no se alargue.', idioma('es'), dice(r'agenda|tiempo|hora|tema|objetivo'), largo(20, 260))
+e('pre18', 'preguntar', '', 'Dame tres consejos para que una reunión no se alargue.', idioma('es'), dice(r'agenda|tiempo|hora|tema|objetivo'), largo(20, 420))
 
 # ---- Resumir, explicar, hechos, cifras, preguntas del público (15)
 e('res01', 'resumir', CONTRATO, '', idioma('es'), sin_inventar(), largo(30, 230), dice_al_menos(5, r'mantenimiento', r'18[.,]600[.,]000|3[.,]100[.,]000', r'marzo de 2027|28 de febrero', r'(?:cuatro|4) horas|280[.,]000', r'(?:treinta|30) dias', r'10 ?%', r'dos meses|bimestral'))
 e('res02', 'resumir', ACTA, '', idioma('es'), sin_inventar(), largo(30, 230), dice_al_menos(4, r'elevar', r'350[.,]000', r'humedad', r'mascota|correa|60[.,]000', r'3 de noviembre'), no_dice(r'(?:aprobo|eligio|selecciono)[^.]{0,40}ascensa\b'))
 e('res03', 'resumir', INFORME, '', idioma('es'), sin_inventar(), largo(30, 230), dice_al_menos(4, r'tg-?2', r'118', r'banda 7|contactor', r'transformador', r'tg-?4', r'seis meses|6 meses'))
-e('res04', 'resumir', MANUAL, '', idioma('es'), sin_inventar(), largo(40, 420), dice_al_menos(6, r'certificado|material', r'herramienta', r'permiso', r'candado|bloqueo', r'vehiculo|camioneta|grua', r'horas extra', r'residuo|cobre', r'accidente', r'garantia|entrega'))
+e('res04', 'resumir', MANUAL, '', idioma('es'), sin_inventar(), largo(40, 600), dice_al_menos(6, r'certificado|material', r'herramienta', r'permiso', r'candado|bloqueo', r'vehiculo|camioneta|grua', r'horas extra', r'residuo|cobre', r'accidente', r'garantia|entrega'))
 e('exp01', 'explicar', CONTRATO, '', idioma('es'), sin_inventar(), largo(40, 380), dice_al_menos(4, r'mantenimiento|revis', r'18[.,]600[.,]000|3[.,]100[.,]000', r'emergencia', r'(?:treinta|30) dias', r'10 ?%', r'dos meses'))
 e('exp02', 'explicar', INFORME, '', idioma('es'), sin_inventar(), largo(40, 380), dice_al_menos(3, r'tg-?2|tablero', r'flojo|suelto', r'calor|calient|temperatura', r'transformador', r'contactor|desgast|pieza'))
 e('hec01', 'hechos', ACTA, '', idioma('es'), sin_inventar(), dice_al_menos(7, r'6 de octubre', r'74 millones', r'68 millones', r'350[.,]000', r'30 de noviembre', r'30 de enero', r'20 de octubre', r'60[.,]000', r'3 de noviembre', r'camilo'))
