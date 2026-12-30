@@ -10,11 +10,37 @@ t.run("edits a line", function () {
 	var box = Asc.editor.getPDFDoc().GetPageInfo(0).drawings.filter(function (drawing) { return drawing.getDocContent().GetText({}).indexOf("Nota") >= 0; })[0];
 	box.Recalculate();
 	var sizes = {};
-	box.getDocContent().CheckRunContent(function (run) { sizes[run.Get_CompiledPr(false).FontSize] = true; });
+	box.getDocContent().CheckRunContent(function (run) {
+		// Not the empty one each paragraph ends with, which has no size of the file
+		if (run.Content.some(function (item) { return item.IsText(); }))
+			sizes[run.Get_CompiledPr(false).FontSize] = true;
+		return false;
+	});
 	t.ok("as big as they were: " + Object.keys(sizes), Object.keys(sizes).every(function (size) { return Math.abs(size - 11.995) < 0.02; }));
+	function lines() {
+		box.Recalculate();
+		return box.getDocContent().Content.reduce(function (sum, paragraph) { return sum + paragraph.Lines.length; }, 0);
+	}
+	var before = lines(), width = box.extX;
 	click(0, box.x + box.extX / 2, box.y + box.extY - 2);
 	eoEngine.keyDown(35, false, true);
+	// More than fits beside it: the box stays on the page
+	eoEngine.commitText(new Array(30).join(" mucho"));
+	lines();
+	t.ok("on the page: " + (box.x + box.extX), box.x + box.extX <= eoEngine.getPageWidth(0) + 0.01);
+	eoEngine.undo();
+	t.eq("undone", lines() + " " + box.extX.toFixed(2), before + " " + width.toFixed(2));
+	// Composed, as phones' keyboards do
+	eoEngine.setComposingText(" 8");
+	eoEngine.setComposingText(" 89");
+	eoEngine.finishComposingText();
+	t.noError("composing");
+	t.eq("composed on its line", lines(), before);
+	eoEngine.undo();
+	t.eq("undone at once", lines() + " " + box.extX.toFixed(2), before + " " + width.toFixed(2));
 	eoEngine.commitText(" 89");
 	t.noError("typing");
+	t.eq("on its line, which had no room left", lines(), before);
+	t.ok("wider", box.extX > width);
 });
 t.done();

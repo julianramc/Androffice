@@ -573,9 +573,59 @@ function installedFont(name) { return isFileFontName(name) && !fileFont(name) ? 
 	["CPdfShape", "CPdfGraphicFrame", "CPdfGroupShape", "CPdfChartSpace", "CPdfSmartArt", "CPdfImage"].forEach(function (type) {
 		var prototype = AscPDF[type] && AscPDF[type].prototype, enterText = prototype && prototype.EnterText;
 		if (enterText)
-			prototype.EnterText = function (codes) { return enterFileText(this, codes) || enterText.call(this, codes); };
+			prototype.EnterText = function (codes) {
+				var before = scannedLines(this), entered = enterFileText(this, codes) || enterText.call(this, codes);
+				if (before)
+					widenForTyped(this, before);
+				return entered;
+			};
 	});
 })();
+// Where each line of a text box of a page made editable starts, and how wide they are together; null
+// if it isn't one, or it is turned
+function scannedLines(box) {
+	var doc = box.GetDocument(), page = doc && doc.Viewer.file.pages[box.GetPage()], content = box.GetDocContent();
+	var xfrm = box.IsShape() && !box.group && box.getXfrm();
+	if (!page || !page.isRecognized || !content || !xfrm || xfrm.rot)
+		return null;
+	box.Recalculate();
+	var lines = { starts: [], width: 0, isLeft: true };
+	content.Content.forEach(function (paragraph, index) {
+		lines.isLeft = lines.isLeft && paragraph.GetParagraphAlign() === AscCommon.align_Left;
+		paragraph.Lines.forEach(function (line, number) {
+			var start = paragraph.Get_StartRangePos2(number, 0), place = [index];
+			for (var depth = 0; depth <= start.GetDepth(); depth++)
+				place.push(start.Get(depth));
+			lines.starts.push(place.join("."));
+			line.Ranges.forEach(function (range) { lines.width += range.W; });
+		});
+	});
+	return lines;
+}
+// A text box of the file is just as wide as its text: what is typed at the end of a line makes it
+// wider instead of going down over what is below, up to the edge of the page or the text beside it,
+// if that leaves the other lines as they are. In the action that typed it: both are undone at once
+function widenForTyped(box, before) {
+	var after = scannedLines(box);
+	if (!before.isLeft || !after || after.starts.length <= before.starts.length)
+		return;
+	var doc = box.GetDocument(), page = doc.Viewer.file.pages[box.GetPage()], xfrm = box.getXfrm();
+	var width = xfrm.extX, right = xfrm.offX + width, limit = page.W * 25.4 / page.Dpi;
+	(doc.GetPageInfo(box.GetPage()).drawings || []).forEach(function (other) {
+		if (other !== box && other.IsShape() && other.GetDocContent() && other.x >= right - 1 && other.y < box.y + box.extY && other.y + other.extY > box.y)
+			limit = Math.min(limit, other.x);
+	});
+	// And room for some letters more
+	var wider = Math.min(limit - xfrm.offX, width + after.width - before.width + 5);
+	if (wider <= width)
+		return;
+	xfrm.setExtX(wider);
+	box.SetNeedRecalc(true);
+	if (scannedLines(box).starts.join() !== before.starts.join()) {
+		xfrm.setExtX(width);
+		box.SetNeedRecalc(true);
+	}
+}
 // Types into text in a font of the file; false if it isn't in one
 function enterFileText(drawing, codes) {
 	var doc = drawing.GetDocument(), content = drawing.GetDocContent(), paragraph = content && content.GetCurrentParagraph();

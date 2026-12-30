@@ -10,7 +10,9 @@ t.run("as large, with the same in the same place", function () {
 			tops[found.page] = Math.min.apply(null, found.points.filter(function (value, i) { return i % 2 === 1; }));
 	}
 	eoEngine.endFind();
-	t.ok("the text of the edited page at " + tops[1] + ", as " + tops[0], Math.abs(tops[1] - tops[0]) < 0.3);
+	// On an A4 it would be 17 mm away. The file has none of its fonts in it: the installed ones like
+	// them sit about half a millimeter lower
+	t.ok("the text of the edited page at " + tops[1] + ", as " + tops[0], Math.abs(tops[1] - tops[0]) < 1);
 	var annots = Asc.editor.getPDFDoc().GetPageInfo(0).annots;
 	t.ok("the link", annots.some(function (annot) { return annot.IsLink(); }));
 	t.ok("the mark", annots.some(function (annot) { return annot.IsHighlight(); }));
