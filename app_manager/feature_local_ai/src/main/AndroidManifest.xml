@@ -4,6 +4,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- The folder of the models that all AI apps of the phone use (SharedModels). The user allows it in Android's settings, and may not -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- The other AI apps, to ask them for the memory of their models -->
+    <queries>
+        <intent>
+            <action android:name="modelosia.accion.LIBERAR_MOTOR" />
+        </intent>
+    </queries>
+
     <application>
         <activity
             android:name="lib.localai.ui.AssistantActivity"
@@ -26,6 +35,15 @@
             android:authorities="${applicationId}.localai.gpu"
             android:exported="false"
             android:process=":gpu" />
+        <!-- Another AI app asks for the memory. For any app: all it can do is free a model that isn't working -->
+        <receiver
+            android:name="lib.localai.model.ReleaseReceiver"
+            android:exported="true"
+            android:process=":ai">
+            <intent-filter>
+                <action android:name="modelosia.accion.LIBERAR_MOTOR" />
+            </intent-filter>
+        </receiver>
         <!-- For OpenCL on some devices. MediaPipe's own manifest names the other libraries -->
         <uses-native-library
             android:name="libvndksupport.so"

@@ -1,6 +1,7 @@
 package lib.localai
 
 import lib.localai.model.AiModel
+import lib.localai.model.SharedModels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,9 +18,16 @@ class AiModelTest {
     @Test
     fun `models are downloaded over https at a fixed version`() {
         AiModel.entries.forEach {
-            assertTrue(it.url, Regex("https://huggingface\\.co/litert-community/[^/]+/resolve/[0-9a-f]{40}/[^/]+\\.task").matches(it.url))
+            assertTrue(it.url, Regex("https://huggingface\\.co/(litert-community|ggml-org)/[^/]+/resolve/[0-9a-f]{40}/[^/]+\\.(task|gguf)").matches(it.url))
             assertEquals(64, it.sha256.length)
         }
+    }
+
+    @Test
+    fun `those that apps share have names that all of them take`() {
+        val shared = AiModel.entries.filter { it.isShared }
+        assertEquals(listOf(AiModel.GEMMA_E2B, AiModel.GEMMA_E4B), shared)
+        shared.forEach { assertTrue(it.fileName, SharedModels.isName(it.fileName)) }
     }
 
     @Test

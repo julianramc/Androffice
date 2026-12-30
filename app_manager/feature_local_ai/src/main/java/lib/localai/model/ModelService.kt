@@ -41,7 +41,7 @@ import java.util.concurrent.Executors
  */
 class ModelService : Service() {
 
-    private class Loaded(val model: InstalledModel, val generator: FallbackGenerator<LocalModel>)
+    private class Loaded(val model: InstalledModel, val generator: FallbackGenerator<LoadedModel>)
 
     private val scope = CoroutineScope(SupervisorJob() + modelThread)
     private val messenger by lazy { Messenger(Handler(Looper.getMainLooper()) { receive(it); true }) }
@@ -120,16 +120,26 @@ class ModelService : Service() {
     }
 
     // Again only if another model was chosen, or the GPU was switched on or off
-    private fun load(model: InstalledModel, engine: Engine): FallbackGenerator<LocalModel> {
+    private fun load(model: InstalledModel, engine: Engine): FallbackGenerator<LoadedModel> {
         loaded?.let { if (it.model == model && it.generator.engine == engine) return it.generator }
         unload()
+        releaseOthers()
         val generator = FallbackGenerator(
             first = engine,
-            open = { LocalModel(this, model, it) },
+            open = { open(this, model, it) },
             onFallback = { store.settings.save(model.id, GpuCheck.Failed) }
         )
         loaded = Loaded(model, generator)
         return generator
+    }
+
+    // The other AI apps' memory. One that is answering is waited for
+    private fun releaseOthers() {
+        val since = SystemClock.elapsedRealtime()
+        while (SharedModels.releaseOthers(this) == SharedModels.BUSY) {
+            if (SystemClock.elapsedRealtime() - since > MAX_OTHERS_MS) throw OtherAppBusy()
+            Thread.sleep(2000)
+        }
     }
 
     private fun unload() {
@@ -159,7 +169,13 @@ class ModelService : Service() {
         send(progress.value.copy(text = result))
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        current = this
+    }
+
     override fun onDestroy() {
+        if (current === this) current = null
         scope.cancel()
         // After what is running has stopped
         CoroutineScope(modelThread).launch { lock.withLock { unload() } }
@@ -192,6 +208,23 @@ class ModelService : Service() {
         // Of the process, not of the service: a new one waits until the one before has freed its model
         private val modelThread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         private val lock = Mutex()
+
+        @Volatile
+        private var current: ModelService? = null
+        private const val MAX_OTHERS_MS = 60_000L
+
+        /** Another app needs the memory: frees it, unless the model is working. Gives what to answer. */
+        internal suspend fun release(): Int {
+            val service = current ?: return SharedModels.NOTHING
+            if (!lock.tryLock()) return SharedModels.BUSY
+            try {
+                if (service.loaded == null) return SharedModels.NOTHING
+                withContext(modelThread) { service.unload() }
+                return SharedModels.RELEASED
+            } finally {
+                lock.unlock()
+            }
+        }
 
         /** Waits if the other process is slower than this one. If it's gone, there is nobody to tell. */
         private suspend fun Messenger.deliver(what: Int, data: Bundle.() -> Unit = {}) {

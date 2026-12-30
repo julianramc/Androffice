@@ -27,6 +27,16 @@ class ModelChoiceTest {
     }
 
     @Test
+    fun `The one of all apps before the app's own`() {
+        val shared = InstalledModel(AiModel.GEMMA_E4B, File("ModelosIA/${AiModel.GEMMA_E4B.fileName}"))
+        assertEquals(shared, InstalledModel.active(listOf(light, standard, shared), null))
+        assertEquals(standard, InstalledModel.active(listOf(light, standard, shared), standard.id))
+        assertEquals(true to true, shared.isGguf to shared.isShared)
+        assertEquals(false to false, light.isGguf to light.isShared)
+        assertEquals("shared/a.gguf", InstalledModel(File("ModelosIA/a.gguf"), maxTokens = 4096, isChatMl = true).id)
+    }
+
+    @Test
     fun `The same if the one chosen is gone`() {
         assertEquals(light, InstalledModel.active(listOf(light, own), standard.id))
     }
@@ -44,6 +54,7 @@ class ModelChoiceTest {
         assertEquals("a_b_c.task", InstalledModel.fileName("a/b:c.TASK"))
         assertEquals("model.task", InstalledModel.fileName(null))
         assertEquals("model.task", InstalledModel.fileName(".task"))
+        assertEquals("Mi-modelo.gguf", InstalledModel.fileName("Mi modelo.GGUF"))
         assertEquals("gemma.task", InstalledModel.fileName("gemma"))
         assertEquals(80, InstalledModel.fileName("n".repeat(300) + ".task").length)
     }

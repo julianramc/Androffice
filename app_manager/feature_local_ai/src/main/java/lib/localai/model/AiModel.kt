@@ -4,8 +4,10 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * The language models offered (Qwen2.5 by Alibaba Cloud, converted by Google's litert-community;
- * Apache-2.0). Downloads need no account, and are checked against [size] and [sha256].
+ * The language models offered: Gemma 4 by Google as llama.cpp's authors publish it, in the format that
+ * all AI apps of the phone can share ([SharedModels]), and for phones with less memory Qwen2.5 by
+ * Alibaba Cloud, converted by Google's litert-community, which only this app uses. All Apache-2.0, the
+ * best one last. Downloads need no account, and are checked against [size] and [sha256].
  *
  * [maxTokens]: how much fits into the model, the text and the answer together. [memoryGb]: the
  * memory a device should have.
@@ -17,10 +19,12 @@ enum class AiModel(
     val size: Long,
     val sha256: String,
     val maxTokens: Int,
-    val memoryGb: Int
+    val memoryGb: Int,
+    /** Its own name, if it's told by it. */
+    val title: String? = null
 ) {
     LIGHT(
-        repository = "Qwen2.5-0.5B-Instruct",
+        repository = "litert-community/Qwen2.5-0.5B-Instruct",
         commit = "49bfd323c25c9dae2118906e1f3ffd16e0729b13",
         fileName = "Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
         size = 546_660_344,
@@ -29,16 +33,41 @@ enum class AiModel(
         memoryGb = 4
     ),
     STANDARD(
-        repository = "Qwen2.5-1.5B-Instruct",
+        repository = "litert-community/Qwen2.5-1.5B-Instruct",
         commit = "60257f9f1d00ca1f24cc5ce3b829b4139be1ca2b",
         fileName = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.task",
         size = 1_598_556_720,
         sha256 = "82968d0a6c3872cf016fdbcfc591571605f4c7fd2b0f64d2533df502cc6596b3",
         maxTokens = 4096,
         memoryGb = 6
+    ),
+
+    // The same files as ElectrIA's (its tools/ia/modelos.json)
+    GEMMA_E2B(
+        repository = "ggml-org/gemma-4-E2B-it-GGUF",
+        commit = "2a8538c2e2d4687953a86c422c7c623cfd022880",
+        fileName = "gemma-4-E2B-it-Q4_0.gguf",
+        size = 2_841_481_184,
+        sha256 = "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+        maxTokens = ServerModel.TOKENS,
+        memoryGb = 8,
+        title = "Gemma 4 E2B"
+    ),
+    GEMMA_E4B(
+        repository = "ggml-org/gemma-4-E4B-it-GGUF",
+        commit = "8903cb408c7df39cde2ed15fac397e6d7be92951",
+        fileName = "gemma-4-E4B-it-Q4_0.gguf",
+        size = 4_590_807_392,
+        sha256 = "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2",
+        maxTokens = ServerModel.TOKENS,
+        memoryGb = 12,
+        title = "Gemma 4 E4B"
     );
 
-    val url get() = "https://huggingface.co/litert-community/$repository/resolve/$commit/$fileName"
+    /** Whether other apps can use its file too. */
+    val isShared get() = fileName.endsWith("." + SharedModels.EXTENSION)
+
+    val url get() = "https://huggingface.co/$repository/resolve/$commit/$fileName"
 
     companion object {
         /** Whether [file] has the expected content: the whole download, and nothing else. */

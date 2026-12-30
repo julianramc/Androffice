@@ -5,6 +5,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import lib.localai.text.TextGenerator
 
+/** A model in the memory. */
+internal interface LoadedModel : TextGenerator, AutoCloseable
+
 /** What runs a model. */
 enum class Engine { CPU, GPU }
 
@@ -89,7 +92,7 @@ class FallbackGenerator<T>(
     private var model: T = try {
         open(first)
     } catch (e: Throwable) {
-        if (first == Engine.CPU) throw e
+        if (first == Engine.CPU || e is OtherAppBusy) throw e
         openOnProcessor().also { onFallback() }
     }
 

@@ -2,7 +2,7 @@ package lib.localai.model
 
 /** Why the assistant couldn't do its work. */
 enum class AssistantError {
-    MEMORY, NO_ROOM, MODEL_MISSING, MODEL_DAMAGED, NO_TEXT, CLOSED, OTHER;
+    MEMORY, NO_ROOM, MODEL_MISSING, MODEL_DAMAGED, OTHER_APP, NO_TEXT, CLOSED, OTHER;
 
     companion object {
         // MediaPipe tells what went wrong in words only
@@ -15,6 +15,7 @@ enum class AssistantError {
             fun tells(words: Regex) = causes.any { cause -> cause.message?.let(words::containsMatchIn) == true }
             return when {
                 !isModelThere -> MODEL_MISSING
+                causes.any { it is OtherAppBusy } -> OTHER_APP
                 tells(ROOM_WORDS) -> NO_ROOM
                 causes.any { it is OutOfMemoryError } || tells(MEMORY_WORDS) -> MEMORY
                 !isIntact() -> MODEL_DAMAGED

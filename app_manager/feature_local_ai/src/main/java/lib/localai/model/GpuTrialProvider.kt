@@ -32,7 +32,8 @@ class GpuTrialProvider : ContentProvider() {
             Thread.sleep(MAX_MS)
             Process.killProcess(Process.myPid())
         }
-        val check = runBlocking { GpuTrial({ LocalModel(context, model, it) }, SystemClock::elapsedRealtime).run() }
+        SharedModels.releaseOthers(context)
+        val check = runBlocking { GpuTrial({ open(context, model, it) }, SystemClock::elapsedRealtime).run() }
         return Bundle().apply { putString(CHECK, check.toString()) }
     }
 
@@ -71,6 +72,8 @@ class GpuTrialProvider : ContentProvider() {
             context.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
                 .filter { it.processName == name }
                 .forEach { Process.killProcess(it.pid) }
+            // The engine is a program of its own, which stays
+            ServerModel.killOthers(context)
         }
     }
 }

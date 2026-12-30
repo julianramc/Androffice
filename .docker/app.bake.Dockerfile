@@ -11,6 +11,8 @@
 # apk-editors and editors-unit-tests additionally:
 # - core-android-arm64, core-android-x64: core's libraries per ABI
 #   (core/.docker/core-android.bake.Dockerfile)
+# - ai-engine-arm64, ai-engine-x64: what runs the AI models that apps share, per ABI
+#   (the monorepo's build/scripts/ai-engine.sh)
 # - sdkjs-native: the files the editor engine loads (sdkjs/.docker/sdkjs.bake.Dockerfile)
 # - dictionaries: the bundled spell checking dictionary and the index of the others
 # Files from the main context (the monorepo, whose layout the Gradle projects
@@ -103,6 +105,8 @@ FROM android-toolchain AS editors-sources
     COPY document-templates/new/en-US/new.docx /src/document-templates/new/en-US/new.docx
     COPY --from=core-android-arm64 / /src/build/out/core-android/arm64-v8a
     COPY --from=core-android-x64 / /src/build/out/core-android/x86_64
+    COPY --from=ai-engine-arm64 / /src/documents-app-android/app_manager/feature_local_ai/src/main/jniLibs/arm64-v8a
+    COPY --from=ai-engine-x64 / /src/documents-app-android/app_manager/feature_local_ai/src/main/jniLibs/x86_64
     COPY --from=sdkjs-native / /src/build/out/sdkjs
     # What the editor engine joins shapes with (editors-engine's tools.js)
     COPY sdkjs/common/Drawings/Format/path-boolean-min.js /src/build/out/sdkjs/common/Drawings/path-boolean-min.js

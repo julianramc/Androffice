@@ -238,6 +238,8 @@ android {
         }
         packaging {
             jniLibs {
+                // The AI engine is a program: Android only runs one that is a real file, not within the APK
+                useLegacyPackaging = true
                 pickFirsts.add("lib/armeabi-v7a/libc++_shared.so")
                 pickFirsts.add("lib/x86/libc++_shared.so")
                 pickFirsts.add("lib/arm64-v8a/libc++_shared.so")

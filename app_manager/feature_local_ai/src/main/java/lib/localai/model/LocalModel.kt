@@ -7,13 +7,16 @@ import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession.LlmInferenceSessionOptions
 import com.google.mediapipe.tasks.genai.llminference.PromptTemplates
 import kotlinx.coroutines.suspendCancellableCoroutine
-import lib.localai.text.TextGenerator
 import lib.localai.text.TokenizerLetters
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** A model loaded into memory. To be used and closed on one background thread. */
-internal class LocalModel(context: Context, private val model: InstalledModel, engine: Engine) : TextGenerator, AutoCloseable {
+/** Loads the [model] with what runs its kind of file. */
+internal fun open(context: Context, model: InstalledModel, engine: Engine): LoadedModel =
+    if (model.isGguf) ServerModel(context, model, engine) else LocalModel(context, model, engine)
+
+/** A model in a `.task` file, which MediaPipe loads into this process. To be used and closed on one background thread. */
+internal class LocalModel(context: Context, private val model: InstalledModel, engine: Engine) : LoadedModel {
 
     override val maxTokens get() = model.maxTokens
 

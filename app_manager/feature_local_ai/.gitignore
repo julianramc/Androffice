@@ -1,1 +1,3 @@
 /build
+# The AI engine, which the monorepo builds (build/scripts/ai-engine.sh)
+/src/main/jniLibs

@@ -368,6 +368,7 @@ private fun message(error: AssistantError) = when (error) {
     AssistantError.NO_ROOM -> R.string.ai_error_room
     AssistantError.MODEL_MISSING -> R.string.ai_error_missing
     AssistantError.MODEL_DAMAGED -> R.string.ai_error_damaged
+    AssistantError.OTHER_APP -> R.string.ai_error_other_app
     AssistantError.NO_TEXT -> R.string.ai_error_no_text
     AssistantError.CLOSED -> R.string.ai_error_closed
     AssistantError.OTHER -> R.string.ai_error

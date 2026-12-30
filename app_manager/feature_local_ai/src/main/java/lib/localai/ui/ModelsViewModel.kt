@@ -18,10 +18,15 @@ import lib.localai.model.GpuCheck
 import lib.localai.model.ImportResult
 import lib.localai.model.InstalledModel
 import lib.localai.model.ModelStore
+import lib.localai.model.Place
+import lib.localai.model.ShareResult
+import lib.localai.model.SharedModels
 
 /**
  * [installed]: null until they are read. [check]: how [active] did on the GPU, [isTrying]: that's
  * being found out. [importing]: a file is being copied, [progress] of it (null if nobody knows).
+ * [places]: where each model is, by its id. [canShare]: the user allows the folder of all AI apps.
+ * [sharing]: how much of a model is there already, while one is moved.
  */
 internal data class ModelsState(
     val installed: List<InstalledModel>? = null,
@@ -31,7 +36,11 @@ internal data class ModelsState(
     val isTrying: Boolean = false,
     val importing: Boolean = false,
     val progress: Float? = null,
-    val importError: Int? = null
+    val importError: Int? = null,
+    val places: Map<String, Place> = emptyMap(),
+    val canShare: Boolean = false,
+    val sharing: Float? = null,
+    val shareError: Int? = null
 )
 
 /** The models on the device, which of them is used, and on what. */
@@ -60,6 +69,8 @@ internal class ModelsViewModel(application: Application) : AndroidViewModel(appl
             val active = InstalledModel.active(installed, store.settings.chosen)
             Triple(active, store.settings.gpu, active?.let { store.settings.check(it.id) })
         }
+        val places = withContext(Dispatchers.IO) { installed.associate { it.id to store.place(it) } }
+        _state.update { it.copy(places = places, canShare = SharedModels.isAllowed) }
         _state.update { it.copy(installed = installed, active = settings.first, gpu = settings.second, check = settings.third) }
         tryGpu()
     }
@@ -69,6 +80,23 @@ internal class ModelsViewModel(application: Application) : AndroidViewModel(appl
     fun useGpu(isOn: Boolean) = change { store.settings.gpu = isOn }
 
     fun delete(model: InstalledModel) = change { store.delete(model) }
+
+    /** For all AI apps, and only there. */
+    fun share(model: InstalledModel) {
+        if (_state.value.sharing != null) return
+        _state.update { it.copy(sharing = 0f, shareError = null) }
+        viewModelScope.launch {
+            trial?.cancelAndJoin()
+            val result = store.share(model) { progress -> _state.update { it.copy(sharing = progress) } }
+            val error = when (result) {
+                ShareResult.DONE -> null
+                ShareResult.NO_ROOM -> R.string.ai_no_room
+                ShareResult.FAILED -> R.string.ai_share_failed
+            }
+            read()
+            _state.update { it.copy(sharing = null, shareError = error) }
+        }
+    }
 
     private fun change(edit: suspend () -> Unit) {
         viewModelScope.launch {
@@ -107,6 +135,7 @@ internal class ModelsViewModel(application: Application) : AndroidViewModel(appl
             val error = when (result) {
                 ImportResult.DONE -> null
                 ImportResult.NOT_A_MODEL -> R.string.ai_import_not_a_model
+                ImportResult.OTHER_THERE -> R.string.ai_import_other_there
                 ImportResult.NO_ROOM -> R.string.ai_no_room
                 ImportResult.FAILED -> R.string.ai_import_failed
             }

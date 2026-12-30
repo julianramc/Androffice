@@ -49,10 +49,12 @@ import lib.localai.model.InstalledModel
 import lib.localai.model.ModelState
 import lib.localai.model.ModelStore
 import lib.localai.model.PhoneMemory
+import lib.localai.model.Place
+import lib.localai.model.SharedModels
 
-/** The models to download, load, choose and delete, and what runs them. [onImport]: picks a file. */
+/** The models to download, load, choose and delete, and what runs them. [onImport]: picks a file. [onAllow]: to use the folder of all AI apps. */
 @Composable
-internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, onAllow: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsState()
     val scroll = rememberScrollState()
     // What comes out of the GPU's switch is below it, at the end of the screen
@@ -74,21 +76,37 @@ internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, modi
         val memory = rememberMemory()
         MemoryItem(memory)
         AppDivider()
-        val best = remember(memory) { memory.best(AiModel.entries.map { it.memoryGb to it.size }) }
-        AiModel.entries.forEach { model ->
-            OfferedModel(
-                fit = memory.fit(model.memoryGb, model.size),
-                isBest = model.ordinal == best,
-                store = viewModel.store,
-                model = model,
-                isActive = state.active?.offered == model,
-                onChoose = { state.installed?.firstOrNull { it.offered == model }?.let(viewModel::choose) },
-                onChanged = viewModel::refresh
-            )
+        val installed = state.installed.orEmpty()
+        // Those that only this app uses are for phones with less memory, unless they are there already
+        val offered = remember(memory.gigabytes, installed) {
+            AiModel.entries.reversed().filter { model ->
+                if (model.isShared) viewModel.store.hasEngine
+                else !viewModel.store.hasEngine || memory.gigabytes < AiModel.GEMMA_E2B.memoryGb || installed.any { it.offered == model }
+            }
+        }
+        val best = remember(memory, offered) { offered[memory.best(offered.map { it.memoryGb to it.size })] }
+        if (viewModel.store.hasEngine && SharedModels.isPossible && !state.canShare) {
+            ShareItem(onAllow)
             AppDivider()
         }
+        offered.forEach { model ->
+            key(model) {
+                OfferedModel(
+                    fit = memory.fit(model.memoryGb, model.size),
+                    isBest = model == best,
+                    store = viewModel.store,
+                    model = model,
+                    isActive = state.active?.offered == model,
+                    onChoose = { state.installed?.firstOrNull { it.offered == model }?.let(viewModel::choose) },
+                    onChanged = viewModel::refresh,
+                    place = { state.installed?.firstOrNull { it.offered == model }?.let { PlaceItem(it, state, viewModel::share) } },
+                    isShared = state.places[model.name].let { it == Place.SHARED || it == Place.TWICE }
+                )
+                AppDivider()
+            }
+        }
         state.installed.orEmpty().filter { it.offered == null }.forEach { model ->
-            key(model.id) { OwnModel(model, state.active == model, { viewModel.choose(model) }, { viewModel.delete(model) }) }
+            key(model.id) { OwnModel(model, state, viewModel::share, { viewModel.choose(model) }, { viewModel.delete(model) }) }
             AppDivider()
         }
         ImportItem(state, onImport, viewModel::cancelImport)
@@ -105,7 +123,9 @@ private fun OfferedModel(
     model: AiModel,
     isActive: Boolean,
     onChoose: () -> Unit,
-    onChanged: () -> Unit
+    onChanged: () -> Unit,
+    place: @Composable () -> Unit,
+    isShared: Boolean
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -114,12 +134,14 @@ private fun OfferedModel(
     var question by remember { mutableStateOf<Question?>(null) }
     // Counts what was done here, to read the state again
     var changes by remember { mutableIntStateOf(0) }
+    var isBroken by remember { mutableStateOf(false) }
 
     // It also becomes active if its file is loaded instead of downloaded
-    LaunchedEffect(changes, isActive) {
+    LaunchedEffect(changes, isActive, isShared) {
         while (true) {
             val before = state
             state = store.state(model)
+            isBroken = store.isBroken(model)
             if (before is ModelState.Downloading && state == ModelState.Missing) error = R.string.ai_download_failed
             if (state == ModelState.Downloaded) {
                 if (!store.finish(model)) error = R.string.ai_download_damaged
@@ -152,8 +174,15 @@ private fun OfferedModel(
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ModelTitle(name(model), isActive, onChoose.takeIf { state == ModelState.Ready })
         Text(
-            stringResource(if (model == AiModel.LIGHT) R.string.ai_model_light_info else R.string.ai_model_standard_info) + "\n" +
-                stringResource(R.string.ai_model_needs, Formatter.formatShortFileSize(context, model.size), model.memoryGb),
+            stringResource(
+                when (model) {
+                    AiModel.LIGHT -> R.string.ai_model_light_info
+                    AiModel.STANDARD -> R.string.ai_model_standard_info
+                    AiModel.GEMMA_E2B -> R.string.ai_model_e2b_info
+                    AiModel.GEMMA_E4B -> R.string.ai_model_e4b_info
+                }
+            ) + "\n" +
+                stringResource(if (model.isShared) R.string.ai_model_needs_once else R.string.ai_model_needs, Formatter.formatShortFileSize(context, model.size), model.memoryGb),
             style = MaterialTheme.typography.body2,
             color = MaterialTheme.colors.colorTextSecondary
         )
@@ -173,14 +202,19 @@ private fun OfferedModel(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Text(stringResource(R.string.ai_download_checking), style = MaterialTheme.typography.body2)
             }
-            ModelState.Ready -> ReadyText(isActive)
-            else -> Unit
+            ModelState.Ready -> {
+                ReadyText(isActive)
+                place()
+            }
+            else -> if (isBroken) ErrorText(R.string.ai_model_broken)
         }
         error?.let { ErrorText(it) }
         when (state) {
-            ModelState.Missing -> AppTextButton(title = R.string.ai_download) {
+            ModelState.Missing -> if (isBroken) {
+                AppTextButton(title = R.string.ai_delete, textColor = MaterialTheme.colors.error) { question = Question.DELETE }
+            } else AppTextButton(title = R.string.ai_download) {
                 when {
-                    !store.hasRoom(model.size) -> error = R.string.ai_no_room
+                    !store.hasRoom(model) -> error = R.string.ai_no_room
                     store.isMetered -> question = Question.METERED
                     else -> download(overMetered = false)
                 }
@@ -195,7 +229,7 @@ private fun OfferedModel(
         val metered = asked == Question.METERED
         QuestionDialog(
             text = if (metered) stringResource(R.string.ai_metered_question, Formatter.formatShortFileSize(context, model.size))
-            else stringResource(R.string.ai_delete_question),
+            else stringResource(if (isShared || isBroken) R.string.ai_delete_shared_question else R.string.ai_delete_question),
             confirm = if (metered) R.string.ai_download else R.string.ai_delete,
             onConfirm = { if (metered) download(overMetered = true) else delete() },
             onClose = { question = null }
@@ -244,7 +278,10 @@ private fun FitText(fit: PhoneMemory.Fit, isBest: Boolean) = Text(
 )
 
 @Composable
-private fun OwnModel(model: InstalledModel, isActive: Boolean, onChoose: () -> Unit, onDelete: () -> Unit) {
+private fun OwnModel(
+    model: InstalledModel, state: ModelsState, onShare: (InstalledModel) -> Unit, onChoose: () -> Unit, onDelete: () -> Unit
+) {
+    val isActive = state.active == model
     var asks by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ModelTitle(model.name, isActive, onChoose)
@@ -257,9 +294,44 @@ private fun OwnModel(model: InstalledModel, isActive: Boolean, onChoose: () -> U
             color = MaterialTheme.colors.colorTextSecondary
         )
         ReadyText(isActive)
+        PlaceItem(model, state, onShare)
         AppTextButton(title = R.string.ai_delete, textColor = MaterialTheme.colors.error) { asks = true }
     }
-    if (asks) QuestionDialog(stringResource(R.string.ai_delete_own_question), R.string.ai_delete, onDelete) { asks = false }
+    if (asks) QuestionDialog(stringResource(if (model.isShared) R.string.ai_delete_shared_question else R.string.ai_delete_own_question), R.string.ai_delete, onDelete) { asks = false }
+}
+
+/** A model for all AI apps of the phone, instead of one in each. */
+@Composable
+private fun ShareItem(onAllow: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.ai_share_title), style = MaterialTheme.typography.subtitle1)
+        Text(
+            stringResource(R.string.ai_share_description, SharedModels.FOLDER),
+            style = MaterialTheme.typography.body2, color = MaterialTheme.colors.colorTextSecondary
+        )
+        AppTextButton(title = R.string.ai_share_allow, onClick = onAllow)
+    }
+}
+
+/** Where the model is, and how there is only one of it. */
+@Composable
+private fun PlaceItem(model: InstalledModel, state: ModelsState, onShare: (InstalledModel) -> Unit) {
+    if (!model.isGguf || !state.canShare) return
+    val place = state.places[model.id] ?: return
+    val sharing = state.sharing
+    val text = when (place) {
+        Place.SHARED -> R.string.ai_place_shared
+        Place.TWICE -> R.string.ai_place_twice
+        Place.OWN -> R.string.ai_place_own
+    }
+    Text(stringResource(text, SharedModels.FOLDER), style = MaterialTheme.typography.body2, color = MaterialTheme.colors.colorTextSecondary)
+    if (place == Place.SHARED) return
+    if (sharing != null) {
+        LinearProgressIndicator(progress = sharing, modifier = Modifier.fillMaxWidth())
+        return
+    }
+    state.shareError?.let { ErrorText(it) }
+    AppTextButton(title = if (place == Place.TWICE) R.string.ai_place_delete_copy else R.string.ai_place_share) { onShare(model) }
 }
 
 @Composable
@@ -357,7 +429,7 @@ private fun QuestionDialog(text: String, confirm: Int, onConfirm: () -> Unit, on
 internal fun name(model: InstalledModel): String = model.offered?.let { name(it) } ?: model.name
 
 @Composable
-private fun name(model: AiModel) = stringResource(if (model == AiModel.LIGHT) R.string.ai_model_light else R.string.ai_model_standard)
+private fun name(model: AiModel) = model.title ?: stringResource(if (model == AiModel.LIGHT) R.string.ai_model_light else R.string.ai_model_standard)
 
 private enum class Question { METERED, DELETE }
 

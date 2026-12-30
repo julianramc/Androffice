@@ -39,12 +39,12 @@
     <string name="ai_model_in_use">En uso</string>
     <string name="ai_model_button">Modelo: %1$s</string>
     <string name="ai_own_model">Un modelo tuyo</string>
-    <string name="ai_own_model_description">Si tienes un modelo de lenguaje en un archivo .task (el formato de MediaPipe, de Google), puedes usarlo aquí. Se copia dentro de la app y no sale del dispositivo.</string>
+    <string name="ai_own_model_description">Si tienes un modelo de lenguaje en un archivo .gguf (el formato de llama.cpp) o .task (el de MediaPipe, de Google), puedes usarlo aquí. No sale del dispositivo.</string>
     <string name="ai_own_model_info">Archivo tuyo, %1$s. Abarca unas %2$d palabras a la vez.</string>
     <string name="ai_import">Cargar un archivo</string>
     <string name="ai_importing">Copiando el modelo. No salgas de esta pantalla…</string>
     <string name="ai_import_failed">No se pudo copiar el archivo. Inténtalo de nuevo.</string>
-    <string name="ai_import_not_a_model">Este archivo no es un modelo que la app pueda usar, o está incompleto. Debe ser un archivo .task.</string>
+    <string name="ai_import_not_a_model">Este archivo no es un modelo que la app pueda usar, o está incompleto. Debe ser un archivo .gguf o .task.</string>
     <string name="ai_delete_own_question">¿Eliminar este modelo de la app? El archivo del que lo cargaste se queda donde está.</string>
     <string name="ai_gpu">Usar la GPU</string>
     <string name="ai_gpu_description">El chip gráfico puede responder más rápido. La app lo prueba antes, y vuelve sola al procesador si falla.</string>
@@ -148,4 +148,20 @@
     <string name="ai_prompt_contract_full">Redacta una cláusula profesional de alcance del servicio, forma de pago y confidencialidad.</string>
     <string name="ai_prompt_ideas">Plan de acción</string>
     <string name="ai_prompt_ideas_full">Crea un plan de acción estructurado a 30, 60 y 90 días con metas medibles.</string>
+    <string name="ai_model_e4b_info">El que mejor escribe. Para teléfonos con mucha memoria.</string>
+    <string name="ai_model_e2b_info">Casi el doble de rápido, y casi igual de bueno.</string>
+    <string name="ai_model_needs_once">Descarga: %1$s. Para dispositivos con %2$d GB de RAM o más.</string>
+    <string name="ai_model_broken">El archivo que hay está incompleto. Elimínalo para descargarlo de nuevo.</string>
+    <string name="ai_share_title">Un solo modelo para todas tus apps</string>
+    <string name="ai_share_description">El modelo puede quedar en la carpeta %1$s del teléfono. Así lo usan Androffice, ElectrIA y las demás apps de IA, sin una copia en cada una. Android lo llama acceso a todos los archivos.</string>
+    <string name="ai_share_allow">Dar el permiso</string>
+    <string name="ai_share_failed">No se pudo pasar el modelo. Sigue donde estaba.</string>
+    <string name="ai_place_shared">Está en %1$s: lo usan todas tus apps de IA.</string>
+    <string name="ai_place_own">Solo lo ve Androffice.</string>
+    <string name="ai_place_twice">Ya está en %1$s. La copia de Androffice solo ocupa espacio.</string>
+    <string name="ai_place_share">Pasarlo a la carpeta compartida</string>
+    <string name="ai_place_delete_copy">Eliminar la copia que sobra</string>
+    <string name="ai_delete_shared_question">¿Eliminar este modelo? También lo usan tus otras apps de IA, y se quedarán sin él.</string>
+    <string name="ai_import_other_there">Ya hay otro modelo con ese nombre.</string>
+    <string name="ai_error_other_app">Otra app está usando su IA en este momento y no hay memoria para las dos. Espera a que termine e inténtalo de nuevo.</string>
 </resources>
