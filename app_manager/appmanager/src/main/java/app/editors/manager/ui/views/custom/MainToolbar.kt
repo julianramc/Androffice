@@ -3,6 +3,7 @@ package app.editors.manager.ui.views.custom
 import android.content.Context
 import android.util.AttributeSet
 import android.view.View
+import android.widget.ImageButton
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.appcompat.widget.Toolbar
@@ -35,9 +36,16 @@ class MainToolbar @JvmOverloads constructor(
     private val toolbarIcon by lazy { findViewById<ImageView>(R.id.toolbarIcon) }
     private val title by lazy { findViewById<AppCompatTextView>(R.id.toolbarTitle) }
     private val subtitle by lazy { findViewById<AppCompatTextView>(R.id.toolbarSubTitle) }
+    private val aiButton by lazy { findViewById<ImageButton>(R.id.toolbarAiButton) }
 
 
     var account: CloudAccount? = context.accountOnline
+
+    var aiClickListener: (() -> Unit)? = null
+        set(value) {
+            field = value
+            aiButton.setOnClickListener { value?.invoke() }
+        }
 
     var accountListener: ((view: View) -> Unit)? = null
         set(value) {

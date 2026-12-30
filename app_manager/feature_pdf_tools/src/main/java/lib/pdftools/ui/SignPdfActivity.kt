@@ -33,6 +33,8 @@ class SignPdfActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The PDF an editor shows, to begin with
+        if (savedInstanceState == null) intent.data?.let(viewModel::choose)
         setContentView(ComposeView(this).apply {
             setContent {
                 ManagerTheme {

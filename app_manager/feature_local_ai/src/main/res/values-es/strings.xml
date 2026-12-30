@@ -138,4 +138,14 @@
         <item>Multas</item>
         <item>Lugar y fecha de firma</item>
     </string-array>
+    <string name="ai_about_free">Redacción libre y consultas sin conexión</string>
+    <string name="ai_free_hint">Escribe lo que quieras redactar o consultar…</string>
+    <string name="ai_prompt_email">Correo formal</string>
+    <string name="ai_prompt_email_full">Redacta un correo profesional claro y cordial solicitando avances del proyecto y próximos pasos.</string>
+    <string name="ai_prompt_report">Informe ejecutivo</string>
+    <string name="ai_prompt_report_full">Escribe la estructura de un informe ejecutivo con objetivos, hallazgos, indicadores y recomendaciones.</string>
+    <string name="ai_prompt_contract">Cláusula de servicios</string>
+    <string name="ai_prompt_contract_full">Redacta una cláusula profesional de alcance del servicio, forma de pago y confidencialidad.</string>
+    <string name="ai_prompt_ideas">Plan de acción</string>
+    <string name="ai_prompt_ideas_full">Crea un plan de acción estructurado a 30, 60 y 90 días con metas medibles.</string>
 </resources>

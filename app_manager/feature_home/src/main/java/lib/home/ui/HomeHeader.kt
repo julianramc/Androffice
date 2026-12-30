@@ -83,7 +83,17 @@ data class HomeState(
     val label: LabelColor? = null
 )
 
-enum class HomeAction { DOCUMENT, SPREADSHEET, PRESENTATION, SCAN, PDF_TOOLS, OPEN }
+enum class HomeAction {
+    DOCUMENT,
+    SPREADSHEET,
+    PRESENTATION,
+    AI_ASSISTANT,
+    SCAN,
+    PDF_TOOLS,
+    SEARCH_ALL,
+    VOICE_NOTE,
+    OPEN
+}
 
 interface HomeListener {
     fun onDocument(document: WorkItem)
@@ -277,8 +287,11 @@ private fun ActionTile(action: HomeAction, onClick: () -> Unit) {
         HomeAction.DOCUMENT -> Triple(R.string.home_document, R.drawable.ic_home_docs, Accent.DOCS)
         HomeAction.SPREADSHEET -> Triple(R.string.home_spreadsheet, R.drawable.ic_home_cells, Accent.CELLS)
         HomeAction.PRESENTATION -> Triple(R.string.home_presentation, R.drawable.ic_home_slides, Accent.SLIDES)
+        HomeAction.AI_ASSISTANT -> Triple(R.string.home_ai_assistant, R.drawable.ic_action_ai, Accent.ASSISTANT)
         HomeAction.SCAN -> Triple(R.string.home_scan, R.drawable.ic_home_scan, Accent.PDF)
         HomeAction.PDF_TOOLS -> Triple(R.string.home_pdf_tools, R.drawable.ic_home_pdf, Accent.PDF)
+        HomeAction.SEARCH_ALL -> Triple(R.string.home_search_all, R.drawable.ic_action_search_docs, Accent.DOCS)
+        HomeAction.VOICE_NOTE -> Triple(R.string.home_voice_note, R.drawable.ic_action_voice_note, Accent.ASSISTANT)
         HomeAction.OPEN -> Triple(R.string.home_open, R.drawable.ic_home_open, Accent.ASSISTANT)
     }
     val color = accent.color(MaterialTheme.colors.isLight)

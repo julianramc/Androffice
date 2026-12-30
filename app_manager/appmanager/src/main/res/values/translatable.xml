@@ -1270,4 +1270,91 @@ In online mode, use real-time co-editing features of Euro-Office to work on docu
     <string name="incoming_save_failed">It couldn\'t be saved there. Choose another folder.</string>
     <string name="widget_description">Scan, start a document or go on with the ones you left</string>
     <string name="widget_sheet">Sheet</string>
+
+    <!-- Redesigned Workspace Hub & Collapsible Sidebars -->
+    <string name="fragment_tools_title">Tools</string>
+    <string name="workspace_left_drawer_open">Open workspace sidebar</string>
+    <string name="workspace_right_drawer_open">Open AI Copilot &amp; insights</string>
+    <string name="workspace_hub_subtitle">Adobe-grade PDF Studio, 100% offline AI, scanner, OCR and encrypted vault</string>
+    <string name="workspace_hub_search_hint">Search tools (PDF, sign, AI, OCR, convert, vault…)</string>
+    <string name="workspace_hub_empty">No tools match your search</string>
+    <string name="workspace_cat_all">All</string>
+    <string name="workspace_cat_pdf">PDF Studio Pro</string>
+    <string name="workspace_cat_ai">Offline AI</string>
+    <string name="workspace_cat_scan">Scan &amp; Convert</string>
+    <string name="workspace_cat_security">Vault &amp; Office</string>
+    <string name="workspace_left_title">Androffice Workspace</string>
+    <string name="workspace_left_subtitle">Offline office suite · PDF Pro · Local AI</string>
+    <string name="workspace_section_places">Navigation</string>
+    <string name="workspace_section_create">Quick Create</string>
+    <string name="workspace_section_power">Direct Tools</string>
+    <string name="workspace_section_folders">Pinned Folders</string>
+    <string name="workspace_create_doc">New Word document</string>
+    <string name="workspace_create_sheet">New Excel spreadsheet</string>
+    <string name="workspace_create_slide">New presentation</string>
+    <string name="workspace_create_voice">Dictated voice note</string>
+    <string name="workspace_right_title">Smart Copilot</string>
+    <string name="workspace_right_badge_ready">100% Offline AI · %1$s</string>
+    <string name="workspace_right_badge_setup">100% Offline AI · Tap to set up model</string>
+    <string name="workspace_right_models_btn">AI Models &amp; GPU</string>
+    <string name="workspace_right_stats_title">Your Recent Workspace</string>
+    <string name="workspace_stat_pdf">PDFs</string>
+    <string name="workspace_stat_docs">Docs</string>
+    <string name="workspace_stat_sheets">Sheets</string>
+    <string name="workspace_stat_slides">Slides</string>
+    <string name="workspace_right_continue">Continue reading (%1$d/%2$d)</string>
+    <string name="workspace_right_suggestions">Contextual Actions</string>
+    <string name="workspace_right_prompts">1-Tap Offline AI</string>
+    <string name="workspace_prompt_draft">Draft email or report</string>
+    <string name="workspace_prompt_analyze">Summarize a file</string>
+    <string name="workspace_prompt_invoice">Extract invoice or contract data</string>
+    <string name="workspace_reading_file">Reading document text offline…</string>
+    <string name="workspace_no_text_found">No selectable text found. Opening OCR reader…</string>
+
+    <string name="tool_pdf_edit_title">Adobe Pro PDF Editor</string>
+    <string name="tool_pdf_edit_desc">Edit text in-place, highlight continuously, add sticky notes, callouts, forms, watermarks &amp; Bates numbers</string>
+    <string name="tool_pdf_organize_title">Merge, Split &amp; Compress PDF</string>
+    <string name="tool_pdf_organize_desc">Reorder, rotate, extract or join multiple PDFs and shrink file size</string>
+    <string name="tool_pdf_sign_title">Sign PDF &amp; Certificate (.p12)</string>
+    <string name="tool_pdf_sign_desc">Draw handwritten signatures or apply cryptographic digital certificates</string>
+    <string name="tool_pdf_unlock_title">Unlock Protected PDF</string>
+    <string name="tool_pdf_unlock_desc">Save an unlocked copy of a PDF whose password you know</string>
+    <string name="tool_pdf_clean_title">Sanitize PDF Metadata</string>
+    <string name="tool_pdf_clean_desc">Strip hidden author, producer, edit history and metadata before sharing</string>
+
+    <string name="tool_ai_draft_title">Offline AI Writer &amp; Copilot</string>
+    <string name="tool_ai_draft_desc">Draft emails, reports, clauses and outlines 100% on-device with zero cloud</string>
+    <string name="tool_ai_analyze_title">Summarize &amp; Explain File</string>
+    <string name="tool_ai_analyze_desc">Pick any PDF, Word, Excel or Slide file to summarize, translate or ask questions</string>
+    <string name="tool_ai_extract_title">Invoice &amp; Contract Data Extractor</string>
+    <string name="tool_ai_extract_desc">Automatically pull totals, tax IDs, dates, parties and deadlines from files</string>
+    <string name="tool_search_all_title">Global Full-Text &amp; OCR Search</string>
+    <string name="tool_search_all_desc">Find words inside every document and scanned image across your device</string>
+    <string name="tool_ai_models_title">Local AI Models &amp; GPU</string>
+    <string name="tool_ai_models_desc">Manage Qwen2.5 offline models, import .task weights and tune GPU acceleration</string>
+
+    <string name="tool_scan_title">Document Camera Scanner</string>
+    <string name="tool_scan_desc">Capture paper pages with perspective crop, clean contrast and multi-page PDF export</string>
+    <string name="tool_ocr_title">Offline OCR Text Reader</string>
+    <string name="tool_ocr_desc">Extract editable text and tables from photos or scanned PDFs</string>
+    <string name="tool_convert_title">Universal Format Converter</string>
+    <string name="tool_convert_desc">Convert between PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, EPUB and Markdown</string>
+    <string name="tool_voice_title">Dictated Voice Document</string>
+    <string name="tool_voice_desc">Create a Word document and start offline speech-to-text dictation right away</string>
+
+    <string name="tool_vault_title">Encrypted Private Vault</string>
+    <string name="tool_vault_desc">Protect confidential documents with AES encryption, password and biometrics</string>
+    <string name="tool_templates_title">Professional Templates</string>
+    <string name="tool_templates_desc">Start from ready-made invoices, budgets, resumes, reports, pitches and schedules</string>
+    <string name="tool_appearance_title">Appearance &amp; OLED Themes</string>
+    <string name="tool_appearance_desc">Customize accent palettes, dark/light mode and pure OLED black or graphite</string>
+
+    <string name="suggest_continue_pdf_title">Resume PDF on page %1$d of %2$d</string>
+    <string name="suggest_extract_invoice_title">Extract amounts &amp; dates with AI</string>
+    <string name="suggest_summarize_last_title">Summarize with Offline AI</string>
+    <string name="suggest_sign_contract_title">Sign or stamp contract PDF</string>
+    <string name="suggest_scan_pdf_title">Scan paper document to PDF</string>
+    <string name="suggest_scan_pdf_desc">Use camera perspective correction and instant offline OCR</string>
+    <string name="suggest_search_all_title">Search inside all documents</string>
+    <string name="suggest_search_all_desc">Instant full-text index across PDFs, Word, Excel and scans</string>
 </resources>

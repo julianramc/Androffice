@@ -158,4 +158,11 @@ class AssistantTest {
         assertEquals("# T\n## S\n- p", Assistant(generator, "Spanish").outline(long) { _, _, _ -> })
         assertTrue(generator.prompts.size > 2)
     }
+
+    @Test
+    fun `free writing answers a prompt without a document`() = runTest {
+        val generator = Generator { "Estimado equipo:" }
+        assertEquals("Estimado equipo:", Assistant(generator, "Spanish").answer("", "Redacta un correo formal") { _, _, _ -> })
+        assertTrue("Redacta un correo formal" in generator.prompts.single() && "Spanish" in generator.prompts.single())
+    }
 }

@@ -2,6 +2,7 @@ package lib.localai.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -37,11 +38,15 @@ class AssistantActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // So that the editor knows this from a crash, which is RESULT_CANCELED
         setResult(EditorsContract.RESULT_ASSISTANT_CLOSED)
-        text = intent.getStringExtra(EditorsContract.KEY_ASSISTANT_FILE)?.let { HandedText(File(it)) }
-        val document = text?.read()
-        if (document == null) {
-            finish()
-            return
+        val fileExtra = intent.getStringExtra(EditorsContract.KEY_ASSISTANT_FILE)
+        text = fileExtra?.let { HandedText(File(it)) }
+        val document = if (fileExtra != null) {
+            text?.read() ?: run {
+                finish()
+                return
+            }
+        } else {
+            ""
         }
         val handed = Handed(
             document = PagedText.of(document),
@@ -50,7 +55,9 @@ class AssistantActivity : AppCompatActivity() {
             isEditable = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, false),
             cell = intent.getStringExtra(EditorsContract.KEY_ASSISTANT_CELL).orEmpty(),
             cells = intent.getStringExtra(EditorsContract.KEY_ASSISTANT_CELLS).orEmpty(),
-            hasFormula = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_HAS_FORMULA, false)
+            hasFormula = intent.getBooleanExtra(EditorsContract.KEY_ASSISTANT_HAS_FORMULA, false),
+            initialTask = intent.getStringExtra(EXTRA_INITIAL_TASK),
+            initialPrompt = intent.getStringExtra(EXTRA_INITIAL_PROMPT).orEmpty()
         )
         setContentView(ComposeView(this).apply {
             setContent {
@@ -96,5 +103,45 @@ class AssistantActivity : AppCompatActivity() {
         }
         setResult(RESULT_OK, Intent().putExtra(EditorsContract.KEY_ASSISTANT_RESULT, form.name))
         finish()
+    }
+
+    companion object {
+        const val EXTRA_INITIAL_TASK = "lib.localai.INITIAL_TASK"
+        const val EXTRA_INITIAL_PROMPT = "lib.localai.INITIAL_PROMPT"
+
+        /** Launches the offline AI assistant in standalone writing/chat mode without requiring an open editor. */
+        fun showStandalone(context: Context, initialPrompt: String = "") {
+            context.startActivity(
+                Intent(context, AssistantActivity::class.java).apply {
+                    if (initialPrompt.isNotBlank()) putExtra(EXTRA_INITIAL_PROMPT, initialPrompt)
+                }
+            )
+        }
+
+        /** Launches the offline AI assistant over extracted document [content] with an optional initial task. */
+        fun showForText(
+            context: Context,
+            content: String,
+            kind: String = "TEXT",
+            initialTask: String? = null,
+            initialPrompt: String = ""
+        ) {
+            val folder = File(context.cacheDir, "assistant-hub").apply { mkdirs() }
+            val file = File(folder, "doc-${System.nanoTime()}.txt")
+            runCatching { file.writeText(content) }.onFailure {
+                showStandalone(context, initialPrompt)
+                return
+            }
+            context.startActivity(
+                Intent(context, AssistantActivity::class.java).apply {
+                    putExtra(EditorsContract.KEY_ASSISTANT_FILE, file.path)
+                    putExtra(EditorsContract.KEY_ASSISTANT_KIND, kind)
+                    putExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, false)
+                    putExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, false)
+                    if (!initialTask.isNullOrBlank()) putExtra(EXTRA_INITIAL_TASK, initialTask)
+                    if (initialPrompt.isNotBlank()) putExtra(EXTRA_INITIAL_PROMPT, initialPrompt)
+                }
+            )
+        }
     }
 }

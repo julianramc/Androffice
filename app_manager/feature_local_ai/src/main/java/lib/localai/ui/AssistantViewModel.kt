@@ -54,7 +54,9 @@ internal data class Handed(
     val isEditable: Boolean,
     val cell: String = "",
     val cells: String = "",
-    val hasFormula: Boolean = false
+    val hasFormula: Boolean = false,
+    val initialTask: String? = null,
+    val initialPrompt: String = ""
 ) {
     val data = if (isSelection || kind == DocumentKind.CELLS || kind == DocumentKind.SLIDES) DataKind.OTHER else DataKind.of(document.text)
 
@@ -115,7 +117,8 @@ internal class AssistantViewModel(application: Application) : AndroidViewModel(a
         _state.value = AssistantState(task, argument.takeIf { task == AssistantTask.ASK || task == AssistantTask.FORMULA }, running = true)
         job = viewModelScope.launch {
             previous?.cancelAndJoin()
-            val error = AssistantError.ofText(textFor(task, handed)) ?: attempt(task, handed, argument)
+            val checked = if (task == AssistantTask.ASK && handed.document.text.isBlank()) argument else textFor(task, handed)
+            val error = AssistantError.ofText(checked) ?: attempt(task, handed, argument)
             _state.update { it.copy(running = false, error = error) }
         }
     }

@@ -14,9 +14,16 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.GravityCompat
 import androidx.core.view.isVisible
+import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import app.documents.core.model.cloud.Access
 import app.documents.core.model.cloud.PortalProvider
@@ -47,13 +54,31 @@ import app.editors.manager.ui.fragments.main.DocsRecentFragment
 import app.editors.manager.ui.fragments.main.DocsWebDavFragment
 import app.editors.manager.ui.fragments.main.MainPagerFragment
 import app.editors.manager.ui.fragments.main.CloudStartFragment
+import app.editors.manager.ui.fragments.main.ToolsHubFragment
 import app.editors.manager.ui.fragments.main.settings.AppSettingsFragment
 import app.editors.manager.ui.fragments.storages.DocsDropboxFragment
 import app.editors.manager.ui.fragments.storages.DocsGoogleDriveFragment
 import app.editors.manager.ui.fragments.storages.DocsOneDriveFragment
+import app.editors.manager.workspace.SmartSuggestionKind
+import app.editors.manager.workspace.SmartWorkspaceAdvisor
+import app.editors.manager.workspace.WorkspaceFileSummary
+import app.editors.manager.workspace.WorkspaceLauncher
+import app.editors.manager.workspace.WorkspaceToolId
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import lib.compose.ui.theme.ManagerTheme
+import lib.home.engine.PinnedFolderStore
+import lib.home.ui.FolderActivity
+import lib.localai.ui.AssistantActivity
+import lib.localai.ui.ModelsActivity
+import lib.ocr.scan.ui.ScanActivity
+import lib.search.ui.SearchActivity
+import lib.toolkit.base.managers.covers.DocumentCovers
+import lib.toolkit.base.managers.tools.LocalContentTools
 import lib.toolkit.base.managers.utils.CryptUtils
 import lib.toolkit.base.managers.utils.EditType
 import lib.toolkit.base.managers.utils.EditorsContract
@@ -110,6 +135,10 @@ interface IMainActivity {
     )
     /** Asks for the name of a new document of this kind ([extension]) among the ones on the device. */
     fun createDocument(extension: String)
+    /** Creates a new Word document and immediately activates offline voice dictation. */
+    fun createVoiceNote()
+    fun toggleLeftSidebar()
+    fun toggleRightSidebar()
 }
 
 class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBottomDialogCloseListener,
@@ -158,6 +187,22 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
         }
 
     private var editorsLauncherListener: (Int, Intent?) -> Unit = ::onEditorActivityResult
+
+    private var isSubScreenNavigation = false
+    private var sidebarState by mutableStateOf(SidebarState())
+    private var pendingSidebarAiTask: String? = "SUMMARIZE"
+
+    private val sidebarPdfEditPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { IncomingFileActivity.show(this, it) }
+    }
+
+    private val sidebarPdfCleanPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { WorkspaceLauncher.cleanPdfFromUri(this, lifecycleScope, it) }
+    }
+
+    private val sidebarAiFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { WorkspaceLauncher.analyzeUriWithAi(this, lifecycleScope, it, pendingSidebarAiTask) }
+    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(ACCOUNT_KEY, Json.encodeToString(viewBinding.appBarToolbar.account))
@@ -233,6 +278,21 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
         super.onStart()
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshSidebarState()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        val drawer = viewBinding.mainDrawerLayout
+        when {
+            drawer.isDrawerOpen(GravityCompat.START) -> drawer.closeDrawer(GravityCompat.START)
+            drawer.isDrawerOpen(GravityCompat.END) -> drawer.closeDrawer(GravityCompat.END)
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -270,13 +330,22 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
         viewBinding.appFloatingActionButton.visibility = View.GONE
         viewBinding.appFloatingActionButton.setOnClickListener { onFloatingButtonClick() }
         viewBinding.bottomNavigation.setOnItemSelectedListener(navigationListener)
+        setUpSidebars()
     }
 
     private fun initToolbar() {
         setSupportActionBar(viewBinding.appBarToolbar.toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(true)
         viewBinding.appBarToolbar.toolbar.setNavigationOnClickListener {
-            onBackPressed()
+            if (isSubScreenNavigation) {
+                @Suppress("DEPRECATION")
+                onBackPressed()
+            } else {
+                toggleLeftSidebar()
+            }
+        }
+        viewBinding.appBarToolbar.aiClickListener = {
+            toggleRightSidebar()
         }
         viewBinding.appBarToolbar.accountListener = {
             showAccountsActivity()
@@ -351,7 +420,14 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
     }
 
     override fun showNavigationButton(isShow: Boolean) {
-        supportActionBar?.setDisplayHomeAsUpEnabled(isShow)
+        isSubScreenNavigation = isShow
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        if (isShow) {
+            supportActionBar?.setHomeAsUpIndicator(0)
+        } else {
+            supportActionBar?.setHomeAsUpIndicator(R.drawable.ic_workspace_sidebar)
+            supportActionBar?.setHomeActionContentDescription(R.string.workspace_left_drawer_open)
+        }
     }
 
     override fun showAccount(isShow: Boolean) {
@@ -381,6 +457,160 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
         val hasAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
         if (hasAccess) intent.putExtra(DocsOnDeviceFragment.KEY_SHORTCUT, extension)
         viewBinding.bottomNavigation.selectedItemId = R.id.menu_item_on_device
+    }
+
+    override fun createVoiceNote() {
+        intent.putExtra(EditorsContract.KEY_DICTATE, true)
+        createDocument(LocalContentTools.DOCX_EXTENSION)
+    }
+
+    override fun toggleLeftSidebar() {
+        val drawer = viewBinding.mainDrawerLayout
+        if (drawer.isDrawerOpen(GravityCompat.START)) {
+            drawer.closeDrawer(GravityCompat.START)
+        } else {
+            drawer.closeDrawer(GravityCompat.END)
+            refreshSidebarState()
+            drawer.openDrawer(GravityCompat.START)
+        }
+    }
+
+    override fun toggleRightSidebar() {
+        val drawer = viewBinding.mainDrawerLayout
+        if (drawer.isDrawerOpen(GravityCompat.END)) {
+            drawer.closeDrawer(GravityCompat.END)
+        } else {
+            drawer.closeDrawer(GravityCompat.START)
+            refreshSidebarState()
+            drawer.openDrawer(GravityCompat.END)
+        }
+    }
+
+    private fun setUpSidebars() {
+        val drawer = viewBinding.mainDrawerLayout
+        drawer.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerOpened(drawerView: View) {
+                refreshSidebarState()
+            }
+        })
+
+        viewBinding.leftWorkspaceDrawer.setContent {
+            ManagerTheme {
+                LeftWorkspaceDrawerContent(
+                    state = sidebarState,
+                    onSelectTab = { tabId ->
+                        drawer.closeDrawers()
+                        viewBinding.bottomNavigation.selectedItemId = tabId
+                    },
+                    onCreateDocument = { ext ->
+                        drawer.closeDrawers()
+                        createDocument(ext)
+                    },
+                    onCreateVoiceNote = {
+                        drawer.closeDrawers()
+                        createVoiceNote()
+                    },
+                    onLaunchTool = { toolId ->
+                        drawer.closeDrawers()
+                        WorkspaceLauncher.launchDirectTool(
+                            context = this@MainActivity,
+                            mainActivity = this@MainActivity,
+                            id = toolId,
+                            pickPdfForEdit = { sidebarPdfEditPicker.launch(arrayOf("application/pdf")) },
+                            pickPdfForClean = { sidebarPdfCleanPicker.launch(arrayOf("application/pdf")) },
+                            pickFileForAi = { task ->
+                                pendingSidebarAiTask = task
+                                sidebarAiFilePicker.launch(WorkspaceLauncher.DOCUMENT_MIMES)
+                            }
+                        )
+                    },
+                    onOpenFolder = { folder ->
+                        drawer.closeDrawers()
+                        FolderActivity.show(this@MainActivity, folder)
+                    }
+                )
+            }
+        }
+
+        viewBinding.rightAiDrawer.setContent {
+            ManagerTheme {
+                RightAiCopilotDrawerContent(
+                    state = sidebarState,
+                    onOpenModels = {
+                        drawer.closeDrawers()
+                        ModelsActivity.show(this@MainActivity)
+                    },
+                    onDraftWithAi = {
+                        drawer.closeDrawers()
+                        AssistantActivity.showStandalone(this@MainActivity)
+                    },
+                    onPickFileToSummarize = {
+                        drawer.closeDrawers()
+                        pendingSidebarAiTask = "SUMMARIZE"
+                        sidebarAiFilePicker.launch(WorkspaceLauncher.DOCUMENT_MIMES)
+                    },
+                    onPickFileToExtract = {
+                        drawer.closeDrawers()
+                        pendingSidebarAiTask = "DATA"
+                        sidebarAiFilePicker.launch(WorkspaceLauncher.DOCUMENT_MIMES)
+                    },
+                    onSuggestionClick = { suggestion ->
+                        drawer.closeDrawers()
+                        when (suggestion.kind) {
+                            SmartSuggestionKind.CONTINUE_PDF ->
+                                WorkspaceLauncher.openAddressInEditor(this@MainActivity, suggestion.targetPath)
+                            SmartSuggestionKind.EXTRACT_INVOICE ->
+                                WorkspaceLauncher.analyzeAddressWithAi(this@MainActivity, lifecycleScope, suggestion.targetPath, "DATA")
+                            SmartSuggestionKind.SUMMARIZE_LAST ->
+                                WorkspaceLauncher.analyzeAddressWithAi(this@MainActivity, lifecycleScope, suggestion.targetPath, "SUMMARIZE")
+                            SmartSuggestionKind.SIGN_CONTRACT ->
+                                WorkspaceLauncher.signAddressOrOpenTool(this@MainActivity, suggestion.targetPath)
+                            SmartSuggestionKind.SCAN_TO_PDF ->
+                                ScanActivity.show(this@MainActivity)
+                            SmartSuggestionKind.SEARCH_ALL ->
+                                SearchActivity.show(this@MainActivity)
+                        }
+                    },
+                    onContinuePdf = { path ->
+                        drawer.closeDrawers()
+                        WorkspaceLauncher.openAddressInEditor(this@MainActivity, path)
+                    }
+                )
+            }
+        }
+    }
+
+    private fun refreshSidebarState() {
+        if (!::presenter.isInitialized) return
+        val selectedTab = viewBinding.bottomNavigation.selectedItemId
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                val appCtx = applicationContext
+                val addresses = DocumentCovers.addresses(appCtx)
+                val covers = DocumentCovers.store(appCtx)
+                val recents = runCatching { presenter.recentDataSource.getRecentList() }.getOrDefault(emptyList())
+                val summaries = recents.map { item ->
+                    val cover = covers.find(addresses.key(item.path))
+                    WorkspaceFileSummary(
+                        name = item.name,
+                        path = item.path,
+                        page = cover?.page ?: 0,
+                        pages = cover?.pages ?: 0,
+                        openedAt = item.date
+                    )
+                }
+                val brief = SmartWorkspaceAdvisor.analyze(summaries)
+                val folders = runCatching { PinnedFolderStore(appCtx).read().list }.getOrDefault(emptyList())
+                val activeModel = runCatching { ModelsActivity.activeModelName(appCtx) }.getOrNull()
+                Triple(brief, folders, activeModel)
+            }
+            sidebarState = SidebarState(
+                selectedTabId = selectedTab,
+                pinnedFolders = loaded.second,
+                activeAiModel = loaded.third,
+                brief = loaded.first
+            )
+        }
     }
 
     override fun showActionButton(isShow: Boolean) {
@@ -571,6 +801,18 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
         }.commit()
     }
 
+    private fun showToolsFragment() {
+        if (supportFragmentManager.findFragmentByTag(ToolsHubFragment.TAG) != null) {
+            return
+        }
+        hidePagerFragment()
+        val fragment = ToolsHubFragment.newInstance()
+        supportFragmentManager.beginTransaction().apply {
+            add(R.id.frame_container, fragment, ToolsHubFragment.TAG)
+            show(fragment)
+        }.commit()
+    }
+
     override fun showOnCloudFragment() {
         if (accountOnline == null) {
             FragmentUtils.showFragment(
@@ -754,9 +996,11 @@ class MainActivity : BaseAppActivity(), MainActivityView, BaseBottomDialog.OnBot
         intent?.categories?.contains(Intent.CATEGORY_LAUNCHER) == true && intent.extras?.contains(URL_KEY) == true
 
     private fun navigate(itemId: Int) {
+        sidebarState = sidebarState.copy(selectedTabId = itemId)
         when (itemId) {
             R.id.menu_item_home -> showHomeFragment()
             R.id.menu_item_on_device -> showOnDeviceFragment()
+            R.id.menu_item_tools -> showToolsFragment()
             R.id.menu_item_settings -> showSettingsFragment()
             R.id.menu_item_cloud -> {
                 showOnCloudFragment()

@@ -80,9 +80,13 @@ class Assistant(private val generator: TextGenerator, private val language: Stri
     }
 
     suspend fun answer(text: String, question: String, onProgress: OnProgress): String {
+        val asked = question.take(MAX_QUESTION_CHARS)
+        if (text.isBlank()) {
+            val system = "You are a helpful offline writing and office assistant. Write in $language. Be clear, structured and accurate."
+            return generator.generate(system, "$asked\nWrite in $language.") { onProgress(it, 1, 1) }
+        }
         val system = "You answer questions about a document in $language, using only the given text. " +
             "If the answer isn't in the text, say that the document doesn't tell it."
-        val asked = question.take(MAX_QUESTION_CHARS)
         val room = (generator.maxTokens * READING_SHARE).toInt()
         val about = TextParts.about(text, asked, room, room / PARTS_PER_ANSWER, generator::countTokens)
         return generator.generate(system, "Text:\n$about\n\nQuestion: $asked\nAnswer in $language.") { onProgress(it, 1, 1) }

@@ -1,77 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/app_layout"
+    android:id="@+id/main_drawer_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:theme="@style/AppTheme">
 
-    <com.google.android.material.appbar.AppBarLayout
-        android:id="@+id/app_bar_layout"
-        style="@style/Widget.Common.AppBarLayout"
-        android:layout_width="match_parent"
-        android:animateLayoutChanges="true"
-        android:layout_height="wrap_content">
-
-        <app.editors.manager.ui.views.custom.MainToolbar
-            android:id="@+id/app_bar_toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:minHeight="?attr/actionBarSize" />
-
-        <include android:id="@+id/infoLayout" layout="@layout/include_toolbar_info" />
-
-    </com.google.android.material.appbar.AppBarLayout>
-
-    <FrameLayout
-        android:id="@+id/frame_container"
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:id="@+id/app_layout"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="?attr/actionBarSize"
-        android:fitsSystemWindows="true"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+        android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:orientation="vertical"
-        app:layout_insetEdge="bottom">
-
-        <View
+        <com.google.android.material.appbar.AppBarLayout
+            android:id="@+id/app_bar_layout"
+            style="@style/Widget.Common.AppBarLayout"
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:background="@drawable/drawable_bottom_nav_view_shadow" />
+            android:layout_height="wrap_content"
+            android:animateLayoutChanges="true">
 
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottom_navigation"
-            style="@style/Widget.Common.BottomNavigationView"
+            <app.editors.manager.ui.views.custom.MainToolbar
+                android:id="@+id/app_bar_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="?attr/actionBarSize"
+                android:minHeight="?attr/actionBarSize" />
+
+            <include
+                android:id="@+id/infoLayout"
+                layout="@layout/include_toolbar_info" />
+
+        </com.google.android.material.appbar.AppBarLayout>
+
+        <FrameLayout
+            android:id="@+id/frame_container"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            app:itemPaddingBottom="12dp"
-            app:itemPaddingTop="12dp"
-            app:labelVisibilityMode="labeled"
-            app:layout_behavior="app.editors.manager.ui.views.behaviors.BottomNavigationBehavior"
-            app:menu="@menu/bottom_navigation"
-            tools:viewBindingType="com.google.android.material.navigation.NavigationBarView" />
+            android:layout_height="match_parent"
+            android:layout_marginBottom="?attr/actionBarSize"
+            android:fitsSystemWindows="true"
+            app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
-    </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            app:layout_insetEdge="bottom">
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/app_floating_action_button"
-        style="@style/App.Fab.Style"
-        android:layout_width="@dimen/default_action_bottom_size"
-        android:layout_height="@dimen/default_action_bottom_size"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="@dimen/screen_margin_large"
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:background="@drawable/drawable_bottom_nav_view_shadow" />
+
+            <com.google.android.material.bottomnavigation.BottomNavigationView
+                android:id="@+id/bottom_navigation"
+                style="@style/Widget.Common.BottomNavigationView"
+                android:layout_width="match_parent"
+                android:layout_height="?attr/actionBarSize"
+                app:itemPaddingBottom="10dp"
+                app:itemPaddingTop="10dp"
+                app:labelVisibilityMode="labeled"
+                app:layout_behavior="app.editors.manager.ui.views.behaviors.BottomNavigationBehavior"
+                app:menu="@menu/bottom_navigation"
+                tools:viewBindingType="com.google.android.material.navigation.NavigationBarView" />
+
+        </LinearLayout>
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/app_floating_action_button"
+            style="@style/App.Fab.Style"
+            android:layout_width="@dimen/default_action_bottom_size"
+            android:layout_height="@dimen/default_action_bottom_size"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="@dimen/screen_margin_large"
+            android:clickable="true"
+            android:focusable="true"
+            android:scaleType="center"
+            android:src="@drawable/ic_default_add"
+            app:fabSize="normal"
+            app:layout_anchorGravity="bottom|right|end"
+            tools:ignore="ContentDescription" />
+
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/left_workspace_drawer"
+        android:layout_width="308dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
         android:clickable="true"
-        android:focusable="true"
-        android:scaleType="center"
-        android:src="@drawable/ic_default_add"
-        app:fabSize="normal"
-        app:layout_anchorGravity="bottom|right|end"
-        tools:ignore="ContentDescription" />
+        android:focusable="true" />
 
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/right_ai_drawer"
+        android:layout_width="324dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:clickable="true"
+        android:focusable="true" />
+
+</androidx.drawerlayout.widget.DrawerLayout>

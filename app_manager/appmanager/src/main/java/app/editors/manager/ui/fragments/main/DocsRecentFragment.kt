@@ -60,8 +60,10 @@ import lib.home.ui.TemplatesActivity
 import lib.home.ui.WorkItem
 import lib.home.ui.accent
 import lib.home.vault.VaultActivity
+import lib.localai.ui.AssistantActivity
 import lib.ocr.scan.ui.ScanActivity
 import lib.pdftools.ui.PdfToolsActivity
+import lib.search.ui.SearchActivity
 import lib.toolkit.base.managers.covers.DocumentCovers
 import lib.toolkit.base.managers.tools.DocumentShortcuts
 import lib.toolkit.base.managers.tools.LocalContentTools
@@ -291,8 +293,11 @@ class DocsRecentFragment : DocsBaseFragment(), DocsRecentView, HomeListener {
             HomeAction.DOCUMENT -> activity?.createDocument(LocalContentTools.DOCX_EXTENSION)
             HomeAction.SPREADSHEET -> activity?.createDocument(LocalContentTools.XLSX_EXTENSION)
             HomeAction.PRESENTATION -> activity?.createDocument(LocalContentTools.PPTX_EXTENSION)
+            HomeAction.AI_ASSISTANT -> AssistantActivity.showStandalone(requireContext())
             HomeAction.SCAN -> ScanActivity.show(requireContext())
             HomeAction.PDF_TOOLS -> PdfToolsActivity.show(requireContext())
+            HomeAction.SEARCH_ALL -> SearchActivity.show(requireContext())
+            HomeAction.VOICE_NOTE -> activity?.createVoiceNote()
             HomeAction.OPEN -> cloudFiles.open()
         }
     }

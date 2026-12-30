@@ -8,6 +8,9 @@
     <string name="home_presentation">Presentación</string>
     <string name="home_scan">Escanear</string>
     <string name="home_pdf_tools">Herramientas PDF</string>
+    <string name="home_ai_assistant">Asistente IA</string>
+    <string name="home_search_all">Buscar texto</string>
+    <string name="home_voice_note">Nota de voz</string>
     <string name="home_open">Abrir</string>
     <string name="home_folders">Carpetas fijadas</string>
     <string name="home_pin_folder">Fijar una carpeta</string>

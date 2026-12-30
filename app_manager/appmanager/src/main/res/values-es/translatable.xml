@@ -1062,4 +1062,91 @@
     <string name="incoming_save_failed">No se pudo guardar ahí. Elige otra carpeta.</string>
     <string name="widget_description">Escanea, empieza un documento o sigue con los que dejaste</string>
     <string name="widget_sheet">Hoja</string>
+
+    <!-- Redesigned Workspace Hub & Collapsible Sidebars -->
+    <string name="fragment_tools_title">Herramientas</string>
+    <string name="workspace_left_drawer_open">Abrir barra lateral de espacio</string>
+    <string name="workspace_right_drawer_open">Abrir copiloto IA y sugerencias</string>
+    <string name="workspace_hub_subtitle">Estudio PDF nivel Adobe, IA 100 % local, escáner, OCR y bóveda cifrada</string>
+    <string name="workspace_hub_search_hint">Buscar herramientas (PDF, firmar, IA, OCR, convertir, bóveda…)</string>
+    <string name="workspace_hub_empty">Ninguna herramienta coincide con tu búsqueda</string>
+    <string name="workspace_cat_all">Todo</string>
+    <string name="workspace_cat_pdf">Estudio PDF Pro</string>
+    <string name="workspace_cat_ai">Inteligencia Local</string>
+    <string name="workspace_cat_scan">Escáner y Conversión</string>
+    <string name="workspace_cat_security">Bóveda y Productividad</string>
+    <string name="workspace_left_title">Espacio Androffice</string>
+    <string name="workspace_left_subtitle">Suite ofimática local · PDF Pro · IA privada</string>
+    <string name="workspace_section_places">Navegación</string>
+    <string name="workspace_section_create">Creación rápida</string>
+    <string name="workspace_section_power">Accesos directos</string>
+    <string name="workspace_section_folders">Carpetas fijadas</string>
+    <string name="workspace_create_doc">Nuevo documento Word</string>
+    <string name="workspace_create_sheet">Nueva hoja de cálculo</string>
+    <string name="workspace_create_slide">Nueva presentación</string>
+    <string name="workspace_create_voice">Nota dictada por voz</string>
+    <string name="workspace_right_title">Copiloto Inteligente</string>
+    <string name="workspace_right_badge_ready">IA 100 % en tu dispositivo · %1$s</string>
+    <string name="workspace_right_badge_setup">IA 100 % local · Toca para descargar modelo</string>
+    <string name="workspace_right_models_btn">Modelos IA y GPU</string>
+    <string name="workspace_right_stats_title">Resumen de tu actividad</string>
+    <string name="workspace_stat_pdf">PDF</string>
+    <string name="workspace_stat_docs">Textos</string>
+    <string name="workspace_stat_sheets">Hojas</string>
+    <string name="workspace_stat_slides">Diapos</string>
+    <string name="workspace_right_continue">Continuar lectura (%1$d/%2$d)</string>
+    <string name="workspace_right_suggestions">Sugerencias inteligentes</string>
+    <string name="workspace_right_prompts">IA rápida en 1 toque</string>
+    <string name="workspace_prompt_draft">Redactar correo o informe</string>
+    <string name="workspace_prompt_analyze">Resumir un archivo</string>
+    <string name="workspace_prompt_invoice">Extraer datos de factura o contrato</string>
+    <string name="workspace_reading_file">Leyendo texto del documento sin conexión…</string>
+    <string name="workspace_no_text_found">No se encontró texto directo. Abriendo lector OCR…</string>
+
+    <string name="tool_pdf_edit_title">Editor PDF Pro (Nivel Adobe)</string>
+    <string name="tool_pdf_edit_desc">Edita texto directo, resalta continuo, notas adhesivas, llamadas, formularios, marcas de agua y Bates</string>
+    <string name="tool_pdf_organize_title">Unir, Dividir y Comprimir PDF</string>
+    <string name="tool_pdf_organize_desc">Reordena, gira, extrae o combina varios PDF y reduce su peso</string>
+    <string name="tool_pdf_sign_title">Firmar PDF y Certificado (.p12)</string>
+    <string name="tool_pdf_sign_desc">Dibuja tu firma manuscrita o aplica certificados digitales criptográficos</string>
+    <string name="tool_pdf_unlock_title">Quitar Contraseña a PDF</string>
+    <string name="tool_pdf_unlock_desc">Guarda una copia sin bloqueo de un PDF cuya clave conoces</string>
+    <string name="tool_pdf_clean_title">Limpiar Metadatos de PDF</string>
+    <string name="tool_pdf_clean_desc">Borra autor oculto, historial y rastros privados antes de compartir</string>
+
+    <string name="tool_ai_draft_title">Redactor y Copiloto IA Local</string>
+    <string name="tool_ai_draft_desc">Redacta correos, informes, cláusulas y esquemas 100 % en tu teléfono sin nube</string>
+    <string name="tool_ai_analyze_title">Resumir y Explicar Archivo</string>
+    <string name="tool_ai_analyze_desc">Elige cualquier PDF, Word, Excel o presentación para resumir, traducir o preguntar</string>
+    <string name="tool_ai_extract_title">Extractor IA de Facturas y Contratos</string>
+    <string name="tool_ai_extract_desc">Obtén totales, NIT/RUC, fechas, partes y vencimientos automáticamente</string>
+    <string name="tool_search_all_title">Búsqueda Global en Contenido y OCR</string>
+    <string name="tool_search_all_desc">Encuentra palabras dentro de todos tus documentos y fotos escaneadas</string>
+    <string name="tool_ai_models_title">Modelos de IA Local y GPU</string>
+    <string name="tool_ai_models_desc">Gestiona modelos Qwen2.5 sin internet, importa archivos .task y acelera por GPU</string>
+
+    <string name="tool_scan_title">Escáner de Cámara a PDF</string>
+    <string name="tool_scan_desc">Digitaliza hojas con recorte de perspectiva, alto contraste y PDF multipágina</string>
+    <string name="tool_ocr_title">Lector OCR sin Conexión</string>
+    <string name="tool_ocr_desc">Extrae texto editable y tablas desde fotografías o PDF escaneados</string>
+    <string name="tool_convert_title">Conversor Universal de Formatos</string>
+    <string name="tool_convert_desc">Convierte entre PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, EPUB y Markdown</string>
+    <string name="tool_voice_title">Nota y Dictado por Voz</string>
+    <string name="tool_voice_desc">Crea un documento Word e inicia el dictado por voz sin conexión al instante</string>
+
+    <string name="tool_vault_title">Bóveda Privada Cifrada</string>
+    <string name="tool_vault_desc">Protege documentos confidenciales con cifrado AES, clave y huella o rostro</string>
+    <string name="tool_templates_title">Plantillas Profesionales</string>
+    <string name="tool_templates_desc">Empieza con facturas, presupuestos, hojas de vida, informes, actas y cronogramas</string>
+    <string name="tool_appearance_title">Apariencia y Temas OLED</string>
+    <string name="tool_appearance_desc">Personaliza colores de acento, modo claro/oscuro y negro puro OLED o grafito</string>
+
+    <string name="suggest_continue_pdf_title">Continuar PDF en pág. %1$d de %2$d</string>
+    <string name="suggest_extract_invoice_title">Extraer montos y fechas con IA</string>
+    <string name="suggest_summarize_last_title">Resumir con IA sin conexión</string>
+    <string name="suggest_sign_contract_title">Firmar o sellar contrato PDF</string>
+    <string name="suggest_scan_pdf_title">Escanear documento en papel a PDF</string>
+    <string name="suggest_scan_pdf_desc">Corrección de perspectiva por cámara y OCR instantáneo sin internet</string>
+    <string name="suggest_search_all_title">Buscar dentro de todos tus archivos</string>
+    <string name="suggest_search_all_desc">Índice instantáneo en PDF, Word, Excel, presentaciones y escaneos</string>
 </resources>

@@ -13,6 +13,8 @@ import lib.compose.ui.theme.ManagerTheme
 import lib.compose.ui.views.AppScaffold
 import lib.compose.ui.views.AppTopBar
 import lib.localai.R
+import lib.localai.model.AiModel
+import lib.localai.model.ModelStore
 
 /** The settings of the AI on the device: its models, and what runs them. */
 class ModelsActivity : AppCompatActivity() {
@@ -39,5 +41,15 @@ class ModelsActivity : AppCompatActivity() {
 
     companion object {
         fun show(context: Context) = context.startActivity(Intent(context, ModelsActivity::class.java))
+
+        /** Human-readable name of the active offline AI model on this device, or null if none is installed yet. */
+        suspend fun activeModelName(context: Context): String? {
+            val active = ModelStore(context).active() ?: return null
+            return when (active.offered) {
+                AiModel.LIGHT -> context.getString(R.string.ai_model_light)
+                AiModel.STANDARD -> context.getString(R.string.ai_model_standard)
+                null -> active.file.nameWithoutExtension
+            }
+        }
     }
 }

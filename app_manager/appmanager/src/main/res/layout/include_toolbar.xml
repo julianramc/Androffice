@@ -73,4 +73,16 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/toolbarAiButton"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/workspace_right_drawer_open"
+        android:padding="10dp"
+        app:srcCompat="@drawable/ic_workspace_copilot"
+        app:tint="@color/colorPrimary" />
+
 </com.google.android.material.appbar.MaterialToolbar>

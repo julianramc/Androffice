@@ -129,13 +129,15 @@ private fun Tasks(
     onPage: (Int) -> Unit
 ) {
     val document = handed.document.text
+    val isFreeWriting = document.isBlank() && handed.cells.isEmpty()
     val state by viewModel.state.collectAsState()
     val focus = LocalFocusManager.current
-    var question by rememberSaveable { mutableStateOf("") }
+    var question by rememberSaveable { mutableStateOf(handed.initialPrompt) }
+    var autoStarted by rememberSaveable { mutableStateOf(false) }
     // The task whose choices (languages, tones) are open
     var choosing by remember { mutableStateOf<AssistantTask?>(null) }
     // What is written in the field is a question, or what a formula should calculate
-    var writesFormula by rememberSaveable { mutableStateOf(document.isBlank()) }
+    var writesFormula by rememberSaveable { mutableStateOf(document.isBlank() && handed.cells.isNotEmpty()) }
     val field = remember { FocusRequester() }
     // The changes of a correction that the user doesn't want, by their number
     var leftOut by remember(state.revision) { mutableStateOf(emptySet<Int>()) }
@@ -143,6 +145,17 @@ private fun Tasks(
     fun run(task: AssistantTask, argument: String = "") {
         focus.clearFocus()
         viewModel.run(task, handed, argument)
+    }
+
+    LaunchedEffect(model.id) {
+        if (!autoStarted) {
+            autoStarted = true
+            val presetTask = handed.initialTask?.let { name -> AssistantTask.entries.firstOrNull { it.name == name } }
+            when {
+                presetTask != null && presetTask in handed.tasks -> run(presetTask, handed.initialPrompt)
+                isFreeWriting && handed.initialPrompt.isNotBlank() -> run(AssistantTask.ASK, handed.initialPrompt)
+            }
+        }
     }
 
     fun ask() {
@@ -166,6 +179,7 @@ private fun Tasks(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when {
+                    isFreeWriting -> stringResource(R.string.ai_about_free)
                     handed.cells.isNotEmpty() && (writesFormula || document.isBlank()) -> stringResource(R.string.ai_about_cell, handed.cell)
                     handed.kind == DocumentKind.CELLS -> stringResource(R.string.ai_about_cells)
                     else -> stringResource(if (handed.isSelection) R.string.ai_about_selection else R.string.ai_about_document)
@@ -175,6 +189,22 @@ private fun Tasks(
                 modifier = Modifier.weight(1f)
             )
             AppTextButton(title = stringResource(R.string.ai_model_button, name(model)), onClick = onShowModels)
+        }
+        if (isFreeWriting) {
+            val starters = listOf(
+                R.string.ai_prompt_email to stringResource(R.string.ai_prompt_email_full),
+                R.string.ai_prompt_report to stringResource(R.string.ai_prompt_report_full),
+                R.string.ai_prompt_contract to stringResource(R.string.ai_prompt_contract_full),
+                R.string.ai_prompt_ideas to stringResource(R.string.ai_prompt_ideas_full)
+            )
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                starters.forEach { (labelRes, fullPrompt) ->
+                    PromptStarterChip(stringResource(labelRes), enabled = !state.running) {
+                        question = fullPrompt
+                        run(AssistantTask.ASK, fullPrompt)
+                    }
+                }
+            }
         }
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             handed.tasks.forEach { task ->
@@ -197,7 +227,17 @@ private fun Tasks(
             OutlinedTextField(
                 value = question,
                 onValueChange = { question = it },
-                placeholder = { Text(stringResource(if (writesFormula) R.string.ai_formula_hint else R.string.ai_question_hint)) },
+                placeholder = {
+                    Text(
+                        stringResource(
+                            when {
+                                writesFormula -> R.string.ai_formula_hint
+                                isFreeWriting -> R.string.ai_free_hint
+                                else -> R.string.ai_question_hint
+                            }
+                        )
+                    )
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { ask() }),
@@ -363,6 +403,23 @@ private fun TaskChip(task: AssistantTask, isChosen: Boolean, enabled: Boolean, o
     ) {
         if (isChosen) Icon(painterResource(R.drawable.ic_ai_done), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Text(stringResource(task.title), color = color, style = MaterialTheme.typography.body2.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+    }
+}
+
+@Composable
+private fun PromptStarterChip(title: String, enabled: Boolean, onClick: () -> Unit) {
+    val color = MaterialTheme.colors.primary
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.10f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.5f)
+            .heightIn(min = 38.dp)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = color, style = MaterialTheme.typography.body2.copy(fontWeight = FontWeight.Medium), maxLines = 1)
     }
 }
 

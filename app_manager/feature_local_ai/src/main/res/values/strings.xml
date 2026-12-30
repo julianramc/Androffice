@@ -137,4 +137,14 @@
         <item>Penalties</item>
         <item>Place and date of signature</item>
     </string-array>
+    <string name="ai_about_free">Free writing &amp; offline questions</string>
+    <string name="ai_free_hint">Write what you want to draft or ask…</string>
+    <string name="ai_prompt_email">Formal email</string>
+    <string name="ai_prompt_email_full">Draft a clear, polite formal business email requesting project status and next steps.</string>
+    <string name="ai_prompt_report">Executive report</string>
+    <string name="ai_prompt_report_full">Write an executive report template with objectives, findings, metrics and recommendations.</string>
+    <string name="ai_prompt_contract">Service clause</string>
+    <string name="ai_prompt_contract_full">Draft a professional service scope, payment terms and confidentiality clause.</string>
+    <string name="ai_prompt_ideas">Action plan</string>
+    <string name="ai_prompt_ideas_full">Create a structured 30-60-90 day action plan with measurable milestones.</string>
 </resources>

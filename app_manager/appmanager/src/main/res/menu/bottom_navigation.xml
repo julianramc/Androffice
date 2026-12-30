@@ -10,6 +10,10 @@
         android:icon="@drawable/ic_navigation_on_device"
         android:title="@string/fragment_on_device_title" />
     <item
+        android:id="@+id/menu_item_tools"
+        android:icon="@drawable/ic_workspace_tools"
+        android:title="@string/fragment_tools_title" />
+    <item
         android:id="@+id/menu_item_cloud"
         android:icon="@drawable/ic_navigation_clouds"
         android:title="@string/fragment_clouds_title" />

@@ -8,6 +8,9 @@
     <string name="home_presentation">Presentation</string>
     <string name="home_scan">Scan</string>
     <string name="home_pdf_tools">PDF tools</string>
+    <string name="home_ai_assistant">AI Copilot</string>
+    <string name="home_search_all">Search files</string>
+    <string name="home_voice_note">Voice note</string>
     <string name="home_open">Open</string>
     <string name="home_folders">Pinned folders</string>
     <string name="home_pin_folder">Pin a folder</string>
