@@ -102,8 +102,11 @@ tap_in_row() {
     tap_desc "$tool"
 }
 
-# A button of the bottom toolbar
-tap_tool() { tap_in_row 'id/editorToolbar"' "$1"; }
+# A button of the bottom toolbar. The tools at the side are open over it the first time a kind of file is
+tap_tool() {
+    [ -n "$(center 'content-desc="Close the tools"')" ] && tap_desc "Close the tools" && sleep 1
+    tap_in_row 'id/editorToolbar"' "$1"
+}
 
 # The node is on the screen (shown, or read by screen readers)
 expect() {

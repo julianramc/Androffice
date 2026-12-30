@@ -916,3 +916,7 @@ Solo cambiaron `editors-android` y `documents-app-android`. No hay comandos nuev
   - La lista de referencias perdía el final de su campo: al renovarla se duplicaba y el Word quedaba con un campo abierto. Las fuentes con "&"
     se guardaban como XML dañado (`tools.js`).
   - Lo escrito en renglones justificados de un PDF también se queda en su renglón, y las páginas sin editar dan su texto a los lectores de pantalla.
+- Tercera corrida, **52785681301** (raíz `be79d3b`): APK, pruebas unitarias, motor y coedición, todo bien; pantalla, 53 de 54. Su APK es
+  `Androffice-fase10b.apk`. La que falló, `pdf-edit-wait`, tocaba el panel de herramientas, que sale abierto la primera vez que se abre un PDF:
+  `tap_tool` lo cierra antes. Corregido también: el botón de la barra izquierda del inicio era blanco sobre blanco, y `textBlocks` da como mucho
+  1000 renglones por página.
