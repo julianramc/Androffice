@@ -890,3 +890,16 @@ Solo cambiaron `editors-android` y `documents-app-android`. No hay comandos nuev
    - Las pruebas de `build/tests/ui` tampoco se pasaron ni se revisaron contra los botones nuevos.
 5. **Gradle en Windows**: a veces falla con "Unable to delete directory" o `Error: ...merged.dir`. Es una carpeta generada en
    `build/intermediates` o `build/test-results` que Windows tiene bloqueada: borrar esa carpeta y repetir.
+
+### Revisión de las diez fases (30 de diciembre)
+
+- Las ramas de las fases 9 y 10 contienen enteras las de la fase 8 (`fase-8-final`, con toda la CI en verde: corrida 52446662013). Desde
+  entonces no se borró ningún archivo ni texto, y cada texto traducible tiene su español.
+- Lo que nombra esta guía en cada fase está en el código, o lo reemplazó una fase posterior (por ejemplo, `DocumentChunks` por
+  `TextParts`, y `DocxWriter` por `ScanDocx`).
+- De `pruebas/pdf-12` faltaban en la raíz `pdf-edit-reasons.sh`, `pdf-edit-typing.sh`, `outlined.pdf` y el cambio de `pdf-edit-look.sh`: ya
+  están. El resto de esa rama y de `pruebas/paneles-6` son herramientas de ensayo.
+- Pruebas unitarias en Windows: 1050 de 1060. Los 10 fallos son de reemplazar archivos con `renameTo` o de crear enlaces, que Windows no
+  permite: 5 de `feature_home` (`VaultTest`, `VaultDeskTest`, `DocumentTreeTest`), 4 de `AiSettingsTest` y `DraftStoreTest`.
+- Las fases 9 y 10 no habían pasado por la CI: el motor de la fase 9 (`docs-letters`, `docs-sources`, `pdf-adobe-tools`,
+  `pdf-editpage-widths`) y las pruebas de pantalla se comprueban ahí por primera vez.
