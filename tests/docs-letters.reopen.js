@@ -5,3 +5,4 @@ t.run("saved", function () {
 	t.eq("nothing left to change", eoEngine.getListFields(), "[]");
 	t.eq("the pages", eoEngine.getPageCount(), 4);
 });
+t.done();

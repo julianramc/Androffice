@@ -47,3 +47,4 @@ t.run("the references", function () {
 	eoEngine.runTool("renewReferences", ["(Paz, 2020)", "(Gil, 2020, p. 7)"], [reference("Gil")], "");
 	t.eq("shorter", paragraphs().slice(1).join("|"), "References|Gil (2020). The title. Norma.");
 });
+t.done();

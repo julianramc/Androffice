@@ -54,3 +54,4 @@ t.run("a table first, and pages lying down", function () {
 	t.ok("both", documentText().indexOf("For Luis") > documentText().indexOf("For Ana"));
 	// This is what is saved
 });
+t.done();

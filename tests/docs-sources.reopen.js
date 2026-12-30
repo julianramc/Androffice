@@ -6,3 +6,4 @@ t.run("saved", function () {
 	var lines = documentText().split("\n").map(function (line) { return line.trim(); }).filter(function (line) { return line; });
 	t.eq("renewed", lines.join("|"), "Coffee grows in the mountains (Paz, 2022) and it is good (Gil, 2020).|References|Gil.|Paz.");
 });
+t.done();
