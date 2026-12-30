@@ -1,0 +1,40 @@
+# Temporary: Androffice and ElectrIA with one model, on one emulator; this branch isn't merged
+name: Las dos apps juntas
+on:
+  push:
+    branches: [pruebas/modelo-juntas]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  juntas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          command -v convert || { sudo apt-get update -q; sudo apt-get install -yq imagemagick; } > /dev/null
+          . ./corridas
+          bajar() { id=$(gh api "repos/$1/actions/runs/$2/artifacts" --jq ".artifacts[]|select(.name==\"$3\").id"); gh api "repos/$1/actions/artifacts/$id/zip" > $4.zip; mkdir -p $4; unzip -qo $4.zip -d $4; rm $4.zip; }
+          bajar julianramc/ElectrIA $ELECTRIA ElectrIA-emulador e; mv "$(find e -name '*.apk')" electria.apk
+          bajar julianramc/Androffice $ANDROFFICE apk a; mv "$(find a -name '*x86_64*.apk')" androffice.apk
+          unzip -l androffice.apk | grep -E 'llama|ggml|c\+\+_shared' ; ls -l *.apk a
+          curl -fsSL -o sample.docx https://raw.githubusercontent.com/Euro-Office/document-templates/7cb6934e648d6d4dacd12aa260286e030cc0883c/sample/sample.docx
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 8192M
+          disk-size: 14G
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./juntas.sh
