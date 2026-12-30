@@ -58,6 +58,15 @@ Actualiza la sección "Estado" al terminar cada paso.
     versiones, recortar y Markdown, animaciones, presentador y alinear. Falta que la pruebe.
   - [ ] Etapa 4, IA, dictado y PDF avanzado (ver "Fase 8, etapa 4: cómo quedó"): fórmulas, facturas y diapositivas con la IA, dictar,
     firmar con certificado, tachar datos y pasar escaneos y PDF a Word o Excel. Falta que la pruebe.
+- [ ] Fase 9, Editor PDF nivel Adobe Acrobat Pro + Rediseño de espacio de trabajo, barras laterales e inteligencia local (ver "Fase 9:
+  cómo quedó"): unificación de la edición PDF con fuentes incrustadas y respaldo híbrido sobre imagen (`editPageOverPicture`), paneles
+  laterales desplegables en los editores (`SideToolsUi`) y en el PDF (`PdfNavDrawerUi`: páginas, índice y notas), modos continuos de
+  resaltado/subrayado/tachado/nota adhesiva (`PdfMarkupController` + `PdfActiveModeBar`), llamadas con flecha, sellos dinámicos con autor y
+  fecha, enlaces web/página, diseñador y probador de formularios AcroForm, marcas de agua y numeración Bates en un solo paso de deshacer,
+  bibliografía APA 7 en documentos, y rediseño completo de la app principal con 5 pestañas (`Herramientas` en el centro), buscador de 17
+  herramientas (`ToolsHubFragment`), barra lateral izquierda de navegación/creación y barra lateral derecha de Copiloto IA 100 % local y
+  sugerencias contextuales (`MainSidebars`), más redacción libre y análisis directo de cualquier archivo en `AssistantActivity`. Compilada y
+  verificada con pruebas unitarias locales: falta generar/instalar el APK en el celular y la confirmación del usuario.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -88,6 +97,9 @@ La etapa 3 (encima de la 2) está en las ramas `fase-8-etapa-3` (raíz), `fase-8
 `fase-8-etapa-3-motor`.
 La etapa 4 (encima de la 3) está en las ramas `fase-8-etapa-4` (raíz), `fase-8-etapa-4-app`, `fase-8-etapa-4-editores` y
 `fase-8-etapa-4-motor`.
+La fase 9 (encima de la etapa 4) está en las ramas `fase-9` (raíz), `fase-9-app` (`documents-app-android`), `fase-9-editores`
+(`editors-android`) y `fase-9-motor` (`editors-engine`). Unifica y completa lo que había quedado separado en `pruebas/pdf-*-4` y
+`pruebas/paneles-6*` del 29 dic 2026.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -818,3 +830,22 @@ pruebas usan un `gh` de mentira, porque hacerlo en serio lo ve cualquiera.
 - En las hojas, con teclado físico, Enter justo después de escribir una fórmula podía escoger una función de la lista en vez de
   entrarla (`=SI(A1>1;VERDADERO;FACT(`). Ahora Enter solo es de la lista si se bajó a ella con las flechas (`ListKeys.kt`).
 - Pruebas de pantalla nuevas: `app-crash-report` y `docs-emoji`.
+
+## Fase 9: cómo quedó
+
+1. **Unificación y correcciones de fallos del motor (`editors-engine`)**:
+   - Se unificaron las dos líneas de trabajo que habían quedado separadas el 29 de diciembre (`pruebas/pdf-{motor,editores}-4` con fuentes incrustadas del PDF y edición híbrida `editPageOverPicture`, más `pruebas/paneles-6*` con los paneles laterales `SideToolsUi` y las herramientas de `tools.js`).
+   - Corregidos dos errores de `tools.js` que rompían pruebas del motor: en `lettersFor` faltaba pasar `Asc.c_oAscSectionBreakType.NextPage` a `SectPr.copyOf(...)` y llamar a `logicDocument.Recalculate()` antes de `FinalizeAction()`; en `keepSources` faltaba escapar `<`, `>` y `&` al serializar nodos XML de bibliografía en `AscWord.CustomXmlCreateContent`.
+   - En `pdf.js` se añadieron `addCallout`, `addNoteAt`, `clearPageInk`, `placeImages` (lote de imágenes en un solo paso de deshacer), `addPdfLink` (sobre texto seleccionado, figura seleccionada o área interactiva), `isFormDesignMode` / `setFormDesignMode` y `addFormField` (`text`, `date`, `checkbox`, `radio`, `combobox`, `listbox`, `signature`), con su prueba `tests/pdf-adobe-tools.js`.
+2. **Editor PDF nivel Adobe Acrobat Pro y bibliografía APA 7 (`editors-android`)**:
+   - **Modos continuos tipo Adobe** (`gbase/pdf/AdobePdfTools.kt`, `PdfProDialogs.kt`, `BaseEditorActivity.kt`): si ya hay texto seleccionado aplica el resaltado/subrayado/tachado al instante; sin selección activa el modo continuo con barra flotante `PdfActiveModeBar` (selector rápido de 5 colores y botón *Listo*) para marcar párrafos seguidos o poner notas adhesivas con un toque en cualquier coordenada de la página.
+   - **Barra lateral izquierda del PDF** (`PdfNavDrawerUi.kt`): cajón desplegable desde el borde izquierdo con 3 pestañas (*Páginas* con miniaturas y botones rápidos para insertar, girar o borrar página; *Índice* de capítulos; *Notas* y comentarios).
+   - **Barra lateral derecha del PDF** (`SideToolsUi` + `PdfTools.kt` + nueva pestaña `SideTab.FORMS`): llamadas con flecha, sellos oficiales dinámicos de dos líneas con autor y fecha (`DynamicStampFormatter` + `Stamps.dynamicStamp`), enlaces a web o página (`PdfLinkTarget`), diseñador y probador interactivo de formularios PDF AcroForm, marcas de agua diagonales u horizontales y numeración de páginas / Bates en todas las páginas con un solo paso de deshacer (`PdfStampPlanner` + `placeImages`).
+   - **Citas y bibliografía APA 7 en documentos Word** (`SourcesXml.kt`, `SourcesUi.kt`, `DocumentTools.kt`): insertar citas, gestionar fuentes guardadas en el XML estándar de Word y generar/actualizar la bibliografía ordenada en formato APA 7.
+3. **Rediseño de la app principal, Centro de Herramientas y Barras Laterales (`documents-app-android`)**:
+   - **5 pestañas principales** (`bottom_navigation.xml` en celular y `NavigationRailView` en tablet): *Inicio*, *En dispositivo*, *Herramientas* (`ToolsHubFragment`), *Nubes* y *Ajustes*.
+   - **Centro de Herramientas (`ToolsHubFragment.kt` + `AppWorkspace.kt` + `WorkspaceLauncher.kt`)**: catálogo interactivo con buscador sin tildes y filtros por categoría (*Estudio PDF Pro*, *Inteligencia Local*, *Escáner y Conversión*, *Bóveda y Productividad*) para las 17 herramientas de la suite.
+   - **Barras laterales desplegables izquierda y derecha (`DrawerLayout` en `activity_main.xml` + `MainSidebars.kt`)**:
+     - *Izquierda* (botón superior izquierdo o deslizar desde el borde): navegación por las 5 secciones, creación rápida de Word/Excel/Presentación/Nota por voz/Escaneo, accesos directos a Bóveda, Plantillas, Búsqueda global y Apariencia, y carpetas fijadas.
+     - *Derecha* (botón superior derecho `✦` o deslizar desde el borde): Copiloto Inteligente 100 % local, estado del modelo Qwen2.5 activo, contadores del espacio de trabajo, tarjeta de *Continuar lectura* con barra de progreso en PDFs a medio leer, sugerencias contextuales (`SmartWorkspaceAdvisor`: extraer datos de facturas, firmar contratos PDF, resumir último archivo) y acciones IA en 1 toque.
+   - **Asistente IA autónomo y sobre cualquier archivo (`AssistantActivity`, `Assistant.kt`, `AssistantPanel.kt`)**: ahora funciona también sin tener un editor abierto para redactar correos, informes o cláusulas desde cero con chips de arranque rápido, o analizando/extrayendo datos directamente de cualquier archivo elegido o reciente.
