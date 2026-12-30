@@ -147,8 +147,8 @@
     <string name="ai_prompt_contract_full">Draft a professional service scope, payment terms and confidentiality clause.</string>
     <string name="ai_prompt_ideas">Action plan</string>
     <string name="ai_prompt_ideas_full">Create a structured 30-60-90 day action plan with measurable milestones.</string>
-    <string name="ai_model_e4b_info">The one that writes best. For phones with much memory.</string>
-    <string name="ai_model_e2b_info">About twice as fast, and almost as good.</string>
+    <string name="ai_model_e4b_info">Knows more, and takes twice the time and the memory.</string>
+    <string name="ai_model_e2b_info">Writes and corrects well, and is fast for its size.</string>
     <string name="ai_model_needs_once">Download: %1$s. For devices with %2$d GB of memory or more.</string>
     <string name="ai_model_broken">The file that is there is not complete. Delete it to download it again.</string>
     <string name="ai_share_title">One model for all your apps</string>

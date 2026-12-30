@@ -60,7 +60,8 @@ enum class AiModel(
         size = 4_590_807_392,
         sha256 = "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2",
         maxTokens = ServerModel.TOKENS,
-        memoryGb = 12,
+        // It takes 7.7 GB while it works (E2B 4.4), and there is a document open too
+        memoryGb = 16,
         title = "Gemma 4 E4B"
     );
 

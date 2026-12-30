@@ -15,7 +15,6 @@ import lib.compose.ui.views.AppTopBar
 import lib.localai.R
 import lib.localai.model.AiModel
 import lib.localai.model.ModelStore
-import lib.localai.model.SharedModels
 
 /** The settings of the AI on the device: its models, and what runs them. */
 class ModelsActivity : AppCompatActivity() {
@@ -33,21 +32,11 @@ class ModelsActivity : AppCompatActivity() {
                         modifier = Modifier.safeDrawingPadding(),
                         topBar = { AppTopBar(title = R.string.ai_title, backListener = ::finish) }
                     ) {
-                        ModelsScreen(viewModel, onImport = { picker.launch(arrayOf("*/*")) }, onAllow = ::allowSharing)
+                        ModelsScreen(viewModel, onImport = { picker.launch(arrayOf("*/*")) })
                     }
                 }
             }
         })
-    }
-
-    // The models may have changed meanwhile: in another app, or in the settings
-    override fun onResume() {
-        super.onResume()
-        viewModel.refresh()
-    }
-
-    private fun allowSharing() {
-        SharedModels.permissionScreens(this).any { screen -> runCatching { startActivity(screen) }.isSuccess }
     }
 
     companion object {

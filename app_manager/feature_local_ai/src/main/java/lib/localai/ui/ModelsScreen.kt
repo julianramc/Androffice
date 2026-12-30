@@ -21,6 +21,7 @@ import androidx.compose.material.Switch
 import androidx.compose.material.SwitchDefaults
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,9 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import lib.compose.ui.theme.colorTextSecondary
@@ -52,14 +56,22 @@ import lib.localai.model.PhoneMemory
 import lib.localai.model.Place
 import lib.localai.model.SharedModels
 
-/** The models to download, load, choose and delete, and what runs them. [onImport]: picks a file. [onAllow]: to use the folder of all AI apps. */
+/** The models to download, load, choose and delete, and what runs them. [onImport]: picks a file. */
 @Composable
-internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, onAllow: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsState()
     val scroll = rememberScrollState()
     // What comes out of the GPU's switch is below it, at the end of the screen
     var followsGpu by remember { mutableStateOf(false) }
     LaunchedEffect(followsGpu, scroll.maxValue) { if (followsGpu) scroll.scrollTo(scroll.maxValue) }
+
+    // The models may have changed meanwhile: in another app, or with the permission in Android's settings
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
 
     fun followGpu(change: () -> Unit) {
         followsGpu = true
@@ -86,7 +98,7 @@ internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, onAl
         }
         val best = remember(memory, offered) { offered[memory.best(offered.map { it.memoryGb to it.size })] }
         if (viewModel.store.hasEngine && SharedModels.isPossible && !state.canShare) {
-            ShareItem(onAllow)
+            ShareItem()
             AppDivider()
         }
         offered.forEach { model ->
@@ -302,14 +314,17 @@ private fun OwnModel(
 
 /** A model for all AI apps of the phone, instead of one in each. */
 @Composable
-private fun ShareItem(onAllow: () -> Unit) {
+private fun ShareItem() {
+    val context = LocalContext.current
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.ai_share_title), style = MaterialTheme.typography.subtitle1)
         Text(
             stringResource(R.string.ai_share_description, SharedModels.FOLDER),
             style = MaterialTheme.typography.body2, color = MaterialTheme.colors.colorTextSecondary
         )
-        AppTextButton(title = R.string.ai_share_allow, onClick = onAllow)
+        AppTextButton(title = R.string.ai_share_allow) {
+            SharedModels.permissionScreens(context).any { screen -> runCatching { context.startActivity(screen) }.isSuccess }
+        }
     }
 }
 
