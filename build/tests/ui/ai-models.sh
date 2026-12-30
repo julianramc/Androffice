@@ -8,10 +8,10 @@ adb push "$MODEL" "/sdcard/Download/My model.task" > /dev/null
 adb shell "echo 'Not a model, whatever its name' > /sdcard/Download/notes.task"
 adb logcat -c
 adb shell am start -n $PACKAGE/lib.localai.ui.ModelsActivity > /dev/null
-wait_for 'text="Recommended"' 30
+wait_for 'text="AI on the device"' 30
 shot ai-models
-adb shell input swipe 540 2000 540 600 400
-sleep 1
+scroll_to 'text="Recommended"'
+scroll_to 'text="Load a file"'
 
 # Chooses a file of the Downloads folder
 pick() {
@@ -22,17 +22,17 @@ pick "notes.task"
 wait_for 'text="This file is not a model the app can use' 20
 shot ai-models-not-a-model
 pick "My model.task"
-wait_for 'text="My model"' 120
-adb shell input swipe 540 2000 540 600 400
-sleep 1
+wait_for 'text="(My model|Load a file)"' 120
+scroll_to 'text="In use"'
 shot ai-models-own
-expect 'text="In use"'
+expect 'text="My model"'
 expect 'Takes in about 600 words at once.'
-expect 'text="Your own model"'
+scroll_to 'text="Your own model"'
 screen | grep -q "This file is not a model" && fail "the error stays"
 adb shell "ls $MODELS_DIR/own" | grep -q "^My model.task" || fail "the model isn't in the app"
 adb shell "ls $MODELS_DIR/own" | grep -q "part" && fail "something is left of the copy"
 
+scroll_to 'text="Use the GPU"'
 tap_text "Use the GPU"
 wait_for 'text="(Trying the GPU|The GPU of this device)' 20
 shot ai-models-gpu-trying
@@ -45,12 +45,8 @@ adb logcat -c
 # It's kept after the app was closed
 adb shell am force-stop $PACKAGE
 adb shell am start -n $PACKAGE/lib.localai.ui.ModelsActivity > /dev/null
-wait_for 'text="My model"' 30
-adb shell input swipe 540 2000 540 400 400
-sleep 1
-adb shell input swipe 540 2000 540 400 400
-sleep 1
-expect 'text="The GPU of this device cannot run this model'
+wait_for 'text="AI on the device"' 30
+scroll_to 'text="The GPU of this device cannot run this model'
 # This start doesn't tell the end of that process as if the app had stopped
 adb shell "grep -l ':gpu' $FILES_DIR/crash-reports/*" 2> /dev/null | grep -q crash && fail "it's reported as a crash of the app"
 adb shell am force-stop $PACKAGE

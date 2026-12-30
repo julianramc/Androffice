@@ -234,13 +234,13 @@ expect_strokes() {
 # The models of the AI on the device
 MODELS_DIR=/sdcard/Android/data/$PACKAGE/files/models
 
-# Downloads a language model (of litert-community on Hugging Face, Apache-2.0) into build/work/models,
+# Downloads a language model (of litert-community on Hugging Face, or the third argument; Apache-2.0) into build/work/models,
 # where the next test finds it, and checks it. Tells where it is in $MODEL. A test that needs it is
 # skipped if it can't be downloaded
 fetch_model() {
     MODEL=/src/build/work/models/$(basename "$1")
     mkdir -p "$(dirname "$MODEL")"
-    [ -f "$MODEL" ] || curl -fsSL --retry 3 -o "$MODEL" "https://huggingface.co/litert-community/$1" || {
+    [ -f "$MODEL" ] || curl -fsSL --retry 3 -o "$MODEL" "https://huggingface.co/${3:-litert-community}/$1" || {
         rm -f "$MODEL"
         echo "  skipped: the model can't be downloaded"
         return 1
@@ -250,10 +250,24 @@ fetch_model() {
     return 1
 }
 
+# The folder of the models that all AI apps use
+SHARED_DIR=/sdcard/ModelosIA
+
 # The app without models, and its settings of the AI as they are at first
 clear_models() {
     adb shell am force-stop $PACKAGE
-    adb shell "rm -rf $MODELS_DIR; rm -f $FILES_DIR/ai.properties*"
+    adb shell "rm -rf $MODELS_DIR; rm -f $FILES_DIR/ai.properties*; rm -rf $SHARED_DIR"
+}
+
+# Scrolls down until the text (a regular expression) is on the screen
+scroll_to() {
+    for _ in 1 2 3 4 5 6 7 8; do
+        screen | grep -q -E "$1" && return 0
+        adb shell input swipe 540 1700 540 900 400
+        sleep 1
+    done
+    fail "not on screen: $1"
+    return 1
 }
 
 # Waits up to the seconds given for one of the texts on the screen (a regular expression)

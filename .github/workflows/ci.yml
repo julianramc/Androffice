@@ -139,9 +139,48 @@ jobs:
               gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true
             done
 
+  # What runs the AI models that apps share: built once per version, and kept
+  ai-engine:
+    name: AI engine (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        include:
+          - { target: ai-engine-arm64, abi: arm64-v8a }
+          - { target: ai-engine-x64, abi: x86_64 }
+    steps:
+      - uses: actions/checkout@v4
+      - id: kept
+        uses: actions/cache@v4
+        with:
+          path: build/out/ai-engine/${{ matrix.abi }}
+          key: ai-engine-${{ matrix.abi }}-${{ hashFiles('build/scripts/ai-engine.sh', 'build/android.Dockerfile') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker image prune -af
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: docker/setup-buildx-action@v3
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: build
+          targets: ${{ matrix.target }}
+          set: |
+            android-ndk.cache-from=type=gha,scope=android-ndk
+            ${{ matrix.target }}.cache-from=type=gha,scope=android-ndk
+      - run: ls -l build/out/ai-engine/${{ matrix.abi }}/libllama-server.so
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: build/out/ai-engine/${{ matrix.abi }}
+          if-no-files-found: error
+          retention-days: 7
+
   apk:
     name: APK and unit tests
-    needs: core-android
+    needs: [core-android, ai-engine]
     runs-on: ubuntu-latest
     steps:
       # Packaging the APKs failed once without telling why; the disk is what this job fills. The
@@ -179,6 +218,10 @@ jobs:
         with:
           pattern: core-android-*
           path: build/out/core-android
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ai-engine-*
+          path: build/out/ai-engine
       - name: Unit tests
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:
@@ -224,6 +267,8 @@ jobs:
       GRADLE_TASK: ${{ inputs.release && ':appmanager:assembleRelease -PappAbis=arm64-v8a,x86_64' || ':appmanager:assembleDebug' }}
       CORE_ANDROID_ARM64: ./out/core-android/core-android-arm64
       CORE_ANDROID_X64: ./out/core-android/core-android-x64
+      AI_ENGINE_ARM64: ./out/ai-engine/ai-engine-arm64
+      AI_ENGINE_X64: ./out/ai-engine/ai-engine-x64
       CACHE: |
         android-ndk.cache-from=type=gha,scope=android-ndk
         sdkjs-native.cache-from=type=gha,scope=sdkjs-native

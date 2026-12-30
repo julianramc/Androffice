@@ -103,7 +103,7 @@ wait_for 'text="The file of the model is damaged' 120
 shot ai-assistant-damaged
 tap_text "See the models"
 sleep 2
-expect 'text="Your own model"'
+scroll_to 'text="Your own model"'
 shot ai-assistant-models
 adb logcat -d -s Assistant ModelStore | tail -30
 close_and_pull

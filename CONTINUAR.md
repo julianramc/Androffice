@@ -70,6 +70,8 @@ Actualiza la sección "Estado" al terminar cada paso.
 - [ ] Fase 10, Word, Excel y PowerPoint en el celular (ver "Fase 10: cómo quedó"): cinta por pestañas y barra inferior con las
   herramientas de cada editor, barras laterales izquierdas e IA a un toque. Compilada y con pruebas unitarias; las pantallas se vieron en
   el emulador con datos inventados. Falta probarla con el motor y documentos de verdad (APK en el celular) y la confirmación del usuario.
+- [ ] Un solo modelo de IA para todas las apps del celular (ver "Modelo compartido: cómo quedó"): lo pidió el 30 dic 2026. Falta que lo pruebe
+  en su celular y su confirmación.
 
 Todo está en la rama local `feat/androffice` de tres repositorios: la raíz, `documents-app-android` y `editors-android`.
 La fase 4b está en las ramas `fase-4b` (raíz), `fase-4b-app` (`documents-app-android`) y `fase-4b-editores` (`editors-android`).
@@ -105,6 +107,8 @@ La fase 9 (encima de la etapa 4) está en las ramas `fase-9` (raíz), `fase-9-ap
 `pruebas/paneles-6*` del 29 dic 2026.
 La fase 10 (encima de la 9) está en las ramas `fase-10` (raíz), `fase-10-app`, `fase-10-editores` y `fase-10-motor` (esta última igual a
 la de la fase 9: el motor no cambió).
+El modelo compartido (encima de la fase 10) está en las ramas `modelo-compartido` (raíz) y `modelo-compartido-app` (`documents-app-android`); el
+editor y el motor siguen en `fase-10-editores` y `fase-10-motor`.
 Las ramas `fase-7-motor` y `pruebas/*` son ensayos del 24 dic 2026: no partir de ellas.
 Publicado en https://github.com/julianramc/Androffice (público): la raíz en `main`, y los dos submódulos modificados en las ramas
 `documents-app-android` y `editors-android` del mismo repositorio (ver `.gitmodules`).
@@ -912,3 +916,20 @@ Solo cambiaron `editors-android` y `documents-app-android`. No hay comandos nuev
   - `docs-letters` y `docs-sources` no terminaban con `t.done()`: nunca habían dado resultado, así que cartas y citas están **sin comprobar**
     hasta la próxima corrida.
   - `pdf-sizes-apart.reopen`: el texto editado queda medio milímetro más abajo si el PDF no trae sus letras; se admite hasta 1 mm.
+
+## Modelo compartido: cómo quedó
+
+El usuario tenía el mismo tipo de modelo una vez por app. Ahora un archivo `.gguf` en la carpeta `ModelosIA` del almacenamiento sirve para
+Androffice, ElectrIA y las que haga después. Las reglas de la carpeta y cómo sumar otra app: `docs/modelo-compartido.md`.
+
+1. **Motor**: `llama-server`, de llama.cpp, la misma versión y opciones de ElectrIA. Lo compila `build/scripts/ai-engine.sh` (trabajo "AI engine" de la CI,
+   se guarda por versión) y va en `feature_local_ai/src/main/jniLibs`, que no se sube al repositorio. `ServerModel` lo corre como un programa aparte y le habla
+   por un archivo privado (`EngineHttp`), no por un puerto. No guarda nada del documento: sin caché en disco y con el registro borrado al arrancar.
+   - Android solo ejecuta un programa que sea un archivo de verdad: por eso `useLegacyPackaging = true` en `appmanager`.
+   - Compilando en el PC sin ese paso, la app no trae el motor (`ServerModel.isThere`) y solo ofrece los modelos `.task`.
+2. **Modelos**: `AiModel` ofrece Gemma 4 E4B y E2B, los mismos archivos de ElectrIA. Los `.task` (MediaPipe) siguen funcionando si ya están; solo se
+   ofrecen para bajar en celulares de menos de 8 GB. `ModelStore.place` dice si un modelo está en la carpeta, solo en la app o repetido.
+3. **Carpeta**: `SharedModels`. Se baja a la carpeta de la app y al terminar se copia ya revisado; un archivo escogido del celular se mueve, no se copia.
+4. **Memoria**: antes de cargar, `ModelService` les pide a las otras apps que suelten la suya; `ReleaseReceiver` contesta cuando se la piden a esta. Si la otra
+   está respondiendo, espera un minuto y lo dice (`AssistantError.OTHER_APP`).
+5. **Pruebas**: `SharedModelsTest`, `EngineTest` y `build/tests/ui/ai-shared.sh`.

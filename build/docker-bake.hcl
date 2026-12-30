@@ -57,6 +57,15 @@ variable "CORE_ANDROID_X64" {
   default = ""
 }
 
+# The AI engine built earlier: a directory with its libraries (CI's cache)
+variable "AI_ENGINE_ARM64" {
+  default = ""
+}
+
+variable "AI_ENGINE_X64" {
+  default = ""
+}
+
 variable "CORE_HOST" {
   default = ""
 }
@@ -82,6 +91,25 @@ target "dictionaries" {
   args = {
     DICTIONARIES_COMMIT = DICTIONARIES_COMMIT
   }
+}
+
+# What runs the AI models that apps share (scripts/ai-engine.sh), in out/ai-engine
+target "ai-engine-arm64" {
+  context    = ".."
+  dockerfile = "./build/android.Dockerfile"
+  target     = "ai-engine"
+  args = {
+    ANDROID_ABI = "arm64-v8a"
+  }
+  output = ["type=local,dest=out/ai-engine/arm64-v8a"]
+}
+
+target "ai-engine-x64" {
+  inherits = ["ai-engine-arm64"]
+  args = {
+    ANDROID_ABI = "x86_64"
+  }
+  output = ["type=local,dest=out/ai-engine/x86_64"]
 }
 
 # Headless emulator for the UI tests (scripts/ui-tests.sh)
@@ -212,6 +240,8 @@ target "apk" {
     android-ndk        = "target:android-ndk"
     core-android-arm64 = CORE_ANDROID_ARM64 != "" ? CORE_ANDROID_ARM64 : "target:core-android-arm64"
     core-android-x64   = CORE_ANDROID_X64 != "" ? CORE_ANDROID_X64 : "target:core-android-x64"
+    ai-engine-arm64    = AI_ENGINE_ARM64 != "" ? AI_ENGINE_ARM64 : "target:ai-engine-arm64"
+    ai-engine-x64      = AI_ENGINE_X64 != "" ? AI_ENGINE_X64 : "target:ai-engine-x64"
     sdkjs-native       = "target:sdkjs-native"
     dictionaries       = "target:dictionaries"
   }

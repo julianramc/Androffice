@@ -9,6 +9,8 @@
 #   so all native code has the same NDK and C++ runtime
 # - dictionaries: the bundled spell checking dictionary and the index of the
 #   others (needs DICTIONARIES_COMMIT, the commit MobileEditors pins)
+# - ai-engine: what runs the AI models that apps share, llama.cpp's server
+#   (scripts/ai-engine.sh; needs ANDROID_ABI)
 # - emulator: a headless Android emulator for the UI tests (needs the app's
 #   android-toolchain as context)
 # ==============================================================================
@@ -36,6 +38,18 @@ FROM ubuntu:24.04 AS android-ndk
 
     ENV ANDROID_NDK_ROOT=/opt/android-ndk
     ENV ANDROID_NDK_VERSION=${ANDROID_NDK_VERSION}
+
+#### AI ENGINE ####
+FROM android-ndk AS ai-engine-build
+
+    ARG ANDROID_ABI
+
+    COPY build/scripts/ai-engine.sh /ai-engine.sh
+
+    RUN /ai-engine.sh ${ANDROID_ABI} /out
+
+FROM scratch AS ai-engine
+    COPY --from=ai-engine-build /out/ /
 
 #### DICTIONARIES ####
 # The English dictionary, which comes with the app, and index.json: the dictionaries
