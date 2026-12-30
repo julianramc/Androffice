@@ -354,28 +354,111 @@ recordHitPaths(native_context2d.prototype);
 // Pages made editable (CPDFDoc.EditPage): core's reader scans a page into text boxes, shapes
 // and pictures, which sdkjs draws from then on
 
-// Their text keeps the file's embedded fonts by name ("Embedded: <name>"), which the web editor
-// loads from the file. The engine's graphics find fonts by name among the installed ones only,
-// and text is drawn by glyph: measured with one font and drawn with another it would be
-// garbled. Pages edited here get the installed font sdkjs took as the same (embeddedFontsMap,
-// see editPage) and its glyphs (useInstalledFonts); those edited in the web editor (co-editing)
-// are measured and drawn with it.
-// Other text in such fonts (form fields: the standard fonts of a PDF, "Embedded: Helvetica",
-// which core's reader stands in for) gets the installed font of the same name, as the font
-// index substitutes it; the standard fonts by the names the index knows (Helvetica: Arial,
-// whose metrics Liberation Sans has).
+// Their text keeps the file's fonts by name ("Embedded: <name>") and the glyphs it has there, as in
+// the web editor: the page looks the same, and is saved with the same fonts. sdkjs measures it with
+// the font's file, which core's reader extracted; the engine's graphics, which find fonts by name
+// among the installed ones only, get it from the engine under a name of its own (takeFileFont,
+// Document::AddFileFonts).
+// Others (while co-editing, where not everyone has the file's fonts; of form fields: "Embedded:
+// Helvetica", which core's reader stands in for) are the installed one sdkjs took as the same
+// (embeddedFontsMap) or the one of the same name, as the font index substitutes it; the standard
+// fonts by the names the index knows (Helvetica: Arial, whose metrics Liberation Sans has). So are
+// the letters typed that the file's font doesn't have: most programs only write those the document
+// uses.
 var STANDARD_FONTS = [[/^(Helv|Arial)/i, "Arial"], [/^Times/i, "Times New Roman"], [/^Cour/i, "Courier New"]];
-function installedFont(name) {
-	var prefix = AscFonts.getEmbeddedFontPrefix();
-	if (typeof name !== "string" || name.indexOf(prefix) !== 0)
-		return name;
+// By the name sdkjs has: { drawn: the engine's name, letters: the glyphs by their Unicode,
+// substitute: the installed font }
+var fileFonts = {}, fileFontsToAdd = [];
+function isFileFontName(name) { return typeof name === "string" && name.indexOf(AscFonts.getEmbeddedFontPrefix()) === 0; }
+// The font of the file with this name if a page made editable here uses it, else null
+function fileFont(name) { return isFileFontName(name) && fileFonts.hasOwnProperty(name) ? fileFonts[name] : null; }
+// The same for a page being made editable: loads it the first time. Not of fonts that the file only
+// names, which core's reader stands in for: their glyphs' numbers aren't of the font it gives.
+// Those in the file have a hash after their name (core's ComputeFontHash)
+function takeFileFont(name) {
+	if (isFileFontName(name) && !fileFont(name) && / [0-9A-F]{32}$/.test(name) && loadFileFont(name)) {
+		fileFonts[name] = { drawn: "", letters: lettersOfFile(name), substitute: substituteFont(name), whole: wholeFonts[name] };
+		fileFontsToAdd.push(name);
+		window["eoFileFonts"] = true;
+	}
+	return fileFont(name);
+}
+function loadFileFont(name) {
+	var viewer = window["Asc"]["editor"] && window["Asc"]["editor"].getDocumentRenderer && window["Asc"]["editor"].getDocumentRenderer();
+	var reader = viewer && viewer.file && viewer.file.nativeFile, id = name.substring(AscFonts.getEmbeddedFontPrefix().length);
+	// Before the first fonts of the file are known (sdkjs' initEmbeddedFonts, as it is opened)
+	if (!reader || !(AscFonts.CFontFileLoaderEmbed.prototype.startIndex > 0))
+		return false;
+	var measurer = AscCommon.g_oTextMeasurer;
+	try {
+		var data = reader["getFontByID"](id);
+		if (!data || !data.length)
+			return false;
+		wholeFonts[name] = isWholeFont(data);
+		AscFonts.initEmbeddedFonts([id], true);
+		var info = AscFonts.g_font_infos_embed[AscFonts.g_map_font_index_embed[name]];
+		AscCommon.g_font_loader.fontFiles[info.indexR].LoadFontAsync();
+		return !!info.LoadFont(AscCommon.g_font_loader, measurer.m_oManager, AscFonts.MEASURE_FONTSIZE, 0, 72, 72);
+	} catch (e) {
+		return false;
+	} finally {
+		// It has another font now than it thinks
+		measurer.m_oLastFont.SetUpName = "";
+	}
+}
+// If a font of the file can be written again as an installed one (core's CFontFileTrueType::Parse): a
+// TrueType or OpenType one with all its tables. Core writes the text in the others with the font as it
+// is in the file, whose widths it doesn't always know (it takes no default width, "DW"): in some
+// files the letters came out apart
+var wholeFonts = {};
+function isWholeFont(data) {
+	function number(at, bytes) {
+		var value = 0;
+		for (var i = 0; i < bytes; i++)
+			value = value * 256 + data[at + i];
+		return value;
+	}
+	var type = number(0, 4), outlines = type === 0x4F54544F /* OTTO */ ? ["CFF "] : ["loca", "glyf"], tables = {};
+	if (type !== 0x4F54544F && type !== 0x00010000 && type !== 0x74727565 /* true */)
+		return false;
+	for (var i = 0, at = 12; i < number(4, 2); i++, at += 16) {
+		var table = { at: number(at + 8, 4), length: number(at + 12, 4) };
+		if (!(table.at + table.length <= data.length))
+			return false;
+		tables[String.fromCharCode(data[at], data[at + 1], data[at + 2], data[at + 3])] = table;
+	}
+	if (!["head", "hhea", "maxp", "hmtx"].concat(outlines).every(function (tag) { return tables[tag] && tables[tag].length > 0; }))
+		return false;
+	if (!tables["loca"])
+		return true;
+	var size = number(tables["head"].at + 50, 2) ? 4 : 2;
+	for (var place = tables["loca"].at, end = place + tables["loca"].length; place + size <= end; place += size) {
+		if (number(place, size) > data.length)
+			return false;
+	}
+	return true;
+}
+// The glyphs by their letters, as far as core's reader tells them (editPage adds those of the page)
+function lettersOfFile(name) {
+	try {
+		return window["Asc"]["editor"].getDocumentRenderer().file.nativeFile["getGIDByUnicode"](name.substring(AscFonts.getEmbeddedFontPrefix().length)) || {};
+	} catch (e) {
+		return {};
+	}
+}
+function substituteFont(name) {
 	var map = window["Asc"]["editor"] && window["Asc"]["editor"].embeddedFontsMap;
 	if (map && map[name])
 		return map[name];
-	name = name.substring(prefix.length);
+	if (fileFont(name))
+		return fileFont(name).substitute;
+	name = name.substring(AscFonts.getEmbeddedFontPrefix().length);
 	var standard = STANDARD_FONTS.filter(function (font) { return font[0].test(name); })[0];
 	return standard ? standard[1] : name;
 }
+// The name for the app: of a font of the file, the installed one like it
+function shownFont(name) { return isFileFontName(name) ? substituteFont(name) : name; }
+function installedFont(name) { return isFileFontName(name) && !fileFont(name) ? substituteFont(name) : name; }
 (function () {
 	// The viewer uses these once the file is open (afterOpen)
 	var fonts = AscFonts.g_fontApplication;
@@ -387,19 +470,155 @@ function installedFont(name) {
 			return original.apply(this, args);
 		};
 	});
+	// A font of the file is one style, whatever the text's: its bold is another font
 	var graphics = AscCommon.CNativeGraphics.prototype;
 	var setFontInternal = graphics.SetFontInternal;
 	graphics.SetFontInternal = function (name, size, style) {
-		return setFontInternal.call(this, installedFont(name), size, style);
+		var font = fileFont(name);
+		return font ? setFontInternal.call(this, font.drawn, size, 0) : setFontInternal.call(this, installedFont(name), size, style);
 	};
 	var setFont = graphics.SetFont;
 	graphics.SetFont = function (font) {
-		var name = font && font.FontFamily && font.FontFamily.Name;
-		if (installedFont(name) !== name)
+		var name = font && font.FontFamily && font.FontFamily.Name, own = fileFont(name);
+		if (own)
+			font = { FontFamily: { Name: own.drawn, Index: -1 }, FontSize: font.FontSize, Bold: false, Italic: false };
+		else if (installedFont(name) !== name)
 			font = { FontFamily: { Name: installedFont(name), Index: -1 }, FontSize: font.FontSize, Bold: font.Bold, Italic: font.Italic };
 		return setFont.call(this, font);
 	};
+
+	// What is saved, by the engine's name too: written with the font itself, as an installed one
+	var metafile = AscCommon.CMetafile.prototype, setSavedFont = metafile.SetFont;
+	metafile.SetFont = function (font) {
+		var own = font && font.FontFamily && fileFont(font.FontFamily.Name), commands = AscCommon.CommandType;
+		if (!own || !own.whole || !own.drawn)
+			return setSavedFont.apply(this, arguments);
+		if (this.m_oFont.Name !== own.drawn) {
+			this.m_oFont.Name = own.drawn;
+			this.Memory.WriteByte(commands.ctFontName);
+			this.Memory.WriteString(own.drawn);
+		}
+		if (this.m_oFont.FontSize !== font.FontSize) {
+			this.m_oFont.FontSize = font.FontSize;
+			this.Memory.WriteByte(commands.ctFontSize);
+			this.Memory.WriteDouble(font.FontSize);
+		}
+		if (this.m_oFont.Style !== 0) {
+			this.m_oFont.Style = 0;
+			this.Memory.WriteByte(commands.ctFontStyle);
+			this.Memory.WriteLong(0);
+		}
+	};
+	// Moved, while a page's text boxes and shapes are written (see moveSaved)
+	var transform = metafile.transform;
+	metafile.transform = function (sx, shy, shx, sy, tx, ty) {
+		var move = this.eoMove, last = this.m_oTransform;
+		if (!move)
+			return transform.apply(this, arguments);
+		last.tx += move.x;
+		last.ty += move.y;
+		transform.call(this, sx, shy, shx, sy, tx + move.x, ty + move.y);
+		last.tx = tx;
+		last.ty = ty;
+	};
+
+	// Glyphs of a font of the file, as wide as they are there
+	var measurer = AscCommon.g_oTextMeasurer, byGid = measurer.GetGraphemeByGid, byUnicode = measurer.GetGraphemeByUnicode;
+	measurer.GetGraphemeByGid = function (gid, name, style, code) {
+		if (!fileFont(name))
+			return byGid.apply(this, arguments);
+		this.SetFontInternal(name, AscFonts.MEASURE_FONTSIZE, 0);
+		var font = this.m_oManager.m_pFont;
+		if (!font)
+			return AscFonts.NO_GRAPHEME;
+		var gids = font.GetStringGID();
+		font.SetStringGID(true);
+		var glyph = font.GetChar(gid);
+		font.SetStringGID(gids);
+		if (!glyph)
+			return AscFonts.NO_GRAPHEME;
+		AscFonts.InitGrapheme(AscCommon.FontNameMap.GetId(name), 0);
+		AscFonts.AddGlyphToGrapheme(gid, glyph.fAdvanceX * 64, 0, 0, 0);
+		return AscFonts.GetGrapheme({ getCount: function () { return 1; }, get: function () { return code; } });
+	};
+	measurer.GetGraphemeByUnicode = function (code, name, style) {
+		var font = fileFont(name);
+		if (font && font.letters[code])
+			return this.GetGraphemeByGid(font.letters[code], name, style, code);
+		return byUnicode.call(this, code, font ? substituteFont(name) : name, style);
+	};
+	// Letters among those of the file while a word is composed: one by one, as the ones of the file
+	// are (sdkjs shapes words by the font's own table of letters, which subsets often don't have)
+	var shaper = Object.getPrototypeOf(AscWord.ParagraphTextShaper), handleRun = shaper.HandleRun;
+	shaper.HandleRun = function (run, start, end) {
+		var name = run.Get_CompiledPr(false).GetFontInfo(AscWord.fontslot_ASCII).Name;
+		if (!fileFont(name))
+			return handleRun.apply(this, arguments);
+		for (var pos = start; pos < end; pos++) {
+			var item = run.GetElement(pos);
+			if (item.IsPdfText() || !item.IsText()) {
+				handleRun.call(this, run, pos, pos + 1);
+				continue;
+			}
+			this.FlushWord();
+			this.private_CheckRun(run);
+			var info = this.TextPr.GetFontInfo(AscWord.fontslot_ASCII);
+			var grapheme = AscCommon.g_oTextMeasurer.GetGraphemeByUnicode(item.GetCodePoint(), info.Name, info.Style);
+			this.private_HandleItem(item, grapheme, AscFonts.GetGraphemeWidth(grapheme) + this.Spacing / info.Size, info.Size,
+				AscWord.fontslot_ASCII, AscWord.CODEPOINT_TYPE.BASE);
+		}
+	};
+
+	// Typed words: in the font of the text around them if it has their letters, else in the installed one
+	["CPdfShape", "CPdfGraphicFrame", "CPdfGroupShape", "CPdfChartSpace", "CPdfSmartArt", "CPdfImage"].forEach(function (type) {
+		var prototype = AscPDF[type] && AscPDF[type].prototype, enterText = prototype && prototype.EnterText;
+		if (enterText)
+			prototype.EnterText = function (codes) { return enterFileText(this, codes) || enterText.call(this, codes); };
+	});
 })();
+// Types into text in a font of the file; false if it isn't in one
+function enterFileText(drawing, codes) {
+	var doc = drawing.GetDocument(), content = drawing.GetDocContent(), paragraph = content && content.GetCurrentParagraph();
+	if (!doc || !paragraph)
+		return false;
+	function currentRun() {
+		return paragraph.GetElement(paragraph.IsSelectionUse() ? Math.min(paragraph.Selection.StartPos, paragraph.Selection.EndPos) : paragraph.CurPos.ContentPos);
+	}
+	var run = currentRun(), textPr = run && run.GetDirectTextPr && run.GetDirectTextPr(), name = textPr && textPr.GetFontFamily(), font = fileFont(name);
+	if (!font)
+		return false;
+	var controller = doc.GetController(), size = run.Get_CompiledPr(false).FontSize || 10;
+	var known = codes.every(function (code) { return font.letters[code] || AscCommon.IsSpace(code); });
+	codes.forEach(function (code) {
+		var isSpace = AscCommon.IsSpace(code), item;
+		if (known) {
+			var width = AscFonts.GetGraphemeWidth(AscCommon.g_oTextMeasurer.GetGraphemeByUnicode(code, name, 0)) * size;
+			item = new (isSpace ? AscWord.CPdfRunSpace : AscWord.CPdfRunText)(font.letters[code] || 0, code, width, size);
+		} else {
+			item = isSpace ? new AscWord.CRunSpace(code) : new AscWord.CRunText(code);
+		}
+		controller.paragraphAdd(item, false);
+	});
+	if (!known) {
+		// These letters become a run of their own (as CPdfDrawingPrototype.EnterText does it)
+		run = currentRun();
+		var changed = textPr.Copy();
+		changed.RFonts.SetAll(substituteFont(name), -1);
+		run.State.Selection.Use = true;
+		run.State.Selection.StartPos = run.State.ContentPos - codes.length;
+		run.State.Selection.EndPos = run.State.ContentPos;
+		paragraph.Selection.Use = true;
+		paragraph.Selection.StartPos = paragraph.CurPos.ContentPos;
+		paragraph.Selection.EndPos = paragraph.CurPos.ContentPos;
+		paragraph.Apply_TextPr(changed);
+		// Typing goes on after them
+		var place = paragraph.Selection.EndPos;
+		paragraph.RemoveSelection();
+		paragraph.CurPos.ContentPos = place;
+		paragraph.GetElement(place).MoveCursorToEndPos(false);
+	}
+	return true;
+}
 
 // Their pictures come as data URLs, which the web editor gives the server to store with the
 // document (sendImgUrls). Here they become files of the images directory, as the app's
@@ -428,6 +647,42 @@ var pendingUploads = [];
 // The web editor outlines their text boxes without fill as a hint while editing: here they
 // are drawn as in the file (the app frames the selected one)
 AscPDF.CPdfShape.prototype.ShouldDrawImaginaryBorder = function () { return false; };
+
+// sdkjs can't write spaces to sign (WriteToBinary), which it tried with those that nobody signed as they
+// have no appearance: nothing of the file was saved then. They stay in the file as they are
+AscPDF.CSignatureField.prototype.IsNeedWriteOnSave = function () { return false; };
+
+// An annotation that sdkjs can't read (some that other programs draw) kept the whole PDF from opening:
+// it goes without it, which stays in the file
+(function () {
+	var pdf = AscPDF.CPDFDoc.prototype, add = pdf.private_AddAnnotsByInfo;
+	pdf.private_AddAnnotsByInfo = function (infos, offset) {
+		var doc = this, viewer = this.Viewer, lists = [this.annots].concat(viewer.pagesInfo.pages.map(function (page) { return page.annots; }));
+		var before = lists.map(function (list) { return list ? list.length : 0; });
+		function read(some) {
+			try {
+				return add.call(doc, some, offset);
+			} catch (error) {
+				viewer.IsOpenAnnotsInProgress = false;
+				lists.forEach(function (list, i) {
+					if (list)
+						list.length = before[i];
+				});
+				return null;
+			}
+		}
+		var all = read(infos);
+		if (all)
+			return all;
+		// One by one, each with its replies
+		function isReply(info) { return info["RefTo"] != null && info["type"] === AscPDF.ANNOTATIONS_TYPES.Text; }
+		return infos.reduce(function (found, info) {
+			before = lists.map(function (list) { return list ? list.length : 0; });
+			var number = info["AP"] && info["AP"]["i"];
+			return isReply(info) ? found : found.concat(read([info].concat(infos.filter(function (other) { return isReply(other) && other["RefTo"] === number; }))) || []);
+		}, []);
+	};
+})();
 
 // ---------------------------------------------------------------------------------
 
@@ -690,6 +945,12 @@ function pdfEngine(api) {
 	engine["pageOrigin"] = function (page) {
 		var info = viewer.file.pages[page];
 		return !info || info.originIndex === undefined || info.isRecognized ? -1 : info.originIndex;
+	};
+	// The same also for a page whose text was made editable: its signatures and stamps are still
+	// drawn from there
+	engine["fileOrigin"] = function (page) {
+		var info = viewer.file.pages[page];
+		return !info || info.originIndex === undefined ? -1 : info.originIndex;
 	};
 
 	// What sdkjs draws by its picture in the file while it isn't changed (signatures, stamps, fields
@@ -1020,6 +1281,8 @@ function pdfEngine(api) {
 			"ink": api.isInkDrawerOn(),
 			// The pen erases ink (startInkEraser)
 			"inkEraser": api.isEraseInkMode(),
+			// Form fields are selected, moved and added instead of filled (setFormDesignMode)
+			"formDesign": formDesignMode,
 			// The combo box or list box being filled: its options to choose from (selectFieldOption)
 			"field": choiceField(),
 			"annotation": annot ? { "id": annot.GetId(), "type": annot.GetType(), "comment": !!annot.GetContents() } : null,
@@ -1336,10 +1599,31 @@ function pdfEngine(api) {
 		}, AscDFH.historydescription_Pdf_EraseInk, doc);
 		state["dirtyPages"][page] = true;
 	};
-	// A text box (free text annotation) centered on a point of a page (mm), taking the typing.
+	// Removes all ink strokes on a page (or on every page when page < 0), in one undo step
+	engine["clearPageInk"] = function (page) {
+		finishComposing();
+		var targets = [];
+		viewer.pagesInfo.pages.forEach(function (info, index) {
+			if (page >= 0 && index !== page)
+				return;
+			(info && info.annots || []).forEach(function (annot) {
+				if (annot.IsInk && annot.IsInk())
+					targets.push({ id: annot.GetId(), page: index });
+			});
+		});
+		if (!targets.length)
+			return;
+		doc.DoAction(function () {
+			targets.forEach(function (item) {
+				doc.RemoveAnnot(item.id);
+				state["dirtyPages"][item.page] = true;
+			});
+		}, AscDFH.historydescription_Pdf_EraseInk, doc);
+	};
+	// A text box or callout (free text annotation) centered on a point of a page (mm), taking the typing.
 	// sdkjs centers it on the part of the page shown (getViewingRect), here that point; it may
 	// add it later, once its font is loaded
-	engine["addFreeText"] = function (page, x, y) {
+	function addFreeTextOf(intentType, page, x, y) {
 		finishComposing();
 		var size = pageSize(page);
 		var point = { x: x / size[0], y: y / size[1] };
@@ -1364,7 +1648,13 @@ function pdfEngine(api) {
 				state["dirtyPages"][page] = true;
 			}
 		};
-		api.AddFreeTextAnnot(AscPDF.FREE_TEXT_INTENT_TYPE.freeText);
+		api.AddFreeTextAnnot(intentType);
+	}
+	engine["addFreeText"] = function (page, x, y) {
+		addFreeTextOf(AscPDF.FREE_TEXT_INTENT_TYPE.freeText, page, x, y);
+	};
+	engine["addCallout"] = function (page, x, y) {
+		addFreeTextOf(AscPDF.FREE_TEXT_INTENT_TYPE.freeTextCallout, page, x, y);
 	};
 
 	// Comments: notes on the page and the comments of annotations,
@@ -1408,6 +1698,23 @@ function pdfEngine(api) {
 		if (!doc.mouseDownAnnot)
 			doc.anchorPositionToAdd = { x: lastPoint.x / PT_TO_MM, y: lastPoint.y / PT_TO_MM };
 		api.asc_addComment(newComment(text));
+	};
+	// Places a standalone sticky note comment at exact page coordinates (mm), regardless of prior selection
+	engine["addNoteAt"] = function (page, x, y, text) {
+		finishComposing();
+		viewer.file.removeSelection();
+		doc.BlurActiveObject();
+		viewer.currentPage = page;
+		lastPoint = { page: page, x: x, y: y };
+		var p = toViewer(page, x, y);
+		AscCommon.global_mouseEvent.X = p[0];
+		AscCommon.global_mouseEvent.Y = p[1];
+		var place = viewer.getPageByCoords2(p[0], p[1]);
+		var ptX = (place && place.index === page ? place.x : x) / PT_TO_MM;
+		var ptY = (place && place.index === page ? place.y : y) / PT_TO_MM;
+		doc.anchorPositionToAdd = { x: ptX, y: ptY };
+		api.asc_addComment(newComment(text));
+		state["dirtyPages"][page] = true;
 	};
 	function changeComment(id, change) {
 		var annot = commentAnnot(id);
@@ -1461,6 +1768,162 @@ function pdfEngine(api) {
 			api.ImageLoader.map_image_index[name].Image = { "width": widthPx, "height": heightPx };
 		}
 		state["dirtyPages"][page] = true;
+	};
+	// Batch image placement across pages (watermarks, Bates and page numbering) in a single undo step
+	engine["placeImages"] = function (itemsJson) {
+		finishComposing();
+		var items = typeof itemsJson === "string" ? JSON.parse(itemsJson) : (itemsJson || []);
+		if (!items.length)
+			return;
+		items.forEach(function (item) {
+			preloadImage(api, item.name, item.widthPx, item.heightPx);
+		});
+		var computePosition = doc.private_computeDrawingAddingPos;
+		var pixelsToMm = AscCommon.g_dKoef_pix_to_mm;
+		var current = items[0];
+		doc.private_computeDrawingAddingPos = function () { return { x: current.x, y: current.y }; };
+		try {
+			doc.DoAction(function () {
+				items.forEach(function (item) {
+					current = item;
+					viewer.currentPage = item.page;
+					api.ImageLoader.map_image_index[item.name].Image = { "width": item.width / pixelsToMm, "height": item.height / pixelsToMm };
+					api.AddImageUrlAction(item.name);
+					api.ImageLoader.map_image_index[item.name].Image = { "width": item.widthPx, "height": item.heightPx };
+					state["dirtyPages"][item.page] = true;
+				});
+			}, AscDFH.historydescription_Presentation_AddFlowImage);
+			if (items.length > 1)
+				doc.BlurActiveObject();
+		} finally {
+			doc.private_computeDrawingAddingPos = computePosition;
+			items.forEach(function (item) {
+				if (api.ImageLoader.map_image_index[item.name])
+					api.ImageLoader.map_image_index[item.name].Image = { "width": item.widthPx, "height": item.heightPx };
+			});
+		}
+	};
+
+	// Adds a clickable PDF hyperlink (URL or internal page ppaction://hlinksldjumpslide<N>):
+	// - over selected PDF page text quads,
+	// - on a selected shape/picture/text box, or
+	// - as a movable link hotspot box centered on (page, x, y) when nothing is selected.
+	engine["addPdfLink"] = function (target, page, x, y) {
+		finishComposing();
+		if (!target)
+			return false;
+		var props = new Asc.CHyperlinkProperty();
+		props.Value = String(target);
+		if (viewer.file.isSelectionUse() && !doc.activeDrawing) {
+			var quads = viewer.file.getSelectionQuads() || [];
+			if (!quads.length)
+				return false;
+			var ids = [];
+			doc.DoAction(function () {
+				var annots = doc.AddLinkAnnotByQuads(quads, true);
+				ids = annots.map(function (annot) { return annot.GetId(); });
+				if (ids.length)
+					doc.AddHyperlink(props, ids);
+			}, AscDFH.historydescription_Pdf_AddAnnot);
+			viewer.file.removeSelection();
+			quads.forEach(function (q) { state["dirtyPages"][q.page] = true; });
+			return ids.length > 0;
+		}
+		if (selectedShapes().length > 0 || textDrawing()) {
+			doc.AddHyperlink(props);
+			selectedShapes().forEach(function (s) { state["dirtyPages"][s.page] = true; });
+			return true;
+		}
+		var targetPage = typeof page === "number" ? page : Math.max(0, viewer.currentPage);
+		var size = pageSize(targetPage);
+		var cx = typeof x === "number" ? x : size[0] / 2;
+		var cy = typeof y === "number" ? y : size[1] / 2;
+		var halfW = Math.min(25, size[0] * 0.2), halfH = Math.min(7, size[1] * 0.05);
+		var cornersPt = onPage(targetPage, [cx - halfW, cy - halfH, cx + halfW, cy - halfH, cx - halfW, cy + halfH, cx + halfW, cy + halfH])
+			.map(function (v) { return v / PT_TO_MM; });
+		if (cornersPt.length !== 8)
+			return false;
+		var xs = [cornersPt[0], cornersPt[2], cornersPt[4], cornersPt[6]];
+		var ys = [cornersPt[1], cornersPt[3], cornersPt[5], cornersPt[7]];
+		var l = Math.min.apply(null, xs), r = Math.max.apply(null, xs), t = Math.min.apply(null, ys), b = Math.max.apply(null, ys);
+		var boxIds = [];
+		viewer.currentPage = targetPage;
+		doc.DoAction(function () {
+			var boxAnnots = doc.AddLinkAnnotByQuads([{ page: targetPage, quads: [[l, t, r, t, l, b, r, b]] }], false);
+			boxIds = boxAnnots.map(function (annot) { return annot.GetId(); });
+			if (boxIds.length) {
+				doc.AddHyperlink(props, boxIds);
+				doc.SetMouseDownObject(boxAnnots[0]);
+				boxAnnots[0].select(doc.GetController(), targetPage);
+			}
+		}, AscDFH.historydescription_Pdf_AddAnnot);
+		state["dirtyPages"][targetPage] = true;
+		return boxIds.length > 0;
+	};
+
+	// Interactive AcroForm design mode & form widget creation
+	var formDesignMode = false;
+	engine["isFormDesignMode"] = function () { return formDesignMode; };
+	engine["setFormDesignMode"] = function (on) {
+		finishComposing();
+		formDesignMode = !!on;
+		api.asc_setRestriction(formDesignMode ? Asc.c_oAscRestrictionType.None : Asc.c_oAscRestrictionType.OnlyForms);
+		allPagesChanged();
+	};
+	engine["addFormField"] = function (kind, page, x, y, optionsJson) {
+		finishComposing();
+		if (!formDesignMode)
+			engine["setFormDesignMode"](true);
+		if (doc.checkDefaultFieldFonts)
+			doc.checkDefaultFieldFonts();
+		var targetPage = Math.max(0, Math.min(page | 0, viewer.file.pages.length - 1));
+		var size = pageSize(targetPage);
+		var point = {
+			x: Math.min(0.9, Math.max(0.1, x / size[0])),
+			y: Math.min(0.9, Math.max(0.1, y / size[1]))
+		};
+		point.r = point.x;
+		point.b = point.y;
+		viewer.currentPage = targetPage;
+		var options = [];
+		if (optionsJson) {
+			try { options = typeof optionsJson === "string" ? JSON.parse(optionsJson) : optionsJson; } catch (e) { options = []; }
+		}
+		var getViewingRect = viewer.getViewingRect;
+		viewer.getViewingRect = function () { return point; };
+		try {
+			doc.DoAction(function () {
+				var field = null;
+				if (kind === "date") {
+					field = doc.CreateTextField(true);
+				} else if (kind === "checkbox") {
+					field = doc.CreateCheckboxField();
+				} else if (kind === "radio") {
+					field = doc.CreateRadiobuttonField(true);
+				} else if (kind === "combobox") {
+					field = doc.CreateComboboxField(true);
+				} else if (kind === "listbox") {
+					field = doc.CreateListboxField(true);
+				} else if (kind === "signature") {
+					var sigName = doc.CreateNewFieldName(AscPDF.FIELD_TYPES.signature);
+					field = doc.CreateField(sigName, AscPDF.FIELD_TYPES.signature, [10, 10, 160, 50]);
+				} else {
+					field = doc.CreateTextField(false);
+				}
+				if (field) {
+					doc.AddField(field, targetPage, true);
+					if (Array.isArray(options) && options.length && field.AddOption) {
+						options.forEach(function (opt, idx) {
+							if (opt !== null && opt !== undefined && String(opt).length)
+								field.AddOption(String(opt), idx);
+						});
+					}
+				}
+			}, AscDFH.historydescription_Pdf_AddField, api);
+		} finally {
+			viewer.getViewingRect = getViewingRect;
+			state["dirtyPages"][targetPage] = true;
+		}
 	};
 
 	// ---------------------------------------------------------------------------------
@@ -1547,7 +2010,8 @@ function pdfEngine(api) {
 	};
 	var SCAN_BINARY = 2;
 	// Why the last page wasn't made editable, "" if it was: "unreadable" (its file doesn't tell which
-	// letters its text has), "slow" (it takes longer than EDIT_PAGE_MS), "failed" or "changed" (leavePage)
+	// letters its text has), "picture" (it has no text), "slow" (it takes longer than EDIT_PAGE_MS),
+	// "failed" or "changed" (leavePage)
 	var editPageProblem = "", leavePage = null;
 	engine["editPageProblem"] = function () { return editPageProblem; };
 	// Right after editPage: the page goes back to how it was, as if it hadn't been made editable
@@ -1556,12 +2020,47 @@ function pdfEngine(api) {
 		if (leavePage)
 			leavePage();
 	};
-	engine["editPage"] = function (page, limitMs) {
+	engine["editPage"] = function (page, limitMs) { editPage(page, limitMs, null); };
+	// The same for a page that looks different then, as sdkjs doesn't have all that a page can (parts
+	// seen through others, masks): only its text becomes text boxes, over a picture of the rest,
+	// which the engine draws first (Document::WritePagePicture)
+	var pagePicture = null;
+	engine["preparePagePicture"] = function (page) {
+		pagePicture = null;
+		// The others of a co-editing session don't get the picture
+		if (!engine["canEditPage"](page) || window["eoCoState"] && window["eoCoState"].socket)
+			return;
+		pagePicture = { page: page, name: "" };
+		window["eoPagePicture"] = true;
+	};
+	engine["takePagePicture"] = function () {
+		window["eoPagePicture"] = false;
+		return pagePicture ? viewer.file.pages[pagePicture.page].originIndex : -1;
+	};
+	engine["pagePictureWritten"] = function (name, width, height) {
+		if (!name)
+			pagePicture = null;
+		if (!pagePicture)
+			return;
+		preloadImage(api, name, width, height);
+		pagePicture.name = name;
+	};
+	engine["editPageOverPicture"] = function (page, limitMs) {
+		var picture = pagePicture && pagePicture.page === page && pagePicture.name;
+		pagePicture = null;
+		if (!picture)
+			editPageProblem = "changed";
+		else
+			editPage(page, limitMs, picture);
+	};
+	function editPage(page, limitMs, picture) {
 		finishComposing();
-		editPageProblem = "";
+		editPageProblem = editPageFacts = "";
 		leavePage = null;
 		if (!engine["canEditPage"](page))
 			return;
+		// Now, rather than when what was written is at stake
+		savedMove(viewer.file.pages[page].originIndex);
 		viewer.currentPage = page;
 		doc.BlurActiveObject();
 		var before = (doc.GetPageInfo(page).drawings || []).slice(), fonts = api.embeddedFontsMap && JSON.stringify(api.embeddedFontsMap);
@@ -1585,7 +2084,7 @@ function pdfEngine(api) {
 			pageRead = null;
 			return read && read.origin === origin && mode === SCAN_BINARY ? read.content : scanPage.apply(this, arguments);
 		};
-		var end = Date.now() + (limitMs || EDIT_PAGE_MS), scanned = [], error = null;
+		var end = Date.now() + (limitMs || EDIT_PAGE_MS), scanned = [], error = null, unreadable = {};
 		function attempt(action) {
 			if (editPageProblem)
 				return;
@@ -1615,11 +2114,19 @@ function pdfEngine(api) {
 			attempt(function () {
 				api.asc_EditPage();
 				scanned = (doc.GetPageInfo(page).drawings || []).filter(function (drawing) { return before.indexOf(drawing) < 0; });
+				if (picture)
+					scanned = overPicture(page, scanned, picture);
 				turnAsInFile(page, scanned);
-				if (isUnreadable(scanned))
+				unreadable = unreadableFonts(scanned);
+				var keeps = !(window["eoCoState"] && window["eoCoState"].socket);
+				// Drawn by its glyphs, text looks right also when the file doesn't tell which letters it has
+				if (Object.keys(unreadable).some(function (name) { return !keeps || !takeFileFont(name); }))
 					editPageProblem = "unreadable";
+				// Scanned, or drawn as shapes: once editable there would be nothing to tap
+				else if (!scanned.some(hasLetters))
+					editPageProblem = "picture";
 				else
-					scanned.forEach(useInstalledFonts);
+					scanned.forEach(function (drawing) { settleFonts(drawing, unreadable, keeps); });
 			});
 			if (loaded)
 				loaded();
@@ -1631,6 +2138,11 @@ function pdfEngine(api) {
 			// Laid out now and not as the page is drawn: what takes too long or fails is known
 			// while the page can still be left as it was
 			attempt(function () { scanned.forEach(function (drawing) { drawing.Recalculate(); }); });
+			try {
+				editPageFacts = factsOf(page, scanned, unreadable) + (error ? "\n" + (error.stack || error.message) : "");
+			} catch (e) {
+				editPageFacts = String(error && error.stack || e);
+			}
 			if (editPageProblem)
 				leave();
 			else
@@ -1652,7 +2164,65 @@ function pdfEngine(api) {
 		state["dirtyPages"][page] = true;
 		if (editPageProblem === "failed")
 			throw error;
-	};
+	}
+	// The objects of a scanned page with its text over a picture of all the rest
+	function overPicture(page, drawings, name) {
+		var info = doc.GetPageInfo(page), size = pageSize(page, true), turned = (viewer.file.pages[page].eoRotate || 0) % 180;
+		var texts = drawings.filter(hasLetters), place = info.drawings.indexOf(drawings[0]);
+		if (!texts.length)
+			return drawings;
+		drawings.forEach(function (drawing) {
+			if (texts.indexOf(drawing) < 0)
+				info.RemoveDrawing(drawing.GetId());
+		});
+		texts.forEach(function (drawing) {
+			if (drawing.IsShape()) {
+				drawing.spPr.setFill(AscFormat.CreateNoFillUniFill());
+				drawing.spPr.setLn(AscFormat.CreateNoFillLine());
+			}
+			// Lines and colors behind letters are in the picture
+			textsOf(drawing).forEach(function (content) {
+				content.CheckRunContent(function (run) {
+					run.SetUnderline(undefined);
+					run.SetStrikeout(undefined);
+					run.SetHighlightColor(undefined);
+					return false;
+				});
+			});
+		});
+		var image = new AscPDF.CPdfImage();
+		// As it is seen, which turnAsInFile turns
+		AscFormat.fillImage(image, name, 0, 0, turned ? size[1] : size[0], turned ? size[0] : size[1]);
+		image.SetFromScan(true);
+		doc.AddDrawing(image, page, Math.max(0, place));
+		image.SetNeedRecalc(true);
+		image.eoBehind = true;
+		return [image].concat(texts);
+	}
+	(function () {
+		var handle = AscFormat.handleFloatObjects;
+		AscFormat.handleFloatObjects = function (controller, drawings, e, x, y, group, page) {
+			var args = Array.prototype.slice.call(arguments), result;
+			if (!group && viewer.file.pages[page] && viewer.file.pages[page].isRecognized) {
+				// Text of a page made editable is tapped to edit it, also under a shape one can see it
+				// through: pages often have some all over them
+				args[1] = drawings.filter(function (drawing) { return drawing.IsShape && drawing.IsShape() && drawing.GetPage() === page && hasLetters(drawing); });
+				result = handle.apply(this, args);
+				// The picture behind the text is the page's paper: a tap beside the text doesn't take it
+				args[1] = drawings.filter(function (drawing) { return !drawing.eoBehind; });
+			}
+			return result || handle.apply(this, args);
+		};
+		// Text of a page made editable is tapped to edit it, also where it is a link or highlighted
+		var annotUnderMouse = viewer.getPageAnnotByMouse;
+		viewer.getPageAnnotByMouse = function () {
+			var annot = annotUnderMouse.apply(this, arguments);
+			if (!annot || !(annot.IsLink() || annot.IsTextMarkup()) || annot === doc.mouseDownAnnot || !viewer.file.pages[annot.GetPage()].isRecognized)
+				return annot;
+			var drawing = viewer.getPageDrawingByMouse();
+			return drawing && drawing.IsShape() && hasLetters(drawing) ? null : annot;
+		};
+	})();
 	// Core's reader here gives the objects of a turned page (/Rotate) as it is seen; the web editor's
 	// (WASM) as in the file, where sdkjs puts them and turns the page after (see layout)
 	function turnAsInFile(page, drawings) {
@@ -1700,15 +2270,35 @@ function pdfEngine(api) {
 			steps.forEach(function (step, i) { step[0][step[1]] = methods[i]; });
 		}
 	}
-	// The text of a scanned object in the installed fonts sdkjs took as the same as the file's
-	// (see installedFont): typing would use the file's fonts (CPdfDrawingPrototype.EnterText),
-	// which sdkjs reads from the file in a browser. Its letters come with the number of their
-	// glyph in the file's font, which is another letter in the installed one: they are found by
-	// what they are instead, as wide as in the file, so everything stays in its place
-	function useInstalledFonts(drawing) {
+	// The fonts of a scanned object's text: those of the file stay, and which letters they have is
+	// remembered for typing (not of the fonts whose letters aren't known, see unreadableFonts).
+	// Text in others gets the installed font sdkjs took as the same (see installedFont): its letters
+	// come with the number of their glyph in the file's font, which is another letter in the installed
+	// one, so they are found by what they are instead, as wide as in the file: everything stays in
+	// its place
+	function settleFonts(drawing, unreadable, keeps) {
 		textsOf(drawing).forEach(function (content) {
 			content.CheckRunContent(function (run) {
-				var fonts = run.Pr && run.Pr.RFonts;
+				var fonts = run.Pr && run.Pr.RFonts, name = fonts && fonts.Ascii ? fonts.Ascii.Name : "", own = keeps ? takeFileFont(name) : null;
+				if (own) {
+					// Letters that came as spaces, which aren't drawn
+					replaceFileLetters(run, function (item) {
+						var seen = AscCommon.IsSpace(item.Value) || isLostCode(item.Value) ? isSeen(name, item.GetGid()) : !item.IsSpace();
+						if (seen !== item.IsSpace())
+							return item;
+						return seen ? new AscWord.CPdfRunText(item.GetGid(), isLostCode(item.Value) ? item.Value : 0xE000 + (item.GetGid() & 0xFFF), item.originWidth, item.originSize) :
+							new AscWord.CPdfRunSpace(item.GetGid(), 32, item.originWidth, item.originSize);
+					});
+					restoreSize(run, function (item) {
+						return AscCommon.g_oTextMeasurer.GetGraphemeByGid(item.GetGid(), name, 0, item.Value);
+					});
+					if (!unreadable[name])
+						run.Content.forEach(function (item) {
+							if (item.IsPdfText() && item.GetGid() && !own.letters[item.Value])
+								own.letters[item.Value] = item.GetGid();
+						});
+					return false;
+				}
 				if (fonts) {
 					var changed = fonts.Copy(), replaced = false;
 					["Ascii", "EastAsia", "HAnsi", "CS"].forEach(function (slot) {
@@ -1722,11 +2312,50 @@ function pdfEngine(api) {
 						run.Set_RFonts(changed);
 				}
 				replaceFileLetters(run, function (item) {
+					if (isLostCode(item.Value))
+						return new AscWord.CPdfRunSpace(0, 32, item.originWidth, item.originSize);
 					var Letter = item.IsSpace() ? AscWord.CPdfRunSpace : AscWord.CPdfRunText;
 					return new Letter(0, item.Value, item.originWidth, item.originSize);
 				});
 				return false;
 			});
+		});
+	}
+	// If a font of the file draws something for a glyph: a space's is empty
+	function isSeen(name, gid) {
+		var seen = fileFont(name).seen = fileFont(name).seen || {};
+		if (gid && seen[gid] === undefined) {
+			var measurer = AscCommon.g_oTextMeasurer;
+			measurer.SetFontInternal(name, AscFonts.MEASURE_FONTSIZE, 0);
+			var box = measurer.GetBBox(gid);
+			seen[gid] = !!box && box.fMaxX > box.fMinX && box.fMaxY > box.fMinY;
+		}
+		return !!gid && seen[gid];
+	}
+	// Core's reader gives sizes in whole points, cut off: 9.96, what most programs write for 10, comes as
+	// 9, and the letters stay as far apart as they were. How wide they are in the file tells their size
+	function restoreSize(run, grapheme) {
+		var given = run.Pr && run.Pr.FontSize, sizes = [];
+		if (!given)
+			return;
+		run.Content.forEach(function (item) {
+			if (!item.IsPdfText() || item.IsSpace() || !item.GetGid() || !(item.originWidth > 0) || sizes.length >= 200)
+				return;
+			var width = AscFonts.GetGraphemeWidth(grapheme(item));
+			if (width > 0)
+				sizes.push(item.originWidth / width);
+		});
+		if (!sizes.length)
+			return;
+		sizes.sort(function (a, b) { return a - b; });
+		var size = Math.round(sizes[sizes.length >> 1] * 100) / 100;
+		// Also 7.995, which browsers write, rounded
+		if (!(size > given && size <= given + 1))
+			return;
+		run.SetFontSize(size);
+		run.Content.forEach(function (item) {
+			if (item.IsPdfText() && item.originSize === given)
+				item.originSize = size;
 		});
 	}
 	function textsOf(drawing) {
@@ -1743,58 +2372,139 @@ function pdfEngine(api) {
 		})(drawing);
 		return contents;
 	}
-	// Whether what a scanned page's letters are isn't in the file (no ToUnicode): the reader gives
-	// the codes of its font then, which also make control characters, and the scan spaces for those
-	// it can't take for letters (each with the glyph of its letter: a font has one for the space)
-	function isUnreadable(drawings) {
-		var letters = 0, unknown = 0, spaces = {};
+	function hasLetters(drawing) {
+		return textsOf(drawing).some(function (content) {
+			var found = false, space = 0;
+			content.CheckRunContent(function (run) {
+				// Letters that the file doesn't tell come as spaces, each with its glyph (see unreadableFonts)
+				found = found || run.Content.some(function (item) {
+					if (item.IsText() || space && item.IsPdfText() && item.GetGid() && item.GetGid() !== space)
+						return true;
+					space = item.IsPdfText() && item.GetGid() || space;
+				});
+				return found;
+			});
+			return found;
+		});
+	}
+	// Where the text boxes of the pages made editable are, for the app to show what can be tapped
+	engine["textBoxFrames"] = function () {
+		var frames = [];
+		viewer.file.pages.forEach(function (file, page) {
+			((file.isRecognized && viewer.pagesInfo.pages[page] || {}).drawings || []).forEach(function (drawing) {
+				if (drawing.IsShape() && drawing.transform && hasLetters(drawing))
+					frames.push({ "page": page, "points": drawingFrame(drawing.transform, drawing.extX, drawing.extY) });
+			});
+		});
+		return JSON.stringify(frames);
+	};
+	engine["isSigned"] = function () {
+		return doc.widgets.some(function (field) { return field.GetType() === AscPDF.FIELD_TYPES.signature && field.IsFilled(); });
+	};
+	// What the last editPage found, for a report of what went wrong: how many there are of what,
+	// nothing of what the page says
+	var editPageFacts = "";
+	engine["editPageFacts"] = function () { return editPageFacts; };
+	function factsOf(page, drawings, unreadable) {
+		var info = viewer.pagesInfo.pages[page] || {}, boxes = drawings.filter(hasLetters), letters = 0, fonts = {};
+		boxes.forEach(function (drawing) {
+			textsOf(drawing).forEach(function (content) {
+				content.CheckRunContent(function (run) {
+					letters += run.Content.length;
+					fonts[run.Pr && run.Pr.RFonts && run.Pr.RFonts.Ascii ? run.Pr.RFonts.Ascii.Name : ""] = true;
+					return false;
+				});
+			});
+		});
+		var own = Object.keys(fonts).filter(fileFont).length;
+		return "text boxes " + boxes.length + ", letters " + letters + ", pictures and shapes " + (drawings.length - boxes.length) +
+			"\nfonts " + Object.keys(fonts).length + ", of the file " + own + ", without letters " + Object.keys(unreadable).length +
+			"\nfields " + (info.fields || []).length + ", annotations " + (info.annots || []).length + ", turned " + (viewer.file.pages[page].eoRotate || 0) +
+			(engine["isSigned"]() ? ", signed" : "");
+	}
+	// Codes that sdkjs takes for tabs and line breaks, without their glyphs: of fonts whose letters the
+	// file doesn't tell they are letters as the others
+	var LOST_CODES = 0xE000;
+	function isLostCode(code) { return code === LOST_CODES + 9 || code === LOST_CODES + 10 || code === LOST_CODES + 13; }
+	(function () {
+		var add = AscWord.CRun.prototype.AddPdfOriginText;
+		AscWord.CRun.prototype.AddPdfOriginText = function (gids, text) {
+			var args = Array.prototype.slice.call(arguments);
+			if (typeof text === "string" && !this.IsMathRun())
+				args[1] = text.replace(/[\t\n\r]/g, function (code) { return String.fromCharCode(LOST_CODES + code.charCodeAt(0)); });
+			return add.apply(this, args);
+		};
+	})();
+	// The fonts of a scanned page whose letters the file doesn't tell (no ToUnicode), by their names:
+	// the reader gives the codes of the font then, which also make control characters, and the scan
+	// spaces for those it can't take for letters (each with the glyph of its letter: a font has one
+	// for the space)
+	function unreadableFonts(drawings) {
+		var fonts = {};
 		drawings.forEach(function (drawing) {
 			textsOf(drawing).forEach(function (content) {
 				content.CheckRunContent(function (run) {
-					var fonts = run.Pr && run.Pr.RFonts, font = fonts && fonts.Ascii ? fonts.Ascii.Name : "";
+					var names = run.Pr && run.Pr.RFonts, name = names && names.Ascii ? names.Ascii.Name : "";
+					var font = fonts[name] = fonts[name] || { letters: 0, unknown: 0, spaces: {} };
 					run.Content.forEach(function (item) {
 						if (!item.IsPdfText())
 							return;
-						letters++;
-						if (item.Value < 32 || item.Value >= 0x7F && item.Value < 0xA0 || item.Value === 0xFFFD)
-							unknown++;
-						else if (item.Value === 32) {
-							spaces[font] = spaces[font] || {};
-							spaces[font][item.GetGid()] = (spaces[font][item.GetGid()] || 0) + 1;
-						}
+						font.letters++;
+						if (item.Value < 32 || isLostCode(item.Value) || item.Value >= 0x7F && item.Value < 0xA0 || item.Value === 0xFFFD)
+							font.unknown++;
+						else if (item.Value === 32)
+							font.spaces[item.GetGid()] = (font.spaces[item.GetGid()] || 0) + 1;
 					});
 					return false;
 				});
 			});
 		});
-		Object.keys(spaces).forEach(function (font) {
-			var counts = Object.keys(spaces[font]).map(function (glyph) { return spaces[font][glyph]; });
+		var unreadable = {};
+		Object.keys(fonts).forEach(function (name) {
+			var font = fonts[name], counts = Object.keys(font.spaces).map(function (glyph) { return font.spaces[glyph]; });
 			if (counts.length > MOST_SPACES)
-				unknown += counts.reduce(function (sum, count) { return sum + count; }, 0) - Math.max.apply(null, counts);
+				font.unknown += counts.reduce(function (sum, count) { return sum + count; }, 0) - Math.max.apply(null, counts);
+			if (font.unknown > 2 && font.unknown > font.letters * 0.03)
+				unreadable[name] = true;
 		});
-		return unknown > 2 && unknown > letters * 0.03;
+		return unreadable;
 	}
 	var MOST_SPACES = 3;
 	// In another font or weight the letters are as wide as in it, not as in the file: sdkjs does
-	// so for text in the file's fonts (Run.js' checkRunPdf)
+	// so for text in the file's fonts (Run.js' checkRunPdf, which gives it the installed one)
 	(function () {
-		var ParaRun = AscCommonWord.ParaRun, applyPr = ParaRun.prototype.Apply_Pr;
+		var ParaRun = AscCommonWord.ParaRun, applyPr = ParaRun.prototype.Apply_Pr, applyTextPr = ParaRun.prototype.Apply_TextPr;
 		ParaRun.prototype.Apply_Pr = function (textPr) {
 			var font = textPr && (textPr.FontFamily || textPr.RFonts && textPr.RFonts.Ascii);
-			if (textPr && (font || textPr.Bold !== undefined || textPr.Italic !== undefined))
+			var own = fileFont(this.Pr && this.Pr.GetFontFamily()) ? this.Pr.GetFontFamily() : "";
+			if (textPr && (own ? font && font.Name !== own : font || textPr.Bold !== undefined || textPr.Italic !== undefined))
 				replaceFileLetters(this, function (item) {
 					return item.IsSpace() ? new AscWord.CRunSpace(item.Value) : new AscWord.CRunText(item.Value);
 				});
 			return applyPr.apply(this, arguments);
+		};
+		// checkRunPdf puts the font of one run into what the next ones get, and takes a bold run
+		// that is to change its color for one that is to lose its weight
+		ParaRun.prototype.Apply_TextPr = function (textPr) {
+			var args = Array.prototype.slice.call(arguments);
+			if (textPr && textPr.Copy && this.Pr && fileFont(this.Pr.GetFontFamily())) {
+				args[0] = textPr = textPr.Copy();
+				["Bold", "Italic"].forEach(function (name) {
+					if (textPr[name] === undefined && this.Pr[name])
+						textPr[name] = this.Pr[name];
+				}, this);
+			}
+			return applyTextPr.apply(this, args);
 		};
 	})();
 	// letter(item) in place of each letter of a run that came from the file
 	function replaceFileLetters(run, letter) {
 		for (var i = 0; i < run.Content.length; i++) {
 			var item = run.Content[i];
-			if (item.IsPdfText()) {
+			var changed = item.IsPdfText() ? letter(item) : item;
+			if (changed !== item) {
 				run.Remove_FromContent(i, 1);
-				run.Add_ToContent(i, letter(item));
+				run.Add_ToContent(i, changed);
 			}
 		}
 	}
@@ -1824,7 +2534,7 @@ function pdfEngine(api) {
 			state["interface"]["Bold"] = !!textPr.Bold;
 			state["interface"]["Italic"] = !!textPr.Italic;
 			state["interface"]["Underline"] = !!textPr.Underline;
-			result["FontName"] = themeFontName(doc.GetTheme(), textPr.FontFamily ? textPr.FontFamily.Name : "");
+			result["FontName"] = shownFont(themeFontName(doc.GetTheme(), textPr.FontFamily ? textPr.FontFamily.Name : ""));
 			result["FontSize"] = textPr.FontSize || 0;
 			result["Strikeout"] = !!textPr.Strikeout;
 			result["VertAlign"] = textPr.VertAlign || 0;
@@ -1900,7 +2610,7 @@ function pdfEngine(api) {
 					drawing.getAllFonts(fonts);
 			});
 		});
-		return JSON.stringify(documentFonts(Object.keys(fonts).map(installedFont)));
+		return JSON.stringify(documentFonts(Object.keys(fonts).map(shownFont)));
 	};
 
 	// ---------------------------------------------------------------------------------
@@ -1952,6 +2662,16 @@ function pdfEngine(api) {
 	};
 
 	engine["takeImage"] = takeImage;
+
+	// The next font of the file the graphics need, by its name in core's reader ("" for none); then the
+	// name the engine gave it there (see Document::AddFileFonts)
+	engine["takeFileFont"] = function () {
+		var name = fileFontsToAdd[0];
+		if (!name)
+			window["eoFileFonts"] = false;
+		return name ? name.substring(AscFonts.getEmbeddedFontPrefix().length) : "";
+	};
+	engine["fileFontAdded"] = function (drawn) { fileFonts[fileFontsToAdd.shift()].drawn = drawn; };
 
 	// ---------------------------------------------------------------------------------
 	// Contents, links, text
@@ -2113,10 +2833,74 @@ function pdfEngine(api) {
 
 	engine["beforeSave"] = function () {};
 	engine["savePdf"] = function () {
-		// A copy: Save's array is a view on a larger buffer, which the engine reads from its start
-		var commands = viewer.Save();
-		return commands ? new Uint8Array(commands) : null;
+		var moved = [];
+		viewer.pagesInfo.pages.forEach(function (page, i) {
+			var file = viewer.file.pages[i], move = file && file.isRecognized && page.drawings && page.drawings.length ? savedMove(file.originIndex) : null;
+			if (move)
+				page.drawings.forEach(function (drawing) { moveSaved(drawing, move); moved.push(drawing); });
+		});
+		try {
+			// A copy: Save's array is a view on a larger buffer, which the engine reads from its start
+			var commands = viewer.Save();
+			return commands ? new Uint8Array(commands) : null;
+		} finally {
+			moved.forEach(function (drawing) { delete drawing.draw; });
+		}
 	};
+	// Core writes an edited page's objects from the corner of its paper (MediaBox), as if that
+	// were always 0,0. Where it's another point (PDFs of Canva, cut pages) all would be moved: by
+	// how many mm to move them back, to the right and down. A page of the file written alone says it.
+	var savedMoves = {};
+	function savedMove(origin) {
+		if (origin === undefined || origin < 0)
+			return null;
+		if (savedMoves[origin] === undefined) {
+			savedMoves[origin] = null;
+			try {
+				var alone = viewer.file.nativeFile["SplitPages"]([origin], null);
+				var media = alone && pageBox(alone, "/MediaBox"), crop = media && pageBox(alone, "/CropBox");
+				// A cut page's left edge is where core starts already
+				var x = media && !crop ? media[0] : 0, y = media ? media[1] : 0;
+				if (Math.abs(x) > 0.01 || Math.abs(y) > 0.01)
+					savedMoves[origin] = { x: x * 25.4 / 72, y: -y * 25.4 / 72 };
+			} catch (e) {
+				console.error("page box: " + e);
+			}
+		}
+		return savedMoves[origin];
+	}
+	function pageBox(file, name) {
+		var first = name.charCodeAt(0), at = -1;
+		search: while ((at = file.indexOf(first, at + 1)) >= 0) {
+			for (var i = 1; i < name.length; ++i)
+				if (file[at + i] !== name.charCodeAt(i))
+					continue search;
+			var numbers = /^\s*\[\s*([^\]]*)\]/.exec(String.fromCharCode.apply(null, file.subarray(at + name.length, at + name.length + 120)));
+			var box = numbers ? numbers[1].trim().split(/\s+/).map(Number) : [];
+			if (box.length === 4 && box.every(isFinite))
+				return [Math.min(box[0], box[2]), Math.min(box[1], box[3])];
+		}
+		return null;
+	}
+	function moveSaved(drawing, move) {
+		drawing.draw = function (graphics) {
+			var page = graphics.m_arrayPages && graphics.m_arrayPages[graphics.m_lPagesCount - 1];
+			// Written again, whatever was the last one
+			function start(move) {
+				page.eoMove = move;
+				page.m_oTransform.sx = 2;
+				page.transform(1, 0, 0, 1, 0, 0);
+			}
+			if (page)
+				start(move);
+			try {
+				return Object.getPrototypeOf(drawing).draw.apply(drawing, arguments);
+			} finally {
+				if (page)
+					start(null);
+			}
+		};
+	}
 	engine["afterSave"] = function (success) {
 		// savesCopy: what is written is a copy, the document itself still isn't saved
 		if (success && !engine["savesCopy"])

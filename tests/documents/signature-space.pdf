@@ -1,0 +1,52 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 7 0 R] /DR << /Font << /Helv 5 0 R >> >> /DA (/Helv 11 Tf 0 g) >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 290] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R 7 0 R] >>
+endobj
+4 0 obj
+<< /Length 200 >>
+stream
+BT /F1 14 Tf 40 250 Td (Contrato de prueba) Tj ET
+BT /F1 11 Tf 40 220 Td (Las partes firman este acuerdo inventado.) Tj ET
+BT /F1 11 Tf 40 170 Td (Nombre:) Tj ET
+BT /F1 11 Tf 40 110 Td (Firma:) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (Nombre) /V (Persona de prueba) /DV (Persona de prueba) /DA (/Helv 11 Tf 0 g) /F 4 /P 3 0 R /Rect [90 165 300 183] /AP << /N 8 0 R >> >>
+endobj
+7 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Sig /T (Firma) /F 4 /P 3 0 R /Rect [90 80 300 130] >>
+endobj
+8 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 210 18] /Resources << /Font << /Helv 5 0 R >> >> /Length 67 >>
+stream
+/Tx BMC q BT /Helv 11 Tf 0 g 2 5 Td (Persona de prueba) Tj ET Q EMC
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000158 00000 n 
+0000000215 00000 n 
+0000000363 00000 n 
+0000000614 00000 n 
+0000000711 00000 n 
+0000000907 00000 n 
+0000001014 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+1221
+%%EOF

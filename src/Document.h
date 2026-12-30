@@ -87,9 +87,12 @@ namespace eo
 		int ExportMarkdown(const std::wstring& path);
 		void ReopenPdf();
 		void WriteImages();
+		void WritePagePicture();
+		void AddFileFonts();
+		void RemoveFileFonts();
 		bool AttachTile(unsigned char* pixels, int width, int height, bool rgba);
 		void DrawStamps(const std::vector<int>& areas, int origin, int pageWidth, int pageHeight,
-		                int x, int y, int width, int height, unsigned char* pixels, bool rgba);
+		                int x, int y, int width, int height, unsigned char* pixels, bool rgba, bool alone);
 		bool DrawTile(int page, int pageWidth, int pageHeight, int x, int y, int width, int height,
 		              unsigned char* pixels, bool rgba);
 		bool ReplacePdfReader(const std::wstring& path);

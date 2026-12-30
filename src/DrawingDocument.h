@@ -82,10 +82,11 @@ namespace eo
 
 		// As Document::RenderTile: the area (x, y, width, height) of a page rendered at
 		// pageWidth x pageHeight pixels, into pixels (width * height * 4 bytes); without
-		// annotations and form fields, the page alone (sdkjs' PDF editor draws them)
+		// annotations and form fields, the page alone (sdkjs' PDF editor draws them); without its text,
+		// what is behind it
 		bool RenderTile(int page, int pageWidth, int pageHeight,
 		                int x, int y, int width, int height,
-		                unsigned char* pixels, bool rgba, bool annotations = true);
+		                unsigned char* pixels, bool rgba, bool annotations = true, bool text = true);
 
 		// PDF files: draws the pictures form fields have in the file (their normal appearance:
 		// signatures), which sdkjs' native build can't, over the area, as RenderTile; with

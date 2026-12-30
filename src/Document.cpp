@@ -1,11 +1,13 @@
 #include "Document.h"
 #include "DrawingDocument.h"
 #include "JavaStrings.h"
+#include "PdfBoxes.h"
 
 #include "cells_js.h"
 #include "markdown_js.h"
 #include "pages_js.h"
 #include "slides_js.h"
+#include "tools_js.h"
 #include "engine_js.h"
 #include "html_js.h"
 #include "pdf_js.h"
@@ -22,18 +24,27 @@
 #include "DesktopEditor/doctrenderer/embed/GraphicsEmbed.h"
 #include "DesktopEditor/graphics/pro/Fonts.h"
 #include "DesktopEditor/graphics/pro/Image.h"
+#include "DesktopEditor/raster/BgraFrame.h"
+#include "OfficeUtils/src/OfficeUtils.h"
 #include "PdfFile/PdfFile.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+#include <fcntl.h>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 #ifdef __ANDROID__
@@ -192,6 +203,12 @@ namespace eo
 		std::unique_ptr<DrawingDocument> pdfPages;
 		// Readers opened since (see ReplacePdfReader)
 		int pdfReaders = 0;
+
+		// Pictures of pages without their text so far (WritePagePicture)
+		int pagePictures = 0;
+
+		// The fonts of the PDF among the engine's (AddFileFonts)
+		std::vector<std::wstring> fileFonts;
 
 		// Decoded images and metafiles, so tiles don't decode them again
 		NSImages::IImageFilesCache* imageCache = nullptr;
@@ -486,8 +503,10 @@ namespace eo
 		std::wstring pagesJs = WideFromUtf8(kPagesJs);
 		std::wstring markdownJs = WideFromUtf8(kMarkdownJs);
 		std::wstring slidesJs = WideFromUtf8(kSlidesJs);
+		std::wstring toolsJs = WideFromUtf8(kToolsJs);
 		if (!m_private->Run(htmlJs) || !m_private->Run(cellsJs) || !m_private->Run(pagesJs) ||
-			!m_private->Run(markdownJs) || !m_private->Run(slidesJs) || !m_private->Run(engineJs))
+			!m_private->Run(markdownJs) || !m_private->Run(slidesJs) || !m_private->Run(toolsJs) ||
+			!m_private->Run(engineJs))
 		{
 			Close();
 			return -1;
@@ -502,13 +521,57 @@ namespace eo
 
 	// sdkjs' PDF editor (pdf.js) on core's PDF reader. Its scripts are part of the document
 	// editor's, so docbuilder opens a blank document for the context first.
+	// Adds to the engine's copy of a PDF what core's writer needs to be in its pages (PdfBoxes.h)
+	static void WritePageBoxes(const std::wstring& path)
+	{
+		std::string name = Utf8FromWide(path), update;
+		int file = open(name.c_str(), O_RDONLY);
+		struct stat info;
+		if (file < 0)
+			return;
+		if (fstat(file, &info) == 0 && info.st_size > 0)
+		{
+			void* data = mmap(nullptr, (size_t)info.st_size, PROT_READ, MAP_PRIVATE, file, 0);
+			if (data != MAP_FAILED)
+			{
+				update = PageBoxesUpdate(std::string_view((const char*)data, (size_t)info.st_size), [](std::string_view deflated)
+				{
+					COfficeUtils zip;
+					std::string text;
+					// Its size isn't known: up to a thousand times, the most deflate does
+					for (size_t size = deflated.size() * 8 + 1024; size <= deflated.size() * 1032 + 65536; size *= 4)
+					{
+						text.resize(size);
+						ULONG length = (ULONG)size;
+						if (zip.Uncompress((BYTE*)&text[0], &length, (BYTE*)deflated.data(), (ULONG)deflated.size()) == S_OK)
+							return text.substr(0, length);
+					}
+					return std::string();
+				});
+				munmap(data, (size_t)info.st_size);
+			}
+		}
+		close(file);
+		if (update.empty())
+			return;
+		std::ofstream copy(name, std::ios::binary | std::ios::app);
+		copy.write(update.data(), (std::streamsize)update.size());
+		copy.close();
+		// All of it or nothing
+		if (!copy && truncate(name.c_str(), info.st_size) != 0)
+			NSFile::CFileBinary::Remove(path);
+	}
+
 	int Document::OpenPdf(const std::wstring& path, const std::wstring& tempDir, const std::wstring& password)
 	{
 		Timer timer;
 		m_private->builder->CloseFile();
 		m_private->pdfCopy = tempDir + L"/original.pdf";
 		m_private->pdfPages.reset(new DrawingDocument());
-		DrawingDocument::OpenResult opened = NSFile::CFileBinary::Copy(path, m_private->pdfCopy)
+		bool copied = NSFile::CFileBinary::Copy(path, m_private->pdfCopy);
+		if (copied)
+			WritePageBoxes(m_private->pdfCopy);
+		DrawingDocument::OpenResult opened = copied
 			? m_private->pdfPages->Open(m_private->pdfCopy, password, tempDir) : DrawingDocument::Failed;
 		if (opened != DrawingDocument::Opened)
 		{
@@ -559,6 +622,7 @@ namespace eo
 		if (m_private->builder)
 			m_private->builder->CloseFile();
 		m_private->builder.reset();
+		RemoveFileFonts();
 		// After sdkjs, which reads it
 		m_private->pdfPages.reset();
 		RELEASEINTERFACE(m_private->imageCache);
@@ -749,9 +813,13 @@ namespace eo
 		std::string text = done && result.IsString()
 			? Utf8FromWide(result.ToString().c_str()) : std::string();
 		// What the scripts ask of the engine after a command
-		int requests = (int)m_private->RunNumber(L"(window.eoPdfReopen ? 1 : 0) + (window.eoImages ? 2 : 0)");
+		int requests = (int)m_private->RunNumber(L"(window.eoPdfReopen ? 1 : 0) + (window.eoImages ? 2 : 0) + (window.eoFileFonts ? 4 : 0) + (window.eoPagePicture ? 8 : 0)");
 		if (requests & 2)
 			WriteImages();
+		if (requests & 4)
+			AddFileFonts();
+		if (requests & 8)
+			WritePagePicture();
 		if (m_private->isPdf && (requests & 1))
 			ReopenPdf();
 		return text;
@@ -786,6 +854,100 @@ namespace eo
 				file.CloseFile();
 			}
 		}
+	}
+
+	// How long to draw a page's picture, about
+	static const double MAX_PICTURE_MS = 8000;
+
+	// What is behind the text of a page of the PDF, for pdf.js' editPageOverPicture: a picture in the
+	// images directory, sharp enough to be printed
+	void Document::WritePagePicture()
+	{
+		int page = (int)m_private->RunNumber(L"eoEngine.takePagePicture()");
+		std::wstring dir = WideFromUtf8(Execute(L"eoEngine.getImagesDirectory()"));
+		std::wstring name = L"page-" + std::to_wstring(++m_private->pagePictures) + L".png";
+		PageSize size = m_private->pdfPages && page >= 0 ? m_private->pdfPages->GetPageSize(page) : PageSize();
+		int width = 0, height = 0;
+		std::vector<unsigned char> pixels;
+		// Draws it at so many pixels a mm; tells how many milliseconds it took, less than 0 if it can't
+		auto draw = [&](double scale) -> double
+		{
+			auto start = std::chrono::steady_clock::now();
+			width = std::max(1, (int)(size.widthMm * scale));
+			height = std::max(1, (int)(size.heightMm * scale));
+			pixels.assign((size_t)width * height * 4, 0);
+			if (!m_private->pdfPages->RenderTile(page, width, height, 0, 0, width, height, pixels.data(), false, false, false))
+				return -1;
+			return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+		};
+		if (size.widthMm > 0 && size.heightMm > 0 && !dir.empty())
+		{
+			// 200 dots an inch, fewer for a poster. A page of hundreds of parts seen through masks would
+			// take minutes: a small one first tells how large it can be, down to 100 dots
+			double scale = std::min(200 / 25.4, 3200 / std::max(size.widthMm, size.heightMm)), small = scale / 4;
+			double took = draw(small);
+			if (took * 16 > MAX_PICTURE_MS)
+				scale = std::max(scale / 2, small * std::sqrt(MAX_PICTURE_MS / took));
+			bool drawn = took >= 0 && took * 4 <= 2 * MAX_PICTURE_MS && draw(scale) >= 0;
+			CBgraFrame frame;
+			frame.put_Data(pixels.data());
+			frame.put_Width(width);
+			frame.put_Height(height);
+			frame.put_Stride(4 * width);
+			if (!drawn || !frame.SaveFile(dir + L"/" + name, 4 /* PNG */))
+				width = 0;
+			// The pixels are the vector's
+			frame.put_Data(nullptr);
+		}
+		m_private->Run(L"eoEngine.pagePictureWritten(" + JsString(width > 0 ? name : L"") + L", " + std::to_wstring(width) + L", " + std::to_wstring(height) + L");");
+	}
+
+	// The PDF's own fonts that pages made editable are drawn with (pdf.js' takeFileFont): the graphics
+	// find fonts by name, so each becomes one more of the list, under a name nothing else has: with
+	// its own ("Calibri ..."), documents' Calibri would be drawn with the few letters of the PDF's
+	void Document::AddFileFonts()
+	{
+		static int count = 0;
+		CPdfFile* file = m_private->pdfPages ? dynamic_cast<CPdfFile*>(m_private->pdfPages->File()) : nullptr;
+		for (;;)
+		{
+			CDocBuilderValue font;
+			if (!m_private->Run(L"eoEngine.takeFileFont()", &font) || !font.IsString())
+				return;
+			std::wstring name = font.ToString().c_str();
+			if (name.empty())
+				return;
+			// A copy: the reader that extracted it is replaced as the document is saved, and the
+			// graphics keep fonts by their paths
+			std::wstring number = std::to_wstring(++count);
+			std::wstring path = NSFile::GetDirectoryName(m_private->pdfCopy) + L"/filefont" + number;
+			std::wstring drawn = L"~filefont~" + number;
+			std::wstring source = file ? file->GetEmbeddedFontPath(name) : std::wstring();
+			if (!source.empty() && NSFile::CFileBinary::Copy(source, path))
+			{
+				g_fonts->GetList()->GetFonts()->push_back(new NSFonts::CFontInfo(drawn, L"Regular", path, 0, FALSE, FALSE, FALSE, nullptr,
+					0, 0, 0, 0, 0, 0, 400, 5, 0, NSFonts::fontUnknown, 0, 0, 0, 0, 0, 0, 0));
+				m_private->fileFonts.push_back(drawn);
+			}
+			m_private->Run(L"eoEngine.fileFontAdded(" + JsString(drawn) + L");");
+		}
+	}
+
+	void Document::RemoveFileFonts()
+	{
+		if (g_fonts && !m_private->fileFonts.empty())
+		{
+			std::vector<NSFonts::CFontInfo*>* fonts = g_fonts->GetList()->GetFonts();
+			for (size_t i = fonts->size(); i-- > 0;)
+			{
+				NSFonts::CFontInfo* info = (*fonts)[i];
+				if (std::find(m_private->fileFonts.begin(), m_private->fileFonts.end(), info->m_wsFontName) == m_private->fileFonts.end())
+					continue;
+				fonts->erase(fonts->begin() + i);
+				delete info;
+			}
+		}
+		m_private->fileFonts.clear();
 	}
 
 	// Co-editing opens the server's file (pdf.js asks for it, eoPdfReopen): the engine's reader
@@ -894,6 +1056,7 @@ namespace eo
 		// transparent white), turned as the page is, over the page
 		std::wstring index = std::to_wstring(page);
 		int origin = (int)m_private->RunNumber(L"eoEngine.pageOrigin(" + index + L")");
+		int fileOrigin = (int)m_private->RunNumber(L"eoEngine.fileOrigin(" + index + L")");
 		int pageRotation = (int)m_private->RunNumber(L"eoEngine.pageRotation(" + index + L")");
 		int objectRotation = (int)m_private->RunNumber(L"eoEngine.objectRotation(" + index + L")");
 		DrawTurned(pageRotation, pageWidth, pageHeight, x, y, width, height, pixels,
@@ -902,7 +1065,7 @@ namespace eo
 				if (origin < 0 || !m_private->pdfPages->RenderTile(origin, w, h, tx, ty, tw, th, target, rgba, false))
 					memset(target, 0xFF, (size_t)tw * th * 4);
 				else
-					DrawStamps(m_private->RunNumbers(L"eoEngine.stampAreas(" + index + L")"), origin, w, h, tx, ty, tw, th, target, rgba);
+					DrawStamps(m_private->RunNumbers(L"eoEngine.stampAreas(" + index + L")"), origin, w, h, tx, ty, tw, th, target, rgba, false);
 				return true;
 			});
 		std::vector<unsigned char> objects((size_t)width * height * 4);
@@ -910,29 +1073,47 @@ namespace eo
 			[&](int w, int h, int tx, int ty, int tw, int th, unsigned char* target)
 			{
 				bool drawn = DrawTile(page, w, h, tx, ty, tw, th, target, rgba);
-				// Signatures that weren't changed are pictures in the file
-				if (drawn && origin >= 0)
-					m_private->pdfPages->DrawFields(origin, m_private->RunNumbers(L"eoEngine.pictureFields(" + index + L")"),
+				// Signatures that weren't changed are pictures in the file, also of pages made editable
+				if (drawn && fileOrigin >= 0)
+					m_private->pdfPages->DrawFields(fileOrigin, m_private->RunNumbers(L"eoEngine.pictureFields(" + index + L")"),
 						w, h, tx, ty, tw, th, target, rgba);
 				return drawn;
 			});
 		// The objects over the page, by their opacity (the byte order is the same in both)
-		for (size_t i = 0; i < objects.size(); i += 4)
+		auto drawOver = [pixels](const std::vector<unsigned char>& over)
 		{
-			unsigned int alpha = objects[i + 3];
-			if (alpha == 0)
-				continue;
-			for (size_t c = 0; c < 3; ++c)
-				pixels[i + c] = (unsigned char)((objects[i + c] * alpha + pixels[i + c] * (255 - alpha) + 127) / 255);
+			for (size_t i = 0; i < over.size(); i += 4)
+			{
+				unsigned int alpha = over[i + 3];
+				if (alpha == 0)
+					continue;
+				for (size_t c = 0; c < 3; ++c)
+					pixels[i + c] = (unsigned char)((over[i + c] * alpha + pixels[i + c] * (255 - alpha) + 127) / 255);
+			}
+		};
+		drawOver(objects);
+		// The stamps of a page made editable: over its content, which sdkjs draws
+		std::vector<int> stamped = origin < 0 && fileOrigin >= 0 ? m_private->RunNumbers(L"eoEngine.stampAreas(" + index + L")") : std::vector<int>();
+		if (!stamped.empty())
+		{
+			std::vector<unsigned char> stamps((size_t)width * height * 4);
+			DrawTurned(pageRotation, pageWidth, pageHeight, x, y, width, height, stamps.data(),
+				[&](int w, int h, int tx, int ty, int tw, int th, unsigned char* target)
+				{
+					DrawStamps(stamped, fileOrigin, w, h, tx, ty, tw, th, target, rgba, true);
+					return true;
+				});
+			drawOver(stamps);
 		}
 		return drawn;
 	}
 
-	// The stamps that weren't changed: what core's reader draws with its annotations where they are
+	// The stamps that weren't changed: what core's reader draws with its annotations where they are,
+	// with the page under them or alone (what differs from the page without its annotations)
 	void Document::DrawStamps(const std::vector<int>& areas, int origin, int pageWidth, int pageHeight,
-	                          int x, int y, int width, int height, unsigned char* pixels, bool rgba)
+	                          int x, int y, int width, int height, unsigned char* pixels, bool rgba, bool alone)
 	{
-		std::vector<unsigned char> annotated;
+		std::vector<unsigned char> annotated, plain;
 		for (size_t i = 0; i + 3 < areas.size(); i += 4)
 		{
 			// Of the page (0 to 10000) in the tile's pixels, and those it touches
@@ -947,11 +1128,28 @@ namespace eo
 				annotated.resize((size_t)width * height * 4);
 				if (!m_private->pdfPages->RenderTile(origin, pageWidth, pageHeight, x, y, width, height, annotated.data(), rgba, true))
 					return;
+				if (alone)
+				{
+					plain.resize(annotated.size());
+					if (!m_private->pdfPages->RenderTile(origin, pageWidth, pageHeight, x, y, width, height, plain.data(), rgba, false))
+						return;
+				}
 			}
 			for (int row = top; row < bottom; ++row)
 			{
 				size_t start = ((size_t)row * width + left) * 4;
-				memcpy(pixels + start, annotated.data() + start, (size_t)(right - left) * 4);
+				if (!alone)
+				{
+					memcpy(pixels + start, annotated.data() + start, (size_t)(right - left) * 4);
+					continue;
+				}
+				for (size_t i = start; i < start + (size_t)(right - left) * 4; i += 4)
+				{
+					if (memcmp(annotated.data() + i, plain.data() + i, 3) == 0)
+						continue;
+					memcpy(pixels + i, annotated.data() + i, 3);
+					pixels[i + 3] = 255;
+				}
 			}
 		}
 	}
@@ -970,9 +1168,11 @@ namespace eo
 		bool drawn = m_private->Run(draw);
 		// Textures and patterns the tile has for the first time become files (engine.js' imageFile),
 		// which the graphics draw from: once they are written, the tile is drawn again
-		if (drawn && m_private->RunNumber(L"window.eoImages ? 1 : 0") == 1)
+		if (drawn && m_private->RunNumber(L"window.eoImages || window.eoFileFonts ? 1 : 0") == 1)
 		{
 			WriteImages();
+			if (m_private->isPdf)
+				AddFileFonts();
 			drawn = m_private->Run(L"eoEngine.beginTile();") && AttachTile(pixels, width, height, rgba) && m_private->Run(draw);
 		}
 		return drawn;
