@@ -62,7 +62,7 @@ else echo "(no se pudo volver al asistente con adb; esta parte no se probó)"; f
 
 echo "== Androffice abre su pantalla principal con el modelo en el celular"
 adb shell am force-stop $PACKAGE; sleep 1
-adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 15; shot androffice-principal
+adb shell monkey -p $PACKAGE -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 12; tap_text "Skip"; sleep 8; shot androffice-principal; screen | grep -oE 'text="[^"]*AI[^"]*"' | head -5
 [ -n "$(adb shell pidof $PACKAGE)" ] && ok "abre" || fail "se cerró al abrirse"
 crashed && { fail "Androffice se cerró"; crash_trace; }
 adb logcat -d | grep -iE "lowmemorykiller|FATAL EXCEPTION" | tail -5
