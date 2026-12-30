@@ -292,6 +292,7 @@ internal class SpreadsheetUi(
         SheetState.NO_PLACE -> activity.getString(Resources.string.editors_sparklines_no_place)
         SheetState.NO_HEADINGS -> activity.getString(Resources.string.editors_pivot_no_headings)
         SheetState.OVER_CELLS -> activity.getString(Resources.string.editors_pivot_over_cells)
+        SheetState.PROTECTED -> activity.getString(Resources.string.editors_tool_protected_cell)
         else -> activity.getString(Resources.string.editors_cells_refused, warning)
     }
 
@@ -322,7 +323,7 @@ internal class SpreadsheetUi(
     }
 
     // A function from the panel, with its brackets, where the cursor was
-    private fun chooseFunction() {
+    private fun chooseFunction(group: String? = null) {
         val before = if (cellText.hasFocus()) cellText.text.toString() to cellText.selectionStart else null
         fun goOn() {
             editCell(null)
@@ -330,6 +331,7 @@ internal class SpreadsheetUi(
             cellText.setSelection(before?.second?.coerceIn(0, cellText.length()) ?: cellText.length())
         }
         var chosen = false
+        if (group != null) functionsPanel.showGroup(group)
         functionsPanel.show(formulaUi.catalog, region.separator, data.englishFunctions, data::setEnglishFunctions, onDismiss = { cellText.post { if (!chosen && before != null) goOn() } }) { name ->
             chosen = true
             // Once the panel has given the focus back
@@ -346,8 +348,8 @@ internal class SpreadsheetUi(
         }
     }
 
-    /** The functions, to put one into the active cell. */
-    fun showFunctions() = chooseFunction()
+    /** The functions, or those of one [group] by sdkjs' name of it, to put one into the active cell. */
+    fun showFunctions(group: String? = null) = chooseFunction(group)
 
     // Text typed into the bar for the active cell and not entered yet
     private fun pendingText(): String? {
@@ -726,11 +728,21 @@ internal class SpreadsheetUi(
         }
         // A new sheet
         tab("+", false) {
-            val count = sheet?.sheets?.size ?: 0
-            enterPending()
-            leave { addSheet(activity.getString(Resources.string.editors_cells_sheet_name, count + 1)) }
+            addSheet()
         }.contentDescription = activity.getString(Resources.string.editors_cells_add_sheet)
     }
+
+    fun addSheet() {
+        val count = sheet?.sheets?.size ?: 0
+        enterPending()
+        leave { addSheet(activity.getString(Resources.string.editors_cells_sheet_name, count + 1)) }
+    }
+
+    fun renameActiveSheet() = sheet?.let { renameSheet(it.sheets[it.active].name) }
+
+    fun colorActiveSheet() = sheet?.let { data.chooseTabColor(it.active, it.sheets[it.active].color) }
+
+    fun showHiddenSheets() = sheet?.let { showHiddenSheets(it) }
 
     private fun sheetMenu(anchor: View, index: Int) {
         val current = sheet ?: return

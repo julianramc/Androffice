@@ -39,8 +39,8 @@ class EditorColumn @JvmOverloads constructor(context: Context, attrs: AttributeS
                 toolbar.measuredHeight
             } else 0
             params.topMargin = -covered
-            // Over the document alone, not over a panel beside it
-            params.marginEnd = if (covered == 0) 0 else listOf(R.id.editorSidePane, R.id.editorPaneDivider)
+            // Over the document alone, not over a panel or the tools beside it
+            params.marginEnd = if (covered == 0) 0 else listOf(R.id.editorSidePane, R.id.editorPaneDivider, R.id.editorToolSpace)
                 .mapNotNull { findViewById<View?>(it) }.filterNot { it.isGone }.sumOf { it.layoutParams.width.coerceAtLeast(0) }
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)

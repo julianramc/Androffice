@@ -54,6 +54,12 @@
                 <ImageButton android:id="@+id/toolPages" style="@style/EditorToolButton"
                     android:contentDescription="@string/editors_pages" android:src="@drawable/ic_editor_pages"
                     android:visibility="gone" />
+                <ImageButton android:id="@+id/toolHighlight" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_pdf_highlight" android:src="@drawable/ic_editor_marker"
+                    android:visibility="gone" />
+                <ImageButton android:id="@+id/toolStickyNote" style="@style/EditorToolButton"
+                    android:contentDescription="@string/editors_pdf_sticky_note" android:src="@drawable/ic_editor_comment"
+                    android:visibility="gone" />
                 <ImageButton android:id="@+id/toolSign" style="@style/EditorToolButton"
                     android:contentDescription="@string/editors_sign" android:src="@drawable/ic_editor_sign"
                     android:visibility="gone" />

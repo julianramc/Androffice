@@ -29,12 +29,12 @@ import java.util.UUID
 internal class DrawingUi(
     private val context: Context,
     private val edit: (EditorDocument.() -> EditorState) -> Unit,
-    private val pickPicture: () -> Unit,
-    private val takePhoto: () -> Unit,
+    val pickPicture: () -> Unit,
+    val takePhoto: () -> Unit,
     private val chartUi: ChartUi,
     private val picker: IconPicker,
     private val tablePicker: PreviewPicker? = null,
-    private val insertTextBox: (() -> Unit)? = null,
+    val insertTextBox: (() -> Unit)? = null,
     /** More items at the end of the menu, which do their actions themselves (documents' breaks, notes, ...). */
     private val moreInsertItems: (Menu) -> Unit = {}
 ) {
@@ -53,7 +53,7 @@ internal class DrawingUi(
         fun item(label: Int, icon: Int, order: Int, action: () -> Unit) = menu.item(context.getString(label), icon, order, action)
         item(Resources.string.editors_insert_picture, Resources.drawable.ic_editor_image, 0) { pickPicture() }
         item(Resources.string.editors_insert_photo, Resources.drawable.ic_editor_camera, 1) { takePhoto() }
-        item(Resources.string.editors_insert_shape, Resources.drawable.ic_editor_shapes, 2) { chooseShape() }
+        item(Resources.string.editors_insert_shape, Resources.drawable.ic_editor_shapes, 2) { chooseShape { preset -> insertShape(preset) } }
         insertTextBox?.let { insert -> item(Resources.string.editors_text_box, Resources.drawable.ic_editor_text_box, 2) { insert() } }
         item(Resources.string.editors_chart_insert, Resources.drawable.ic_editor_chart, 3) {
             chartUi.chooseType(Resources.string.editors_chart_insert) { type -> edit { insertChart(type) } }
@@ -64,7 +64,7 @@ internal class DrawingUi(
     }
 
     // The table's size above pictures of the styles; a style inserts it
-    private fun chooseTable() {
+    fun chooseTable() {
         val picker = tablePicker ?: return
         var cols = 3
         var rows = 3
@@ -111,8 +111,9 @@ internal class DrawingUi(
         }
     }
 
-    private fun chooseShape() =
-        picker.show(Resources.string.editors_insert_shape, InsertCatalog.SHAPES) { preset -> edit { insertShape(preset) } }
+    /** One of the shapes, for [command]: a new one, or another shape for those selected. */
+    fun chooseShape(command: EditorDocument.(preset: String) -> EditorState) =
+        picker.show(Resources.string.editors_insert_shape, InsertCatalog.SHAPES) { preset -> edit { command(preset) } }
 
     companion object {
         private const val MAX_PICTURE_SIZE = 2048

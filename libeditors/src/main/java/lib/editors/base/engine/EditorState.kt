@@ -140,6 +140,8 @@ class SheetState(
         const val OVER_CELLS = 5
         /** [EditorDocument.setLimits]: a value of a typed list has a comma, which separates them in files. */
         const val COMMA_IN_LIST = 6
+        /** The sheet is protected and this cell isn't one of those to write in (Asc.c_oAscError.ID.ChangeOnProtectedSheet). */
+        const val PROTECTED = 1030
     }
 }
 
@@ -560,11 +562,12 @@ enum class PdfMarkupKind(val value: String) { HIGHLIGHT("highlight"), UNDERLINE(
 
 /**
  * Why a page's text can't be made editable ([EditorDocument.editPage]): the PDF doesn't tell which
- * letters it has ([UNREADABLE]), there is too much on the page ([SLOW]), it didn't work ([FAILED]), or
- * it would look different ([CHANGED], [EditorDocument.leavePage]).
+ * letters it has ([UNREADABLE]), it has none, being a picture ([PICTURE]), there is too much on the
+ * page ([SLOW]), it didn't work ([FAILED]), or it would look different ([CHANGED],
+ * [EditorDocument.leavePage]).
  */
 enum class PageEditProblem {
-    UNREADABLE, SLOW, FAILED, CHANGED;
+    UNREADABLE, PICTURE, SLOW, FAILED, CHANGED;
 
     companion object {
         /** From the engine's name; null for none. What isn't known didn't work. */
@@ -588,7 +591,8 @@ data class PdfState(
     val textBox: Boolean = false,
     val canEditPage: Boolean = false,
     val drawing: Boolean = false,
-    val redactions: Int = 0
+    val redactions: Int = 0,
+    val formDesign: Boolean = false
 )
 
 /** A place in the document to show: a link or an entry of the contents was followed. */
@@ -706,7 +710,7 @@ class EditorState(
                 coEditing = root.optJSONObject("coEditing")?.let { parseCoEditing(it) },
                 pdf = root.optJSONObject("pdf")?.let {
                     PdfState(it.optBoolean("ink"), it.optJSONObject("annotation")?.optInt("type"), it.optBoolean("textSelected"), it.optBoolean("textBox"),
-                        it.optBoolean("canEditPage"), it.optBoolean("drawing"), it.optInt("redactions"))
+                        it.optBoolean("canEditPage"), it.optBoolean("drawing"), it.optInt("redactions"), it.optBoolean("formDesign"))
                 },
                 navigate = root.optJSONObject("navigate")?.let { Place(it.optInt("page"), it.optDouble("y")) },
                 shownComments = root.optJSONArray("shownComments")?.let { ids -> (0 until ids.length()).map { ids.getString(it) } }.orEmpty(),

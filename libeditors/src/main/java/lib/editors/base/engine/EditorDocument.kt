@@ -1,6 +1,8 @@
 package lib.editors.base.engine
 
+import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /** Page size in millimeters. */
 data class PageSize(val widthMm: Double, val heightMm: Double)
@@ -563,6 +565,84 @@ interface EditorDocument : PagedDocument {
     /** The function [name] ("SUM", "AVERAGE", ...; English) of the numbers next to the active cell (else [SheetState.NO_NUMBERS]). */
     fun insertSum(name: String): EditorState = command("eoEngine.insertSum(${JSONObject.quote(name)})")
 
+    // ---------------------------------------------------------------------------------
+    // The tools at the side (the engine's tools.js), by their names
+
+    /** Runs the tool [name] with what it takes: texts, numbers, yes or no, lists and maps of them. */
+    fun runTool(name: String, vararg arguments: Any?): EditorState =
+        asyncCommand("eoEngine.runTool(${(listOf<Any?>(name) + arguments).joinToString { scriptOf(it) }})")
+
+    /** What the last tool found out, once: a number, yes or no, or an object; null for nothing. */
+    fun toolResult(): Any? = JSONTokener(execute("eoEngine.takeToolResult()")).nextValue().takeIf { it != JSONObject.NULL }
+
+    /** What is on or off of the tools. */
+    fun toolStates(): ToolStates = ToolStates(runCatching { JSONObject(execute("eoEngine.getToolStates()")) }.getOrDefault(JSONObject()))
+
+    /** Text documents: the headings, for the tool "crossReference". */
+    fun headings(): List<String> = jsonStrings(execute("eoEngine.getHeadings()"))
+
+    /** Text documents: the Word OpenXML bibliography customXml, or empty if none. */
+    fun sourcesXml(): String = execute("eoEngine.getSources ? eoEngine.getSources() : ''")
+
+    /** Text documents: the citations in document order as (tag, pages) pairs. */
+    fun citations(): List<Pair<String, String>> = runCatching {
+        val array = JSONArray(execute("eoEngine.getCitations ? eoEngine.getCitations() : '[]'"))
+        (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            item.optString("tag") to item.optString("pages")
+        }
+    }.getOrDefault(emptyList())
+
+    /** Text documents: the names of a list's columns that the letter has (the tool "listField"). */
+    fun listFields(): List<String> = jsonStrings(execute("eoEngine.getListFields()"))
+
+    /**
+     * Text documents: writes a copy with the document once for each of the [rows] of a list, by the
+     * names of its columns. The document stays as it was. Returns what [save] does.
+     */
+    fun saveLetters(path: String, extension: String, rows: List<Map<String, String>>): Int {
+        runTool("lettersFor", rows)
+        if (toolResult() != true) return -1
+        try {
+            return saveCopy(path, extension)
+        } finally {
+            command("eoEngine.leaveLetters()")
+        }
+    }
+
+    /** Spreadsheets: the names given to cells and what they stand for. */
+    fun cellNames(): List<Pair<String, String>> = runCatching {
+        JSONArray(execute("eoEngine.getNames()")).let { names -> List(names.length()) { names.getJSONObject(it) }.map { it.getString("name") to it.getString("range") } }
+    }.getOrDefault(emptyList())
+
+    /** Spreadsheets: the columns of the cells around the active one, for the tool "sortBy"; null without any. */
+    fun sortColumns(): List<String>? = runCatching {
+        JSONObject(execute("eoEngine.getSortColumns()")).getJSONArray("columns").let { columns -> List(columns.length()) { columns.getString(it) } }
+    }.getOrNull()
+
+    /** What the file tells about itself: title, subject, creator, keywords, category and description. */
+    fun properties(): Map<String, String> = runCatching {
+        JSONObject(execute("eoEngine.getProperties()")).let { properties -> properties.keys().asSequence().associateWith { properties.getString(it) } }
+    }.getOrDefault(emptyMap())
+
+    /** Presentations: what the foot of the current slide has. */
+    fun slideFooter(): SlideFooter = SlideFooter.parse(execute("eoEngine.getSlideFooter()"))
+
+    /** PDF files: an empty page before the page [index], one less, or one turned by [degrees] (90, 180, 270). */
+    fun insertPage(index: Int): EditorState = command("eoEngine.insertPage($index)")
+
+    fun deletePage(page: Int): EditorState = command("eoEngine.deletePage($page)")
+
+    fun rotatePage(page: Int, degrees: Int): EditorState = command("eoEngine.rotatePage($page, $degrees)")
+
+    private fun scriptOf(value: Any?): String = when (value) {
+        null -> "null"
+        is String -> JSONObject.quote(value)
+        is List<*> -> JSONArray(value).toString()
+        is Map<*, *> -> JSONObject(value).toString()
+        else -> value.toString()
+    }
+
     /** The part of the selected picture that shows; null for others and for several. */
     fun crop(): PictureCrop? = PictureCrop.parse(execute("eoEngine.getCrop()"))
 
@@ -822,6 +902,16 @@ interface EditorDocument : PagedDocument {
     /** A text box (free text annotation) centered on ([xMm], [yMm]) of [page], with the cursor in it. */
     fun addFreeText(page: Int, xMm: Double, yMm: Double): EditorState = command("eoEngine.addFreeText($page, $xMm, $yMm)")
 
+    /** A callout text box with an arrow centered on ([xMm], [yMm]) of [page], with the cursor in it. */
+    fun addCallout(page: Int, xMm: Double, yMm: Double): EditorState = command("eoEngine.addCallout($page, $xMm, $yMm)")
+
+    /** Places a standalone sticky note comment at ([xMm], [yMm]) on [page]. */
+    fun addNoteAt(page: Int, xMm: Double, yMm: Double, text: String): EditorState =
+        command("eoEngine.addNoteAt($page, $xMm, $yMm, ${JSONObject.quote(text)})")
+
+    /** Clears all freehand ink strokes on [page] (or all pages when [page] < 0) in one undo step. */
+    fun clearPageInk(page: Int): EditorState = command("eoEngine.clearPageInk($page)")
+
     /** Whether the text of [page] can be made editable ([editPage]): not if it is already, or the page was added. */
     fun canEditPage(page: Int): Boolean = execute("String(eoEngine.canEditPage($page))") == "true"
 
@@ -833,6 +923,16 @@ interface EditorDocument : PagedDocument {
      */
     fun editPage(page: Int): EditorState = command("eoEngine.editPage($page)")
 
+    /**
+     * As [editPage] for a page that looks different with it: only its text becomes text boxes, over a
+     * picture of all the rest. Not while co-editing (the others don't get the picture).
+     */
+    fun editPageOverPicture(page: Int): EditorState {
+        // The engine draws the picture after this
+        execute("eoEngine.preparePagePicture($page)")
+        return command("eoEngine.editPageOverPicture($page)")
+    }
+
     /** Reads what [page] has, for [editPage] right after it (which reads it otherwise): apart one knows which of both takes long. */
     fun readPage(page: Int) {
         execute("eoEngine.readPage($page)")
@@ -843,6 +943,15 @@ interface EditorDocument : PagedDocument {
 
     /** Why the last [editPage] left the page as it was; null if it can be edited. */
     fun editPageProblem(): PageEditProblem? = PageEditProblem.of(execute("eoEngine.editPageProblem()"))
+
+    /** What the last [editPage] found on the page, in numbers (how many letters, fonts, pictures...): nothing of what it says. */
+    fun editPageFacts(): String = execute("eoEngine.editPageFacts()")
+
+    /** Where the text boxes of the pages made editable are. */
+    fun textBoxFrames(): List<SelectionArea> = SelectionArea.parseAll(execute("eoEngine.textBoxFrames()"))
+
+    /** Whether the PDF was signed with a certificate, which no longer holds once the file changes. */
+    fun isSigned(): Boolean = execute("String(eoEngine.isSigned())") == "true"
 
     /**
      * While co-editing, [editPage] waits for the page's pictures to be uploaded: their names in
@@ -863,6 +972,36 @@ interface EditorDocument : PagedDocument {
      */
     fun placeImage(name: String, width: Int, height: Int, page: Int, xMm: Double, yMm: Double, widthMm: Double, heightMm: Double): EditorState =
         command("eoEngine.placeImage(${JSONObject.quote(name)}, $width, $height, $page, $xMm, $yMm, $widthMm, $heightMm)")
+
+    /** Places multiple pictures across pages (watermarks, Bates/page numbers) in a single undo step. */
+    fun placeImages(items: List<PlacedPdfImage>): EditorState {
+        val array = JSONArray()
+        for (item in items) {
+            array.put(
+                JSONObject()
+                    .put("name", item.name)
+                    .put("widthPx", item.widthPx)
+                    .put("heightPx", item.heightPx)
+                    .put("page", item.page)
+                    .put("x", item.xMm)
+                    .put("y", item.yMm)
+                    .put("width", item.widthMm)
+                    .put("height", item.heightMm)
+            )
+        }
+        return command("eoEngine.placeImages(${JSONObject.quote(array.toString())})")
+    }
+
+    /** Adds a clickable PDF hyperlink (URL or internal page jump) on selected text, selected shape, or at ([xMm], [yMm]) on [page]. */
+    fun addPdfLink(target: String, page: Int, xMm: Double, yMm: Double): EditorState =
+        command("eoEngine.addPdfLink(${JSONObject.quote(target)}, $page, $xMm, $yMm)")
+
+    /** Toggles PDF interactive AcroForm design mode (true: select/move/add fields; false: fill fields). */
+    fun setFormDesignMode(on: Boolean): EditorState = command("eoEngine.setFormDesignMode($on)")
+
+    /** Adds an interactive AcroForm widget ("text", "date", "checkbox", "radio", "combobox", "listbox", "signature") on [page]. */
+    fun addFormField(kind: String, page: Int, xMm: Double, yMm: Double, options: List<String> = emptyList()): EditorState =
+        command("eoEngine.addFormField(${JSONObject.quote(kind)}, $page, $xMm, $yMm, ${JSONObject.quote(JSONArray(options).toString())})")
 
     // ---------------------------------------------------------------------------------
     // Charts (all editors)
@@ -1447,3 +1586,15 @@ enum class TouchAction(val value: Int) { DOWN(0), MOVE(1), UP(2) }
 
 /** What was redacted couldn't be taken out of the file, so it wasn't saved ([EditorDocument.saveClean]). */
 const val NOT_FORGOTTEN = -20
+
+/** A picture in [EditorDocument.imagesDirectory] to place on a PDF page at millimeter coordinates. */
+data class PlacedPdfImage(
+    val name: String,
+    val widthPx: Int,
+    val heightPx: Int,
+    val page: Int,
+    val xMm: Double,
+    val yMm: Double,
+    val widthMm: Double,
+    val heightMm: Double
+)

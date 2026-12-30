@@ -11,11 +11,12 @@ import org.junit.Test
 class RibbonTest {
 
     @Test
-    fun `on wide windows, also a phone's on its side`() {
-        assertFalse(Ribbon.fits(411))
-        assertFalse(Ribbon.fits(800))
-        assertTrue(Ribbon.fits(891))
-        assertTrue(Ribbon.fits(1280))
+    fun `on wide windows, not on a phone's on its side`() {
+        assertFalse(Ribbon.fits(411, 891))
+        assertFalse(Ribbon.fits(800, 1280))
+        assertFalse(Ribbon.fits(891, 411))
+        assertTrue(Ribbon.fits(891, 600))
+        assertTrue(Ribbon.fits(1280, 800))
     }
 
     @Test

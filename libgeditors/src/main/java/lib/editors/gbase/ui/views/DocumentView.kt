@@ -218,6 +218,13 @@ class DocumentView @JvmOverloads constructor(
             invalidate()
         }
     var onCommentMarker: ((String) -> Unit)? = null
+
+    /** PDFs: the text boxes of pages made editable, outlined while none is edited, to tell what can be tapped. */
+    var textBoxes: List<SelectionArea> = emptyList()
+        set(value) {
+            field = value
+            invalidate()
+        }
     private val markerSize = 28 * density
     private val markerIcon by lazy { ContextCompat.getDrawable(context, Resources.drawable.ic_editor_comment)?.mutate() }
     private val markerPaint by lazy {
@@ -362,6 +369,12 @@ class DocumentView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeWidth = 1.5f * resources.displayMetrics.density
         pathEffect = DashPathEffect(floatArrayOf(6 * resources.displayMetrics.density, 4 * resources.displayMetrics.density), 0f)
+    }
+    private val textBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, Resources.color.editors_selection_handle)
+        alpha = 120
+        style = Paint.Style.STROKE
+        strokeWidth = density
     }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -2012,6 +2025,10 @@ class DocumentView @JvmOverloads constructor(
         drawAreas(canvas, spokenWord, spokenWordPaint)
         val state = editorState ?: return
         drawAreas(canvas, state.selection, selectionPaint)
+        if (textBoxes.isNotEmpty() && editListener != null && !readOnly && state.textFrame == null && state.drawings.isEmpty()) {
+            val seen = visiblePages()
+            drawAreas(canvas, textBoxes.filter { it.page in seen }, textBoxPaint)
+        }
         // Selected pictures and shapes: their frame with handles
         if (editListener != null && !readOnly) drawingHandles.draw(canvas, visibleDrawings(), toScreen)
         for (line in state.guides) {

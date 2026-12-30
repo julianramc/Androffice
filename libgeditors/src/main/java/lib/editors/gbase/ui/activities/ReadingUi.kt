@@ -38,7 +38,9 @@ internal class ReadingUi(
     private val documentView: DocumentView,
     /** Whether the document is only read now: nothing is edited, searched or shown over it. */
     private val isReading: () -> Boolean,
-    private val chapters: suspend () -> List<Chapter>
+    private val chapters: suspend () -> List<Chapter>,
+    /** How much of the bars is seen now, from 0 to 1: what goes with them. */
+    private val onBars: (Float) -> Unit = {}
 ) {
 
     private val density = activity.resources.displayMetrics.density
@@ -116,6 +118,7 @@ internal class ReadingUi(
         val floats = documentView.covered > 0
         toolbar.translationY = if (floats) hidden.toFloat() else 0f
         toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = if (floats) 0 else -hidden }
+        onBars(part)
     }
 
     // ---------------------------------------------------------------------------------

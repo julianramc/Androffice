@@ -191,6 +191,7 @@ class EditorStateTest {
     @Test
     fun `why a page's text can't be made editable`() {
         assertEquals(PageEditProblem.UNREADABLE, PageEditProblem.of("unreadable"))
+        assertEquals(PageEditProblem.PICTURE, PageEditProblem.of("picture"))
         assertEquals(PageEditProblem.SLOW, PageEditProblem.of("slow"))
         assertEquals(PageEditProblem.FAILED, PageEditProblem.of("failed"))
         assertEquals(PageEditProblem.CHANGED, PageEditProblem.of("changed"))
