@@ -35,16 +35,12 @@ adb shell input text "Nota"
 wait_changed
 shot pdf-reasons-picture-written
 
-# One that would look different: only if one wants
+# Letters drawn as outlines, which would look different as text: they go in the picture behind the
+# rest, which is edited
 open_document /src/build/tests/ui/files/outlined.pdf || return
 edit_text
-expect 'text="Edit anyway"'
-shot pdf-reasons-changed
-adb logcat -c
-tap_text "Edit anyway"
-sleep 5
-adb logcat -d -s EditorViewer | grep -q "stays as it was" && fail "it wasn't edited anyway"
+adb logcat -d -s EditorViewer | grep -q "stays as it was" && fail "the page with outlined letters wasn't made editable"
 wait_changed
-shot pdf-reasons-changed-edited
+shot pdf-reasons-outlined
 adb shell input keyevent HOME
 sleep 2

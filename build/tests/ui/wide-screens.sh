@@ -62,9 +62,9 @@ screen | grep -q 'content-desc="Width of the panel"' && fail "the divider stays 
 shot wide-screens-closed
 tap_desc "Format"
 wait_for 'content-desc="Width of the panel"' 20
-again=$(center 'content-desc="Width of the panel"')
-[ -n "$again" ] || { phone_again; fail "the divider didn't come back"; return; }
-[ $((${again%% *} - after)) -lt 5 ] && [ $((after - ${again%% *})) -lt 5 ] || fail "the width wasn't kept: $after, $again"
+kept=$(center 'content-desc="Width of the panel"')
+[ -n "$kept" ] || { phone_again; fail "the divider didn't come back"; return; }
+[ $((${kept%% *} - after)) -lt 5 ] && [ $((after - ${kept%% *})) -lt 5 ] || fail "the width wasn't kept: $after, $kept"
 close_panel
 
 phone_again

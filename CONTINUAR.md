@@ -901,5 +901,14 @@ Solo cambiaron `editors-android` y `documents-app-android`. No hay comandos nuev
   están. El resto de esa rama y de `pruebas/paneles-6` son herramientas de ensayo.
 - Pruebas unitarias en Windows: 1050 de 1060. Los 10 fallos son de reemplazar archivos con `renameTo` o de crear enlaces, que Windows no
   permite: 5 de `feature_home` (`VaultTest`, `VaultDeskTest`, `DocumentTreeTest`), 4 de `AiSettingsTest` y `DraftStoreTest`.
-- Las fases 9 y 10 no habían pasado por la CI: el motor de la fase 9 (`docs-letters`, `docs-sources`, `pdf-adobe-tools`,
-  `pdf-editpage-widths`) y las pruebas de pantalla se comprueban ahí por primera vez.
+- Primera corrida de la CI con las fases 9 y 10: **52754719694** (raíz `935a118`). El APK y las pruebas unitarias, bien; motor, 144 de 151;
+  pantalla, 48 de 54. Lo que encontró y se corrigió después (falta que la CI lo confirme):
+  - La app se cerraba al abrirse en pantallas anchas y acostadas: `toolbarAiButton` faltaba en `layout-land` y `layout-sw600dp`
+    (`WideLayoutsTest`).
+  - Un PDF guardado seguía contando como modificado (`afterSave` de `pdf.js`): quedaba un borrador y al reabrirlo pedía recuperar cambios.
+  - Lo escrito al final de un renglón de un PDF bajaba al siguiente (`widenForTyped` en `pdf.js`). Las páginas editadas ya dan su texto a los
+    lectores de pantalla (`textBlocks`).
+  - La negrita quedaba fuera de la vista en la barra de Word, junto a las pestañas de la derecha.
+  - `docs-letters` y `docs-sources` no terminaban con `t.done()`: nunca habían dado resultado, así que cartas y citas están **sin comprobar**
+    hasta la próxima corrida.
+  - `pdf-sizes-apart.reopen`: el texto editado queda medio milímetro más abajo si el PDF no trae sus letras; se admite hasta 1 mm.
