@@ -57,6 +57,13 @@ object EditorsContract {
     const val KEY_ASSISTANT_CELLS = "KEY_ASSISTANT_CELLS"
     const val KEY_ASSISTANT_HAS_FORMULA = "KEY_ASSISTANT_HAS_FORMULA"
     /**
+     * What to do at once: the name of a task ("CORRECT", "TONE", "SUMMARIZE", "OUTLINE", "FORMULA",
+     * "INSIGHTS", "QUESTIONS", ...) and what it is told: what a formula calculates, or, with an
+     * empty file, what the slides are about.
+     */
+    const val KEY_ASSISTANT_TASK = "lib.localai.INITIAL_TASK"
+    const val KEY_ASSISTANT_PROMPT = "lib.localai.INITIAL_PROMPT"
+    /**
      * Of the result: what the file has. "TEXT" (also without it), "HTML", "FORMULA" (as files have
      * them) or "SLIDES" (an outline as JSON, for [KEY_OUTLINE]).
      */

@@ -65,6 +65,8 @@ internal data class Handed(
         when (task) {
             AssistantTask.FORMULA -> cells.isNotEmpty()
             AssistantTask.EXPLAIN_FORMULA -> hasFormula
+            // Without a document, about what was asked for
+            AssistantTask.OUTLINE -> document.text.isNotBlank() || initialPrompt.isNotBlank()
             else -> document.text.isNotBlank()
         }
     }
@@ -117,7 +119,8 @@ internal class AssistantViewModel(application: Application) : AndroidViewModel(a
         _state.value = AssistantState(task, argument.takeIf { task == AssistantTask.ASK || task == AssistantTask.FORMULA }, running = true)
         job = viewModelScope.launch {
             previous?.cancelAndJoin()
-            val checked = if (task == AssistantTask.ASK && handed.document.text.isBlank()) argument else textFor(task, handed)
+            val isFree = handed.document.text.isBlank() && (task == AssistantTask.ASK || task == AssistantTask.OUTLINE)
+            val checked = if (isFree) argument else textFor(task, handed)
             val error = AssistantError.ofText(checked) ?: attempt(task, handed, argument)
             _state.update { it.copy(running = false, error = error) }
         }

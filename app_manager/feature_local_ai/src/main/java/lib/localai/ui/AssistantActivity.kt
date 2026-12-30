@@ -106,8 +106,8 @@ class AssistantActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val EXTRA_INITIAL_TASK = "lib.localai.INITIAL_TASK"
-        const val EXTRA_INITIAL_PROMPT = "lib.localai.INITIAL_PROMPT"
+        const val EXTRA_INITIAL_TASK = EditorsContract.KEY_ASSISTANT_TASK
+        const val EXTRA_INITIAL_PROMPT = EditorsContract.KEY_ASSISTANT_PROMPT
 
         /** Launches the offline AI assistant in standalone writing/chat mode without requiring an open editor. */
         fun showStandalone(context: Context, initialPrompt: String = "") {

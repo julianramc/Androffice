@@ -141,15 +141,22 @@ class Assistant(private val generator: TextGenerator, private val language: Stri
         return lines()
     }
 
-    /** The slides of a presentation about the text, for [SlideOutline]. */
-    suspend fun outline(text: String, onProgress: OnProgress): String = condensed(
-        text,
-        "You make presentations. Write in $language. Use only facts from the text.",
-        "Summarize the main points of this text in $language:\n\n",
-        "Make the slides of a presentation in $language about the text below: four to eight slides, each with a title and three to five short points. " +
-            "Write them like this:\n# Title of the presentation\n## Title of the slide\n- point\n- point\n\nText:\n",
-        onProgress
-    )
+    /** The slides of a presentation about the text, or without one about a [topic], for [SlideOutline]. */
+    suspend fun outline(text: String, topic: String = "", onProgress: OnProgress): String {
+        val shape = "four to eight slides, each with a title and three to five short points. " +
+            "Write them like this:\n# Title of the presentation\n## Title of the slide\n- point\n- point\n\n"
+        if (text.isBlank()) return generator.generate(
+            "You make presentations. Write in $language. Be clear and accurate, and don't make up figures.",
+            "Make the slides of a presentation in $language about the topic below: ${shape}Topic: ${topic.take(MAX_QUESTION_CHARS)}"
+        ) { onProgress(it, 1, 1) }
+        return condensed(
+            text,
+            "You make presentations. Write in $language. Use only facts from the text.",
+            "Summarize the main points of this text in $language:\n\n",
+            "Make the slides of a presentation in $language about the text below: ${shape}Text:\n",
+            onProgress
+        )
+    }
 
     /** A formula for what [request] describes. [cells]: what the sheet has and where the formula goes. */
     suspend fun formula(cells: String, request: String, onProgress: OnProgress): String = generator.generate(

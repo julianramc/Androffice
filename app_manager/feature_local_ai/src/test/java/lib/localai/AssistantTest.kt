@@ -165,4 +165,19 @@ class AssistantTest {
         assertEquals("Estimado equipo:", Assistant(generator, "Spanish").answer("", "Redacta un correo formal") { _, _, _ -> })
         assertTrue("Redacta un correo formal" in generator.prompts.single() && "Spanish" in generator.prompts.single())
     }
+
+    @Test
+    fun `slides about a subject, without a text`() = runTest {
+        val generator = Generator { "# Rain" }
+        assertEquals("# Rain", Assistant(generator, "Spanish").outline("", "The water cycle") { _, _, _ -> })
+        val prompt = generator.prompts.single()
+        assertTrue("The water cycle" in prompt && "Spanish" in prompt && "## " in prompt)
+    }
+
+    @Test
+    fun `slides about a text don't need a subject`() = runTest {
+        val generator = Generator { "# Rain" }
+        Assistant(generator, "Spanish").outline("Water falls.", "") { _, _, _ -> }
+        assertTrue("Water falls." in generator.prompts.single())
+    }
 }

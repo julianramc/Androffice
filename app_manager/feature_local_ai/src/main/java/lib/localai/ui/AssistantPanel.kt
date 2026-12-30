@@ -59,6 +59,7 @@ import lib.localai.R
 import lib.localai.model.AssistantError
 import lib.localai.model.Engine
 import lib.localai.model.InstalledModel
+import lib.localai.text.AssistantStart
 import lib.localai.text.AssistantTask
 import lib.localai.text.DocumentKind
 import lib.localai.text.Markdown
@@ -132,12 +133,13 @@ private fun Tasks(
     val isFreeWriting = document.isBlank() && handed.cells.isEmpty()
     val state by viewModel.state.collectAsState()
     val focus = LocalFocusManager.current
-    var question by rememberSaveable { mutableStateOf(handed.initialPrompt) }
+    val start = remember { AssistantStart.of(handed.initialTask, handed.initialPrompt, handed.tasks, isFreeWriting) }
+    var question by rememberSaveable { mutableStateOf(start.question) }
     var autoStarted by rememberSaveable { mutableStateOf(false) }
     // The task whose choices (languages, tones) are open
     var choosing by remember { mutableStateOf<AssistantTask?>(null) }
     // What is written in the field is a question, or what a formula should calculate
-    var writesFormula by rememberSaveable { mutableStateOf(document.isBlank() && handed.cells.isNotEmpty()) }
+    var writesFormula by rememberSaveable { mutableStateOf(start.writesFormula || document.isBlank() && handed.cells.isNotEmpty()) }
     val field = remember { FocusRequester() }
     // The changes of a correction that the user doesn't want, by their number
     var leftOut by remember(state.revision) { mutableStateOf(emptySet<Int>()) }
@@ -150,11 +152,9 @@ private fun Tasks(
     LaunchedEffect(model.id) {
         if (!autoStarted) {
             autoStarted = true
-            val presetTask = handed.initialTask?.let { name -> AssistantTask.entries.firstOrNull { it.name == name } }
-            when {
-                presetTask != null && presetTask in handed.tasks -> run(presetTask, handed.initialPrompt)
-                isFreeWriting && handed.initialPrompt.isNotBlank() -> run(AssistantTask.ASK, handed.initialPrompt)
-            }
+            choosing = start.choose
+            if (start.run != null) run(start.run, start.argument)
+            else if (start.writesFormula) field.requestFocus()
         }
     }
 

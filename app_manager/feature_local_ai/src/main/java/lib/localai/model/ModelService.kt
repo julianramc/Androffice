@@ -114,7 +114,7 @@ class ModelService : Service() {
         AssistantTask.QUESTIONS -> assistant.questions(document, onProgress)
         AssistantTask.TONE -> assistant.tone(document, Tone.of(argument), onProgress)
         AssistantTask.DATA -> assistant.data(document, argument.lines(), onProgress)
-        AssistantTask.OUTLINE -> assistant.outline(document, onProgress)
+        AssistantTask.OUTLINE -> assistant.outline(document, argument, onProgress)
         AssistantTask.FORMULA -> assistant.formula(document, argument, onProgress)
         AssistantTask.EXPLAIN_FORMULA -> assistant.explainFormula(document, onProgress)
     }
