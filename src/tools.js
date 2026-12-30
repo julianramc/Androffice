@@ -333,53 +333,28 @@ window["eoTools"] = (function () {
 
 		// Citations and references: fields and sources as Word has them, so that it can go on with
 		// them. The sources are kept as their XML, which the app reads and writes.
-		// sdkjs' CustomXmlContent writes text without escaping &, < and > and unescapes &amp; in getText:
-		// wrapped so both the saved .docx and getSources() stay valid XML.
-		if (AscWord.CustomXmlCreateContent && !AscWord.CustomXmlCreateContent.eoWrapped) {
-			var createXmlContent = AscWord.CustomXmlCreateContent;
-			var wrappedCreateXml = function (strXml, xml) {
-				var safeInput = typeof strXml === "string"
-					? strXml.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;")
-					: strXml;
-				var root = createXmlContent(safeInput, xml);
-				var rawBuffer = root.getBuffer;
-				root.getBuffer = function (isOnlyInner) {
-					var saved = [];
-					(function escapeNodes(node) {
-						if (node.text) {
-							saved.push([node, node.text]);
-							node.text = String(node.text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-						}
-						for (var i = 0; node.childNodes && i < node.childNodes.length; ++i)
-							escapeNodes(node.childNodes[i]);
-					})(this);
-					try {
-						return rawBuffer.call(this, isOnlyInner);
-					} finally {
-						for (var j = 0; j < saved.length; ++j)
-							saved[j][0].text = saved[j][1];
-					}
-				};
-				root.getStringFromBuffer = function (isOnlyInner) {
+		// sdkjs writes a part of XML unescaping its &amp;, which isn't XML any more, in the file either
+		function writeValid(part) {
+			if (part.content)
+				part.content.getStringFromBuffer = function (isOnlyInner) {
 					var bytes = this.getBuffer(isOnlyInner).GetData();
-					var out = "", idx = 0, len = bytes.length;
-					while (idx < len) {
-						var u0 = bytes[idx++];
-						if (!(u0 & 128)) { out += String.fromCharCode(u0); continue; }
-						var u1 = bytes[idx++] & 63;
-						if ((u0 & 224) === 192) { out += String.fromCharCode((u0 & 31) << 6 | u1); continue; }
-						var u2 = bytes[idx++] & 63;
-						u0 = (u0 & 240) === 224 ? ((u0 & 15) << 12 | u1 << 6 | u2) : ((u0 & 7) << 18 | u1 << 12 | u2 << 6 | bytes[idx++] & 63);
-						if (u0 < 65536) out += String.fromCharCode(u0);
-						else { var ch = u0 - 65536; out += String.fromCharCode(55296 | ch >> 10, 56320 | ch & 1023); }
-					}
-					return out.replace(/&quot;/g, "\"");
+					return AscCommon.UTF8ArrayToString(bytes, 0, bytes.length).replace(/&quot;/g, "\"");
 				};
-				return root;
-			};
-			wrappedCreateXml.eoWrapped = true;
-			AscWord.CustomXmlCreateContent = wrappedCreateXml;
 		}
+		var customXml = AscWord.CustomXml.prototype;
+		if (!customXml.eoValid) {
+			customXml.eoValid = true;
+			["addContent", "addContentByXMLString"].forEach(function (name) {
+				var add = customXml[name];
+				customXml[name] = function () {
+					add.apply(this, arguments);
+					writeValid(this);
+				};
+			});
+		}
+		// Those of the file are there already
+		for (var part = 0; part < logicDocument.getCustomXmlManager().getCount(); part++)
+			writeValid(logicDocument.getCustomXmlManager().getCustomXml(part));
 		var SOURCES = "http://schemas.openxmlformats.org/officeDocument/2006/bibliography";
 		function sources() { return logicDocument.getCustomXmlManager().getXmlByNamespace(SOURCES)[0]; }
 		function fieldsOf(kind) {
@@ -485,6 +460,10 @@ window["eoTools"] = (function () {
 			var anchor = { Paragraph: target, ContentPos: target.Get_ParaContentPos(false, false) };
 			target.Check_NearestPos(anchor);
 			content.Insert(anchor);
+			// The start of the field is now a copy, with a field of its own: as the action ends, sdkjs
+			// would take the end, which is still the same, away with what is left of the old one
+			if (!list.GetBeginChar().IsValid())
+				list.EndChar = null;
 			logicDocument.RemoveSelection();
 		}
 

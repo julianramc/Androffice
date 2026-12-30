@@ -589,9 +589,14 @@ function scannedLines(box) {
 	if (!page || !page.isRecognized || !content || !xfrm || xfrm.rot)
 		return null;
 	box.Recalculate();
-	var lines = { starts: [], width: 0, isLeft: true };
+	var lines = { starts: [], width: 0, isLeft: true, justified: [] };
 	content.Content.forEach(function (paragraph, index) {
-		lines.isLeft = lines.isLeft && paragraph.GetParagraphAlign() === AscCommon.align_Left;
+		// Justified ones too, as scanned pages have most, if to the left they look the same: no line is stretched
+		var isJustified = paragraph.GetParagraphAlign() === AscCommon.align_Justify;
+		if (isJustified)
+			lines.justified.push(paragraph);
+		lines.isLeft = lines.isLeft && (paragraph.GetParagraphAlign() === AscCommon.align_Left || isJustified &&
+			paragraph.Lines.slice(0, -1).every(function (line) { return line.Ranges.every(function (range) { return range.XEnd - range.X - range.W < 0.5; }); }));
 		paragraph.Lines.forEach(function (line, number) {
 			var start = paragraph.Get_StartRangePos2(number, 0), place = [index];
 			for (var depth = 0; depth <= start.GetDepth(); depth++)
@@ -619,10 +624,13 @@ function widenForTyped(box, before) {
 	var wider = Math.min(limit - xfrm.offX, width + after.width - before.width + 5);
 	if (wider <= width)
 		return;
+	function align(value) { before.justified.forEach(function (paragraph) { paragraph.SetParagraphAlign(value); }); }
 	xfrm.setExtX(wider);
+	align(AscCommon.align_Left);
 	box.SetNeedRecalc(true);
 	if (scannedLines(box).starts.join() !== before.starts.join()) {
 		xfrm.setExtX(width);
+		align(AscCommon.align_Justify);
 		box.SetNeedRecalc(true);
 	}
 }

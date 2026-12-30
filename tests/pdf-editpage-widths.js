@@ -44,6 +44,6 @@ t.run("edits a line", function () {
 	eoEngine.commitText(" 89");
 	t.noError("typing");
 	t.eq("on its line, which had no room left", lines(), before);
-	t.ok("wider", box.extX > width);
+	t.ok("wider", box.extX > width + 4);
 });
 t.done();

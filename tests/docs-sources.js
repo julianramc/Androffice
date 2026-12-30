@@ -9,16 +9,17 @@ function sourcesXml(titles) {
 }
 function reference(name) { return [{ "text": name + " (2020). " }, { "text": "The title", "italic": true }, { "text": ". Norma." }]; }
 function paragraphs() { return documentText().split("\n").map(function (line) { return line.trim(); }).filter(function (line) { return line; }); }
+function documentFields() { return Asc.editor.WordControl.m_oLogicDocument.GetAllFields(false); }
 t.run("no sources at first", function () {
 	t.eq("sources", eoEngine.getSources(), "");
 	t.eq("citations", eoEngine.getCitations(), "[]");
 });
 t.run("a citation", function () {
 	eoEngine.enterText("Coffee grows in the mountains ");
-	eoEngine.runTool("cite", "Src0", "(Paz, 2020)", "", sourcesXml(["Coffee & milk"]));
+	eoEngine.runTool("cite", "Src0", "(Paz, 2020)", "", sourcesXml(["Coffee &amp; milk"]));
 	t.noError("cited");
 	eoEngine.enterText(" and it is good ");
-	eoEngine.runTool("cite", "Src1", "(Gil, 2020, p. 7)", "7", sourcesXml(["Coffee & milk", "Water"]));
+	eoEngine.runTool("cite", "Src1", "(Gil, 2020, p. 7)", "7", sourcesXml(["Coffee &amp; milk", "Water"]));
 	eoEngine.enterText(".");
 	t.eq("the text", documentText().trim(), "Coffee grows in the mountains (Paz, 2020) and it is good (Gil, 2020, p. 7).");
 	t.eq("where", eoEngine.getCitations(), '[{"tag":"Src0","pages":""},{"tag":"Src1","pages":"7"}]');
@@ -34,6 +35,7 @@ t.run("the references", function () {
 	eoEngine.runTool("renewReferences", ["(Paz, 2020)", "(Gil, 2020, p. 7)"], [reference("Gil"), reference("Paz")], "References");
 	t.noError("a list");
 	var lines = paragraphs();
+	t.ok("the list's field has its end", documentFields().some(function (field) { return /BIBLIOGRAPHY/.test(field.GetInstructionLine()); }));
 	t.eq("a title and one for each", lines.slice(1).join("|"), "References|Gil (2020). The title. Norma.|Paz (2020). The title. Norma.");
 	// Again: where it is, with what changed
 	eoEngine.keyDown(36, false, true);

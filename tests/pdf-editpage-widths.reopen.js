@@ -13,6 +13,8 @@ function isAt(text, start) {
 t.run("where they were", function () {
 	isAt("Letras", 0);
 	isAt("ancho", 17);
-	isAt("final 89", 17);
+	// Typed at the end of its line; the file's font hasn't these letters, so they are as wide as the installed one's
+	var typed = edges("final 89");
+	t.ok("final 89 on its line: " + typed.join(" "), Math.abs(typed[0] - 182.4) < 2 && typed[1] > 225 && typed[1] < 245);
 });
 t.done();
