@@ -1,0 +1,46 @@
+# Ensayo: mide modelos con los encargos del asistente. Esta rama no se une.
+name: Medir modelos
+on:
+  push:
+    branches: [pruebas/medir-modelos]
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: gemma-4-e2b, url: 'ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/gemma-4-E2B-it-Q4_0.gguf', sha: 8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52 }
+          - { id: gemma-4-e4b, url: 'ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/gemma-4-E4B-it-Q4_0.gguf', sha: a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2 }
+          - { id: qwen3.5-4b, url: 'unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_0.gguf', sha: 298fcb5fe7a77ccc79745ae24751560c5ac56874caff4bb39b1f2055bd72b8bb }
+          - { id: lfm3-1.7b, url: 'LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf', sha: 43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452 }
+          - { id: lfm3-1.7b-pensar, modo: pensar, url: 'LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf', sha: 43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452 }
+          - { id: granite-4.2-3b, url: 'ibm-granite/granite-4.2-3b-GGUF/resolve/c40945d71cd90f249a56985e8155551a9188dc30/granite-4.2-3b-Q4_0.gguf', sha: d34a4a7c0b230d3f544eca502beb7e04efc3a0ebd59e2f2df50058f23cc20711 }
+          - { id: granite-4.2-3b-pensar, modo: pensar, url: 'ibm-granite/granite-4.2-3b-GGUF/resolve/c40945d71cd90f249a56985e8155551a9188dc30/granite-4.2-3b-Q4_0.gguf', sha: d34a4a7c0b230d3f544eca502beb7e04efc3a0ebd59e2f2df50058f23cc20711 }
+          - { id: ministral-3-3b, url: 'mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf', sha: 9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8 }
+          - { id: k2-horizon-3.7b, url: 'IFM/K2-Horizon-3.7B-GGUF/resolve/74c97de35ddd0fbbd6f32dbfd8b39b18cf69e04b/K2-Horizon-4B-Q4_K_M.gguf', sha: 07773aed93890d4f5d08b421430000d5c8d73cefc74fbdc32e67d820f23207b2 }
+          - { id: minicpm5-2b, url: 'openbmb/MiniCPM5-2B-GGUF/resolve/8ad02b786ab81e33d465e1c80562640c55ab2877/MiniCPM5-2B-Q4_K_M.gguf', sha: ec2d5801640099e97d8d7e8003ad4d81f336e757811f03a26173dddf386602fd }
+          - { id: nemotron-3.5-bolt-e4b, url: 'bartowski/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF/resolve/7a243bc11b80212594a71d2ecddde5798a43e265/NVIDIA-Nemotron-3.5-Bolt-E4B-Q4_0.gguf', sha: 576045a32183bd9945ecf4b7b007592da8eaa9f277beb7de566101571b1b6628 }
+    name: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: modelo-compartido-app, path: app, submodules: false }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir motor k
+          curl -fsSL --retry 4 -o m.gguf "https://huggingface.co/${{ matrix.url }}" & b=$!
+          gh release download b13689 -R ggml-org/llama.cpp -p "llama-b13689-bin-ubuntu-arm64.tar.gz" -O - | tar -xz -C motor
+          curl -fsSL --retry 4 -o k/k.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip && unzip -q k/k.zip -d k
+          k/kotlinc/bin/kotlinc -nowarn stub/org/json/J.kt Main.kt app/app_manager/feature_local_ai/src/main/java/lib/localai/text/*.kt -include-runtime -d banca.jar
+          wait $b; echo "${{ matrix.sha }}  m.gguf" | sha256sum -c -
+          python3 correr.py "${{ matrix.id }}" m.gguf "$(find "$PWD/motor" -name llama-server -type f | head -1)" banca.jar salida ${{ matrix.modo }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'salida-${{ matrix.id }}', path: salida, retention-days: 60 }
+      # El artefacto no se puede bajar desde todas partes: queda también en el registro.
+      - if: always()
+        run: gzip -c salida/*.json | base64 -w 4000 | sed 's/^/@@/'
