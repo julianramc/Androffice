@@ -15,6 +15,7 @@ jobs:
         with: { distribution: temurin, java-version: 17, cache: gradle }
       - working-directory: app_manager
         run: |
+          set +e
           ./gradlew --no-daemon -q --continue :feature_local_ai:testDebugUnitTest :feature_local_ai:lintDebug > log.txt 2>&1; code=$?
           grep -vE '^w: |^$' log.txt | tail -120
           grep -hA3 'Error:' feature_local_ai/build/reports/lint-results-debug.txt | head -60 || true
