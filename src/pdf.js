@@ -2902,7 +2902,8 @@ function pdfEngine(api) {
 		loadText(page);
 		// As sdkjs reads it for the selection: each line from (x, y) in the direction (dx, dy), in mm
 		var stream = viewer.file.getPageTextStream(page), scale = file.Dpi / 25.4;
-		while (stream && stream.pos < stream.size) {
+		// Drawings of maps and the like have tens of thousands, which would hold up the app: a page to read hasn't
+		while (stream && stream.pos < stream.size && blocks.length < 1000) {
 			var x = stream.GetDouble(), y = stream.GetDouble(), isTurned = stream.GetChar();
 			var dx = isTurned ? stream.GetDouble() : 1, dy = isTurned ? stream.GetDouble() : 0;
 			var ascent = stream.GetDouble(), descent = stream.GetDouble(), width = stream.GetDouble(), text = "", points = [];
