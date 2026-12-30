@@ -22,6 +22,12 @@ class QuickToolsTest {
         )
     }
 
+    // A phone shows few of them beside the side tools' tabs
+    @Test
+    fun `nothing of a document is put before bold, italic and underline`() {
+        assertEquals(emptyList<RibbonTool>(), QuickTools.of(RibbonKind.DOCUMENT, dictates = true, assists = true).first)
+    }
+
     @Test
     fun `sheets have formats of numbers, cells and formulas`() {
         assertTrue(

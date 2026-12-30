@@ -15,8 +15,10 @@ data class QuickTools(val first: List<RibbonTool>, val after: List<RibbonTool>) 
             fun List<RibbonTool>.possible() = filter { (it != RibbonTool.DICTATE || dictates) && (it != RibbonTool.ASSIST || assists) }
             return when (kind) {
                 RibbonKind.DOCUMENT -> QuickTools(
-                    listOf(RibbonTool.HEADING_1, RibbonTool.HEADING_2, RibbonTool.NORMAL),
+                    // Bold stays as near as it was
+                    emptyList(),
                     listOf(
+                        RibbonTool.HEADING_1, RibbonTool.HEADING_2, RibbonTool.NORMAL,
                         RibbonTool.BULLETS, RibbonTool.NUMBERS, RibbonTool.TEXT_COLOR, RibbonTool.HIGHLIGHT,
                         RibbonTool.INDENT_LESS, RibbonTool.INDENT_MORE, RibbonTool.DICTATE, RibbonTool.ASSIST
                     )

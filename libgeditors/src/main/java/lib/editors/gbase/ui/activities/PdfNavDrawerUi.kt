@@ -104,7 +104,7 @@ internal class PdfNavDrawerUi(
             gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dp(16), dp(6), dp(4), dp(2))
             addView(TextView(activity).apply {
-                setText(Resources.string.editors_pdf_nav_panel)
+                setText(Resources.string.editors_doc_navigation)
                 textSize = 16f
                 setTypeface(typeface, Typeface.BOLD)
                 maxLines = 1
