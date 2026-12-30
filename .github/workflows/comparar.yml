@@ -1,0 +1,26 @@
+# Temporary: compares the models with the assistant's own prompts; this branch isn't merged
+name: Comparar modelos
+on:
+  push:
+    branches: [pruebas/modelo-comparar]
+permissions:
+  contents: read
+jobs:
+  comparar:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        url:
+          - ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/gemma-4-E4B-it-Q4_0.gguf
+          - ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/gemma-4-E2B-it-Q4_0.gguf
+          - Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q8_0.gguf
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL --retry 4 -o m.gguf "https://huggingface.co/${{ matrix.url }}" &
+          git clone -q --depth 1 -b b13689 https://github.com/ggml-org/llama.cpp
+          cmake -S llama.cpp -B b -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_OPENSSL=OFF > /dev/null
+          cmake --build b --target llama-server -j4 > build.log 2>&1 || tail -40 build.log
+          wait; echo "${{ matrix.url }}"; python3 comparar.py m.gguf b/bin/llama-server
