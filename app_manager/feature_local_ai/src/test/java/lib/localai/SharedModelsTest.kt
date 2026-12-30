@@ -42,6 +42,16 @@ class SharedModelsTest {
     }
 
     @Test
+    fun `A file is found from where any process sees it`() {
+        assertEquals("Download/a b.gguf", SharedModels.pathInStorage("/storage/emulated/0/Download/a b.gguf"))
+        assertEquals("Download/a.gguf", SharedModels.pathInStorage("/mnt/user/0/emulated/0/Download/a.gguf"))
+        assertEquals("a.gguf", SharedModels.pathInStorage("/data/media/0/a.gguf"))
+        assertNull(SharedModels.pathInStorage("/storage/1A2B-3C4D/a.gguf"))
+        assertNull(SharedModels.pathInStorage("/storage/emulated/0/Android/data/other.app/files/a.gguf"))
+        assertNull(SharedModels.pathInStorage("pipe:[123]"))
+    }
+
+    @Test
     fun `Only a whole model takes its place, and none takes another's`() {
         val target = File(shared, "a.gguf")
         val sum = SharedModels.sum("GGUF1".byteInputStream())

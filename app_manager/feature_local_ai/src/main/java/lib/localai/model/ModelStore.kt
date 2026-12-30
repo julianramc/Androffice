@@ -241,7 +241,7 @@ internal class ModelStore(context: Context) {
         if (!hasEngine) return ImportResult.NOT_A_MODEL
         val folder = SharedModels.folder() ?: ownFolder.apply { mkdirs() }
         val target = File(folder, SharedModels.fileName(name))
-        val picked = SharedModels.fileOf(uri)
+        val picked = SharedModels.fileOf(context, uri)
         try {
             if (target.exists() && size != null && target.length() != size) return ImportResult.OTHER_THERE
             val isMoved = target.exists() || picked != null && folder != ownFolder && SharedModels.isModel(picked) && picked.renameTo(target)

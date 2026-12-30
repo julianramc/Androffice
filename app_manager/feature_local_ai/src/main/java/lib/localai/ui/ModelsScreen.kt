@@ -80,7 +80,7 @@ internal fun ModelsScreen(viewModel: ModelsViewModel, onImport: () -> Unit, onAl
         // Those that only this app uses are for phones with less memory, unless they are there already
         val offered = remember(memory.gigabytes, installed) {
             AiModel.entries.reversed().filter { model ->
-                if (model.isShared) viewModel.store.hasEngine
+                if (model.isShared) viewModel.store.hasEngine && memory.fit(model.memoryGb, model.size) != PhoneMemory.Fit.TOO_LARGE
                 else !viewModel.store.hasEngine || memory.gigabytes < AiModel.GEMMA_E2B.memoryGb || installed.any { it.offered == model }
             }
         }
