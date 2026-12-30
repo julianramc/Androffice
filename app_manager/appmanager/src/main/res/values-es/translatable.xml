@@ -1086,7 +1086,7 @@
     <string name="workspace_create_slide">Nueva presentación</string>
     <string name="workspace_create_voice">Nota dictada por voz</string>
     <string name="workspace_right_title">Copiloto Inteligente</string>
-    <string name="workspace_right_badge_ready">IA 100 % en tu dispositivo · %1$s</string>
+    <string name="workspace_right_badge_ready">IA 100 %% en tu dispositivo · %1$s</string>
     <string name="workspace_right_badge_setup">IA 100 % local · Toca para descargar modelo</string>
     <string name="workspace_right_models_btn">Modelos IA y GPU</string>
     <string name="workspace_right_stats_title">Resumen de tu actividad</string>

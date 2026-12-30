@@ -1294,7 +1294,7 @@ In online mode, use real-time co-editing features of Euro-Office to work on docu
     <string name="workspace_create_slide">New presentation</string>
     <string name="workspace_create_voice">Dictated voice note</string>
     <string name="workspace_right_title">Smart Copilot</string>
-    <string name="workspace_right_badge_ready">100% Offline AI · %1$s</string>
+    <string name="workspace_right_badge_ready">100%% Offline AI · %1$s</string>
     <string name="workspace_right_badge_setup">100% Offline AI · Tap to set up model</string>
     <string name="workspace_right_models_btn">AI Models &amp; GPU</string>
     <string name="workspace_right_stats_title">Your Recent Workspace</string>
