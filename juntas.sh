@@ -7,7 +7,8 @@ FAILED=0
 . ./lib.sh
 ok() { echo "✓ $*"; }
 exige() { if [ "$1" = "$2" ]; then ok "$3"; else fail "$3 (hay «$1», se esperaba «$2»)"; fi; }
-motores() { adb shell "ps -A -o UID,PID,ARGS" | grep libllama-server | grep -v grep; }
+motores() { adb shell 'for p in $(pgrep -f libllama-server.so); do [ "$(readlink /proc/$p/exe | grep -c libllama-server)" = 1 ] && echo "$(stat -c %u /proc/$p) $p $(readlink /proc/$p/exe)"; done' | tr -d '\r'; }
+crudo() { echo "  motores: $(motores | tr '\n' ';') apps: $(de co.electria.app) $(de $PACKAGE)"; adb shell "ps -A -o UID,PID,ARGS" | grep -E 'llama' | cut -c1-160; }
 de() { adb shell "stat -c %u /data/data/$1" | tr -d '\r'; }
 quien() { motores | awk '{print $1}' | sort | tr '\n' ' ' | sed "s/$(de co.electria.app)/ElectrIA/; s/$(de $PACKAGE)/Androffice/; s/ $//"; }
 adb root > /dev/null; sleep 3; adb wait-for-device
@@ -32,20 +33,20 @@ exige "$(adb shell sha256sum /sdcard/ModelosIA/$E2B | cut -c1-64)" 8e30dff3ac4c8
 echo "== ElectrIA lo encuentra sin bajar nada"
 N=1 node electria.mjs estado | grep -o '"modelos":\[[^]]*\]'
 N=2 node electria.mjs preguntar 'corriente de una carga de 3500 W a 240 V monofásica' | tee r; grep -q 16,2 r && ok "responde" || fail "ElectrIA no respondió"
-exige "$(quien)" ElectrIA "su motor es el único encendido"
+crudo; exige "$(quien)" ElectrIA "su motor es el único encendido"
 
 echo "== Androffice con el mismo archivo"
 mkdir -p docs; open_document "$PWD/sample.docx"
 tap_desc "File"; sleep 2; tap_text "AI assistant"; wait_for 'text="Model: Gemma 4 E2B"' 60
 tap_text "Summarize"; wait_for 'on the processor' 420; shot androffice-resumen
 screen | grep -oE 'text="(Done|On)[^"]*processor[^"]*"'
-exige "$(quien)" Androffice "ElectrIA soltó la memoria, y solo queda el motor de Androffice"
+crudo; exige "$(quien)" Androffice "ElectrIA soltó la memoria, y solo queda el motor de Androffice"
 adb shell "cat /proc/$(motores | awk '{print $2}')/maps" | grep -m1 gguf
 adb shell cat /proc/meminfo | head -3
 
 echo "== De vuelta en ElectrIA"
 N=3 node electria.mjs preguntar 'corriente de una carga de 1500 W a 120 V monofásica' | tee r; grep -qE '13,8|13,9' r && ok "responde" || fail "ElectrIA no respondió"
-exige "$(quien)" ElectrIA "Androffice soltó la memoria"
+crudo; exige "$(quien)" ElectrIA "Androffice soltó la memoria"
 
 echo "== Las dos a la vez: Androffice resume y ElectrIA pregunta"
 adb shell am start --activity-reorder-to-front -n $PACKAGE/lib.localai.ui.AssistantActivity > /dev/null 2>&1; sleep 1
@@ -56,7 +57,7 @@ sleep 3; shot androffice-vuelta
 if [ -n "$(center 'text="Summarize"')" ]; then
   tap_text "Summarize"; sleep 6; echo "encendido: $(quien)"
   N=4 node electria.mjs preguntar 'corriente de una carga de 2000 W a 120 V monofásica' | tee r; grep -qE '18,5' r && ok "ElectrIA esperó a que Androffice terminara y respondió" || fail "ElectrIA no respondió"
-  exige "$(quien)" ElectrIA "y otra vez hay un solo motor"
+  crudo; exige "$(quien)" ElectrIA "y otra vez hay un solo motor"
 else echo "(no se pudo volver al asistente con adb; esta parte no se probó)"; fi
 
 crashed && { fail "Androffice se cerró"; crash_trace; }
