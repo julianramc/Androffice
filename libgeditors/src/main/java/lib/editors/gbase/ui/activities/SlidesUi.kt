@@ -68,6 +68,9 @@ internal class SlidesUi(
     private var slides: List<SlideInfo> = emptyList()
     private var currentSlide = 0
 
+    /** The slides' width by their height. */
+    val aspect get() = slideAspect()
+
     /** The slide shown, from 0. */
     val current get() = currentSlide
     private val thumbnails = LinearLayout(context).apply {

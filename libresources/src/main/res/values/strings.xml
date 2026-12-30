@@ -2169,5 +2169,47 @@
     <string name="editors_sources_cite_pages_hint">Cited page(s), optional (e.g. 42)</string>
     <string name="editors_sources_heading">References</string>
     <string name="editors_sources_empty">No sources yet. Add your first reference to cite it.</string>
+    <!-- Phones: the ribbon, quick tools, navigation and the AI at one touch -->
+    <string name="editors_quick_heading">H%1$d</string>
+    <string name="editors_quick_ai">Quick AI</string>
+    <string name="editors_quick_freeze_row">Freeze the first row</string>
+    <string name="editors_quick_duplicate_slide">Duplicate the slide</string>
+    <string name="editors_ribbon_open">All tools in tabs</string>
+    <string name="editors_ribbon_fold">Fold the tools</string>
+    <string name="editors_ai_improve">Correct</string>
+    <string name="editors_ai_tone">Change tone</string>
+    <string name="editors_ai_summarize">Summarize</string>
+    <string name="editors_ai_to_slides">Make a presentation of it</string>
+    <string name="editors_ai_formula">Create a formula with AI</string>
+    <string name="editors_ai_insights">Analyze with AI</string>
+    <string name="editors_ai_new_slides">Create slides with AI</string>
+    <string name="editors_ai_questions">Questions from the audience</string>
+    <string name="editors_nav_chapters">Chapters</string>
+    <string name="editors_nav_chapters_none">Headings of the text show here. Give a line the style Heading 1.</string>
+    <string name="editors_nav_fold_all">Fold all</string>
+    <string name="editors_nav_unfold_all">Unfold all</string>
+    <string name="editors_nav_bookmarks_none">No bookmarks yet. Name the place where the cursor is.</string>
+    <string name="editors_nav_minutes">Minutes</string>
+    <string name="editors_nav_minutes_of">Reading time: %1$d min</string>
+    <string name="editors_nav_sheets">Sheets</string>
+    <string name="editors_nav_sheet_hidden">Hidden. Tap to show it</string>
+    <string name="editors_nav_sheet_hidden_only">Hidden</string>
+    <string name="editors_nav_sheet_menu">Options of %1$s</string>
+    <string name="editors_nav_names">Ranges</string>
+    <string name="editors_nav_names_none">No named ranges or tables yet. Select cells and name them.</string>
+    <string name="editors_nav_range">Selected range: %1$s</string>
+    <string name="editors_nav_range_none">Select several cells to see what they add up to.</string>
+    <string name="editors_nav_numbers">Numbers</string>
+    <string name="editors_nav_slides_ai">With AI</string>
+    <string name="editors_nav_slide_delete_ask">Delete slide %1$d?</string>
+    <string name="editors_nav_slide_up">Move up</string>
+    <string name="editors_nav_slide_down">Move down</string>
+    <string name="editors_nav_notes_hint">What you will say on this slide</string>
+    <string name="editors_nav_notes_save">Save the notes</string>
+    <string name="editors_nav_notes_saved">Notes saved</string>
+    <string name="editors_nav_outline_hint">A subject, a text, or an outline:\nTitle of a slide\n- a point\n- another point</string>
+    <string name="editors_nav_outline_about">Write a subject and the AI makes the slides. An outline becomes slides just as you wrote it, without AI.</string>
+    <string name="editors_nav_outline_make">Make slides of this outline</string>
+    <string name="editors_nav_outline_empty">Write a subject or an outline first.</string>
     <!-- End of side tools -->
 </resources>

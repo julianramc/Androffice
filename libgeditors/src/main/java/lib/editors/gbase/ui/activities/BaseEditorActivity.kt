@@ -89,6 +89,7 @@ import lib.editors.base.engine.SpellService
 import lib.editors.base.engine.DocumentResult
 import lib.editors.base.engine.FormField
 import lib.editors.base.engine.NOT_FORGOTTEN
+import lib.editors.base.engine.OutlineItem
 import lib.editors.base.engine.PageEditProblem
 import lib.editors.base.engine.PageSize
 import lib.editors.base.engine.PdfImage
@@ -119,6 +120,8 @@ import lib.editors.gbase.keyboard.writes
 import lib.editors.gbase.menu.MenuPlace
 import lib.editors.gbase.menu.cellMenu
 import lib.editors.gbase.menu.textMenu
+import lib.editors.gbase.nav.isTopic
+import lib.editors.gbase.nav.sheetRows
 import lib.editors.gbase.page.PageEditReport
 import lib.editors.gbase.page.PageEditStep
 import lib.editors.gbase.page.PageLook
@@ -128,6 +131,7 @@ import lib.editors.gbase.pdf.PdfMarkupController
 import lib.editors.gbase.pdf.PdfStampPlanner
 import lib.editors.gbase.pdf.PdfToolAction
 import lib.editors.gbase.pdf.StampPosition
+import lib.editors.gbase.reader.AssistantAction
 import lib.editors.gbase.reader.AssistantText
 import lib.editors.gbase.reader.SheetContext
 import lib.editors.gbase.reader.OcrSource
@@ -139,6 +143,7 @@ import lib.editors.gbase.sidebar.SideTab
 import lib.editors.gbase.sidebar.sideTabs
 import lib.editors.gbase.sidebar.usable
 import lib.editors.gbase.theme.EditorAccent
+import lib.editors.gbase.toolbar.QuickTools
 import lib.editors.gbase.ui.clipboard.EditorClipboard
 import lib.editors.gbase.ui.speech.DocumentSpeech
 import lib.editors.gbase.ui.speech.PagesSpeech
@@ -153,10 +158,12 @@ import lib.editors.gbase.ui.views.DocumentView
 import lib.editors.gbase.ui.views.EditorColumn
 import lib.editors.gbase.ui.views.SheetView
 import lib.editors.gbase.ui.views.TopButtons
+import lib.editors.gbase.ui.views.cellReference
 import lib.editors.gbase.toolbar.toolContext
 import lib.editors.gbase.ribbon.Ribbon
 import lib.editors.gbase.ribbon.RibbonFormat
 import lib.editors.gbase.ribbon.RibbonKind
+import lib.editors.gbase.ribbon.RibbonPlace
 import lib.editors.gbase.ribbon.RibbonTab
 import lib.editors.gbase.ribbon.RibbonTool
 import lib.editors.gbase.wait.EngineWait
@@ -244,6 +251,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     private var pdfFormDesign = false
     private var pdfActiveModeBar: PdfActiveModeBar? = null
     private var pdfNavDrawer: PdfNavDrawerUi? = null
+    // The other documents' (setUpNavigation)
+    private var navDrawer: NavDrawer<*>? = null
     private var pdfPages: List<PageSize> = emptyList()
     private val sourcesUi by lazy {
         SourcesUi(this, lifecycleScope, { document }) { command -> edit(command = command) }
@@ -479,7 +488,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             documentView = findViewById(R.id.documentView)
             documentView.addOnLayoutChangeListener(mobileViewResize)
             documentView.pageColors = PageColors.from(viewPreferences.getString(PAGE_COLORS, null))
-            documentView.pill = SelectionPill(documentView, ::highlightColors, ::highlight, ::pillActions)
+            documentView.pill = SelectionPill(documentView, ::highlightColors, ::highlight, ::pillActions, ::pillAssists)
             reading = ReadingUi(this, lifecycleScope, documentView, ::isReading, ::chapters) { part -> sideTools?.onBars(part) }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -487,7 +496,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 this,
                 closes = {
                     searchBar?.isShown != true && inkUi?.isShown != true && sideTools?.isOpen != true &&
-                        pdfNavDrawer?.isOpen != true && !pdfMarkupController.isActive
+                        pdfNavDrawer?.isOpen != true && navDrawer?.isOpen != true && !pdfMarkupController.isActive
                 },
                 onBack = ::onBack
             )
@@ -592,7 +601,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // The bars stay while they are needed, and for screen readers
     private fun isReading() = !editing && (document != null || drawingDocument != null) && searchBar?.isShown != true &&
-        pageStrip?.isVisible != true && !linkBar.isVisible && sideTools?.isOpen != true && pdfNavDrawer?.isOpen != true && !readsScreen()
+        pageStrip?.isVisible != true && !linkBar.isVisible && sideTools?.isOpen != true && pdfNavDrawer?.isOpen != true && navDrawer?.isOpen != true && !readsScreen()
 
     private fun readsScreen() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
 
@@ -637,6 +646,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         SelectionPill.Action(Resources.drawable.ic_editor_link, Resources.string.editors_link_insert) { editingTools.showLink() }
             .takeIf { editing && !isPdfEditor && !fillsForms() }
     )
+
+    private fun pillAssists(): List<SelectionPill.Action> =
+        if (assistantIntent == null || document == null || isPdfEditor || extension == "pdf") emptyList()
+        else AssistantAction.ofSelection(editing && !fillsForms()).map { action -> SelectionPill.Action(action.icon, action.label) { showAssistant(action) } }
 
     private fun showViewer(uri: Uri) {
         setUpViewer()
@@ -730,7 +743,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 override fun cut() = this@BaseEditorActivity.copy(cut = true)
                 override fun copy() = this@BaseEditorActivity.copy(cut = false)
                 override fun paste() = editListener.onPaste()
-            }, showFormat = ::showFormat, showFilter = { dataUi.showFilter() }, data = sheetData, panels = panels, stats = CellStatsUi(this, lifecycleScope, { document }, canEdit = { editing }) { command -> edit(command = command) })
+            }, showFormat = ::showFormat, showFilter = { dataUi.showFilter() }, data = sheetData, panels = panels, stats = CellStatsUi(this, lifecycleScope, { document }, canEdit = { editing }, analyze = { analyzing }) { command -> edit(command = command) })
             sheetView.requestFocus()
         } else {
             documentView.setPages(pages, ::renderTile, lifecycleScope)
@@ -804,6 +817,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             override fun close() = edit { endFind() }
         })
         applyState(state)
+        setUpNavigation()
         if (isPdfEditor) showPdfTools(opened, pages)
         // PDF forms (in the document editor): their pages as other PDFs'
         else if (extension == "pdf") showPageTools(opened, pages)
@@ -944,6 +958,10 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolEdit).isVisible = false
         showToolbar(editable = true)
         if (isSpreadsheet) spreadsheetUi?.enableEditing() else documentView.readOnly = false
+        if (isSpreadsheet && assistantIntent != null) findViewById<View>(R.id.cellAssistant).run {
+            isVisible = true
+            setOnClickListener { startFormula() }
+        }
         slidesUi?.editable = true
         if (editorsType == EditorsType.DOCS && !fillsForms()) {
             val ui = DocumentUi(
@@ -1382,6 +1400,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         when {
             sideTools?.back() == true -> Unit
             pdfNavDrawer?.back() == true -> Unit
+            navDrawer?.back() == true -> Unit
             pdfMarkupController.clear() -> {
                 updatePdfTools()
                 updateSideTools()
@@ -1805,9 +1824,16 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         state.sheet?.let {
             cellFormatPanel.update(it.cellFormat.copy(bold = toolbar.bold, italic = toolbar.italic, underline = toolbar.underline, alignment = toolbar.alignment), drawingSelected)
         }
-        ribbon?.update(state.sheet?.let { sheet ->
-            RibbonFormat.of(sheet.cellFormat.copy(bold = toolbar.bold, italic = toolbar.italic, underline = toolbar.underline, alignment = toolbar.alignment))
-        } ?: RibbonFormat.of(textFormat))
+        ribbonFormat = state.sheet?.let { sheet ->
+            RibbonFormat.of(
+                sheet.cellFormat.copy(bold = toolbar.bold, italic = toolbar.italic, underline = toolbar.underline, alignment = toolbar.alignment),
+                sheet.frozenCol, sheet.frozenRow
+            )
+        } ?: RibbonFormat.of(textFormat)
+        ribbon?.update(ribbonFormat)
+        quickTools?.update(ribbonFormat)
+        navDrawer?.refresh()
+        if (state.layoutChanged || state.dirtyPages.isNotEmpty()) slideNav?.redraw(if (state.layoutChanged) null else state.dirtyPages)
         searchBar?.update(state.search)
         slidesUi?.update(state)
         if (rulerCreated) rulerUi.update()
@@ -2360,14 +2386,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         bindTool(R.id.toolRedo) { redo() }
         // Slides are added and deleted at the slides (the button at their end, a slide's menu)
         findViewById<View>(R.id.toolInsert).setOnClickListener { drawingUi.showInsertMenu(it) }
-        documentUi?.let { ui ->
-            // PDF forms keep their contents (showPageTools)
-            val navigation = findViewById<View>(R.id.toolNavigation)
-            if (!navigation.isVisible) {
-                navigation.isVisible = true
-                navigation.setOnClickListener { ui.showNavigation() }
-            }
-        }
+        if (!isPdfEditor && !fillsForms()) addQuickTools()
         // The table at the cursor: adding and deleting rows from the text's menu too
         if (!isSpreadsheet) documentView.tableActions = listOf(
             getString(Resources.string.editors_doc_row_below) to { edit { tableAction("rowBelow") } },
@@ -2451,7 +2470,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             override val find get() = if (searchBar == null) null else ({ showSearch(); Unit })
             override val readAloud get() = if (canReadAloud) ({ this@BaseEditorActivity.readAloud.start() }) else null
             override val pageColors get() = if (isSpreadsheet) null else ::choosePageColors
-            override val assistant get() = if (assistantIntent == null) null else ::showAssistant
+            override val assistant get() = if (assistantIntent == null) null else ({ showAssistant() })
         }
         ToolbarUi(this, host) { command -> edit(command = command) }
     }
@@ -2467,20 +2486,215 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // Which of the two shows; again after another width, and when editing or the pens start or end
     private fun adaptToolbar() {
         val toolbar = findViewById<View?>(R.id.editorToolbar) ?: return
-        val wide = editing && !isPdfEditor && !fillsForms() && document != null && Ribbon.fits(resources.configuration.screenWidthDp, resources.configuration.screenHeightDp)
-        if (wide && ribbon == null) ribbon = createRibbon().also { ribbon ->
-            val topBar = findViewById<ViewGroup>(R.id.editorTopBar)
-            topBar.addView(ribbon.tabs, topBar.indexOfChild(findViewById(R.id.editorTopButtons)))
-            val root = findViewById<ViewGroup>(R.id.editorRoot)
-            root.addView(ribbon.tools, root.indexOfChild(topBar) + 1)
+        val hasRibbon = editing && !isPdfEditor && !fillsForms() && document != null
+        val isBusy = inkUi?.isShown == true || redactUi?.isShown == true
+        val wanted = if (!hasRibbon) RibbonPlace.NONE
+        else Ribbon.place(resources.configuration.screenWidthDp, resources.configuration.screenHeightDp, wanted = phoneRibbon)
+        val isWide = wanted == RibbonPlace.TOP
+        // The pens' bar takes the place at the bottom
+        val place = if (isBusy && !isWide) RibbonPlace.NONE else wanted
+        if (place != RibbonPlace.NONE && ribbon == null) ribbon = createRibbon()
+        ribbon?.place = place
+        findViewById<View>(R.id.toolRibbon).run {
+            isVisible = hasRibbon && !isWide
+            if (isVisible && !hasOnClickListeners()) setOnClickListener { phoneRibbon = true }
         }
-        val ribbon = ribbon
-        if (ribbon != null && ribbon.isShown != wide) ribbon.isShown = wide
-        if (editing) toolbar.isVisible = !wide && inkUi?.isShown != true && redactUi?.isShown != true
+        if (editing) toolbar.isVisible = place == RibbonPlace.NONE && !isBusy
         pdfActiveModeBar?.update(isPdfEditor && inkUi?.isShown != true && redactUi?.isShown != true, editing, pdfFormDesign)
         adaptRuler()
         updateSideTools()
     }
+
+    // On phones: open in the place of the toolbar at the bottom, as it was left
+    private var phoneRibbon: Boolean
+        get() = viewPreferences.getBoolean(PHONE_RIBBON, false)
+        set(value) {
+            viewPreferences.edit().putBoolean(PHONE_RIBBON, value).apply()
+            adaptToolbar()
+        }
+
+    // The tools of this kind of document in the toolbar at the bottom
+    private var quickTools: QuickToolsUi? = null
+    // What is on at the cursor, as both show it
+    private var ribbonFormat = RibbonFormat()
+
+    private fun addQuickTools() {
+        if (quickTools != null) return
+        val dictates = canDictate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Dictation.isAvailable(this)
+        quickTools = QuickToolsUi(this, ribbonKind, colorPicker, ribbonHost, QuickTools.of(ribbonKind, dictates, assists = assistantIntent != null), toolHost::edit).also {
+            toolbarUi.addText(it.views)
+            it.update(ribbonFormat)
+        }
+    }
+
+    private fun runQuickTool(tool: RibbonTool, anchor: View) {
+        when (tool) {
+            RibbonTool.DICTATE -> dictate()
+            RibbonTool.ASSIST -> showAssistantMenu(anchor)
+            RibbonTool.FUNCTIONS -> spreadsheetUi?.showFunctions()
+            RibbonTool.NEW_SLIDE -> slidesUi?.chooseLayout(forNewSlide = true)
+            RibbonTool.SLIDE_LAYOUT -> slidesUi?.chooseLayout(forNewSlide = false)
+            RibbonTool.TEXT_BOX -> drawingUi.insertTextBox?.invoke()
+            RibbonTool.SHAPE -> drawingUi.chooseShape { preset -> insertShape(preset) }
+            RibbonTool.NOTES -> navDrawer?.open(SlideNavDrawerUi.NOTES)
+            RibbonTool.TRANSITION -> slidesUi?.chooseTransition()
+            RibbonTool.SHOW -> slidesUi?.startSlideshow()
+            else -> Unit
+        }
+    }
+
+    // What the AI does with this kind of document, one touch each
+    private fun showAssistantMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            for (action in AssistantAction.of(ribbonKind, editing)) menu.item(getString(action.label), action.icon) {
+                if (action == AssistantAction.NEW_SLIDES) navDrawer?.open(SlideNavDrawerUi.NEW) else showAssistant(action)
+            }
+            menu.item(getString(Resources.string.editors_assistant), Resources.drawable.ic_editor_assistant) { showAssistant() }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setForceShowIcon(true)
+        }.show()
+    }
+
+    // ---------------------------------------------------------------------------------
+    // The drawer at the start side, by the kind of document (PDFs have their own, showPageTools)
+
+    private val slideNav get() = navDrawer as? SlideNavDrawerUi
+
+    private fun setUpNavigation() {
+        if (isPdfEditor || extension == "pdf" || fillsForms() || navDrawer != null) return
+        val drawer = when (ribbonKind) {
+            RibbonKind.DOCUMENT -> DocNavDrawerUi(this, lifecycleScope, docNavHost)
+            RibbonKind.SHEET -> SheetNavDrawerUi(this, lifecycleScope, sheetNavHost)
+            RibbonKind.SLIDES -> SlideNavDrawerUi(this, lifecycleScope, slideNavHost)
+        }
+        navDrawer = drawer
+        findViewById<View>(R.id.toolNavigation).run {
+            isVisible = true
+            setOnClickListener {
+                sideTools?.back()
+                panels.dismiss()
+                drawer.toggle()
+                reading?.update()
+            }
+        }
+    }
+
+    private suspend fun <T> ask(query: EditorDocument.() -> T): T? {
+        val document = document ?: return null
+        return withContext(EditorEngine.dispatcher) { runCatching { document.query() }.getOrNull() }
+    }
+
+    private val docNavHost = object : DocNavDrawerUi.Host {
+        override suspend fun contents(): DocNavDrawerUi.Contents? {
+            val page = documentView.visiblePage()
+            val comments = documentComments
+            val isEditing = editing
+            return ask { DocNavDrawerUi.Contents(outline(), runCatching { statistics() }.getOrNull(), bookmarks(), comments, page, isEditing) }
+        }
+        override fun goTo(chapter: OutlineItem) {
+            if (!editing && chapter.page >= 0) documentView.goToPage(chapter.page, chapter.yMm) else edit { gotoOutline(chapter.index) }
+        }
+        override fun askPage() = askPage(documentView.pageCount)
+        override fun goToBookmark(name: String) = edit { gotoBookmark(name) }
+        override fun deleteBookmark(name: String) = edit { removeBookmark(name) }
+        override fun addBookmark() {
+            documentUi?.showBookmarks()
+        }
+        override fun showComment(comment: Comment) {
+            if (comment.page >= 0) documentView.reveal(comment.page, comment.y)
+            commentsUi?.showThread(comment.id)
+        }
+    }
+
+    private val sheetNavHost = object : SheetNavDrawerUi.Host {
+        private val dialogs by lazy { ToolDialogs(this@BaseEditorActivity, toolHost) }
+
+        override suspend fun contents(): SheetNavDrawerUi.Contents? {
+            val sheet = currentSheet ?: return null
+            val isEditing = editing
+            val selected = if (sheet.isSingleCell) sheet.name else "${cellReference(sheet.c1, sheet.r1)}:${cellReference(sheet.c2, sheet.r2)}"
+            return ask {
+                SheetNavDrawerUi.Contents(
+                    sheetRows(sheet.sheets, sheet.active), cellNames(), toolStates().isOn("showFormulas"), selected,
+                    if (sheet.isSingleCell) null else selectionStats(), isEditing
+                )
+            }
+        }
+        override fun goToSheet(index: Int) {
+            spreadsheetUi?.goToSheet(index)
+        }
+        override fun showSheet(index: Int) = toolHost.edit { showSheet(index) }
+        override fun showSheetMenu(anchor: View, index: Int) {
+            spreadsheetUi?.showSheetMenu(anchor, index)
+        }
+        override fun addSheet() {
+            spreadsheetUi?.addSheet()
+        }
+        override fun goToName(name: String) = toolHost.edit { runTool("goTo", name) }
+        override fun removeName(name: String) = toolHost.edit { runTool("removeName", name) }
+        override fun nameCells() = dialogs.nameCells()
+        override fun formatAsTable() = dialogs.formatAsTable()
+        override fun setShowsFormulas(on: Boolean) = toolHost.edit { runTool("showFormulas", on) }
+        override fun recalculate() = toolHost.edit { runTool("recalculate") }
+        override fun seekGoal() = dialogs.seekGoal(currentSheet?.name.orEmpty())
+        override fun showFunctions() {
+            spreadsheetUi?.showFunctions()
+        }
+        override val createFormula: (() -> Unit)? get() = if (assistantIntent == null || !editing) null else ({ startFormula() })
+        override val analyze get() = analyzing
+    }
+
+    private val slideNavHost = object : SlideNavDrawerUi.Host {
+        override suspend fun contents(): SlideNavDrawerUi.Contents? {
+            val current = slidesUi?.current ?: return null
+            val isEditing = editing
+            return ask { SlideNavDrawerUi.Contents(slides(), current, isEditing) }
+        }
+        override val slideAspect get() = slidesUi?.aspect ?: (16f / 9f)
+        override suspend fun picture(slide: Int, width: Int, height: Int) = renderTile(slide, width, height, 0, 0, width, height)
+        override fun goTo(slide: Int) = edit { gotoSlide(slide) }
+        // The slide comes after the one shown
+        override fun insertAfter(slide: Int) {
+            if (slide >= 0) edit { gotoSlide(slide) }
+            slidesUi?.chooseLayout(forNewSlide = true)
+        }
+        override fun duplicate(slide: Int) = edit {
+            gotoSlide(slide)
+            duplicateSlide()
+        }
+        override fun move(slide: Int, to: Int) = edit {
+            gotoSlide(slide)
+            moveSlide(to)
+        }
+        override fun hide(slide: Int, hide: Boolean) = edit {
+            gotoSlide(slide)
+            hideSlide(hide)
+        }
+        override fun delete(slide: Int) {
+            EditorDialog(this@BaseEditorActivity)
+                .setMessage(getString(Resources.string.editors_nav_slide_delete_ask, slide + 1))
+                .setPositiveButton(Resources.string.editors_delete) { _, _ ->
+                    edit {
+                        gotoSlide(slide)
+                        deleteSlide()
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        override fun setNotes(slide: Int, notes: String) = edit {
+            gotoSlide(slide)
+            setNotes(notes)
+        }
+        override fun addOutline(json: String) = edit { addOutline(json) }
+        override val createSlides get() = if (assistantIntent == null || !editing) null else { about: String -> showAssistant(AssistantAction.NEW_SLIDES, about) }
+        override val askQuestions get() = if (assistantIntent == null) null else ({ showAssistant(AssistantAction.QUESTIONS) })
+    }
+
+    // The selected cells, by the AI on the device
+    private val analyzing: (() -> Unit)? get() = if (assistantIntent == null) null else ({ showAssistant(AssistantAction.INSIGHTS) })
+
+    // What is typed into the cell is entered first
+    private fun startFormula() = withTypedText { showAssistant(AssistantAction.FORMULA) }
 
     private val ribbonKind get() = when {
         isSpreadsheet -> RibbonKind.SHEET
@@ -2488,30 +2702,29 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         else -> RibbonKind.DOCUMENT
     }
 
-    private fun createRibbon() = RibbonUi(
-        this, ribbonKind,
-        colorPicker,
-        object : RibbonUi.Host {
-            override fun paste(textOnly: Boolean) = this@BaseEditorActivity.paste(textOnly)
-            override fun showFormat() = this@BaseEditorActivity.showFormat()
-            override fun showSpacing() = formatPanel.showSpacing()
-            override fun chooseStyle(current: String) = chooseParagraphStyle(current, null)
-            override fun chooseFont(current: String) = read({ fonts() to documentFonts() }) { lists ->
-                if (lists != null) fontChooser.choose(lists.first, lists.second, current, panels::dismiss) { name -> edit { setFontName(name) } }
-            }
-            override fun button(tool: RibbonTool): View? = when (tool) {
-                RibbonTool.PAINTER -> findViewById(R.id.toolPainter)
-                RibbonTool.PEN -> findViewById(R.id.toolPen)
-                else -> null
-            }
-            override fun showSumMenu(anchor: View) = dataUi.showSumMenu(anchor)
-            override fun showDataMenu(anchor: View) = dataUi.showDataMenu(anchor)
-            override fun fillMenu(tab: RibbonTab, menu: Menu) = fillRibbon(tab, menu)
-            override fun menuState(): Any = listOf(
-                appliedState?.structure?.trackChanges, mobileViewWanted, canUseRuler, commentsUi?.canComment, spellCheckOn, dataUi.filters.copy(ranges = emptyList()), dataUi.inPivot
-            )
+    private fun createRibbon() = RibbonUi(this, ribbonKind, colorPicker, ribbonHost, toolHost::edit, onFold = { phoneRibbon = false }).also { it.update(ribbonFormat) }
+
+    private val ribbonHost = object : RibbonUi.Host {
+        override fun paste(textOnly: Boolean) = this@BaseEditorActivity.paste(textOnly)
+        override fun showFormat() = this@BaseEditorActivity.showFormat()
+        override fun showSpacing() = formatPanel.showSpacing()
+        override fun chooseStyle(current: String) = chooseParagraphStyle(current, null)
+        override fun chooseFont(current: String) = read({ fonts() to documentFonts() }) { lists ->
+            if (lists != null) fontChooser.choose(lists.first, lists.second, current, panels::dismiss) { name -> edit { setFontName(name) } }
         }
-    ) { command -> edit(command = command) }
+        override fun button(tool: RibbonTool): View? = when (tool) {
+            RibbonTool.PAINTER -> findViewById(R.id.toolPainter)
+            RibbonTool.PEN -> findViewById(R.id.toolPen)
+            else -> null
+        }
+        override fun showSumMenu(anchor: View) = dataUi.showSumMenu(anchor)
+        override fun showDataMenu(anchor: View) = dataUi.showDataMenu(anchor)
+        override fun fillMenu(tab: RibbonTab, menu: Menu) = fillRibbon(tab, menu)
+        override fun run(tool: RibbonTool, anchor: View) = runQuickTool(tool, anchor)
+        override fun menuState(): Any = listOf(
+            appliedState?.structure?.trackChanges, mobileViewWanted, canUseRuler, commentsUi?.canComment, spellCheckOn, dataUi.filters.copy(ranges = emptyList()), dataUi.inPivot
+        )
+    }
 
     private val fontChooser by lazy { FontChooser(this, panels) }
 
@@ -2595,7 +2808,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             // The pens and what is redacted have the screen for them alone
             override val isUsable get() = (document != null || drawingDocument != null) && inkUi?.isShown != true && redactUi?.isShown != true
 
-            override val isEditing get() = editing && ribbon?.isShown != true
+            override val isEditing get() = editing && ribbon?.place != RibbonPlace.TOP
 
             override fun search() = showCommands()
 
@@ -2722,7 +2935,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
             }
         override val openBeside: (() -> Unit)? get() = { this@BaseEditorActivity.openBeside() }.takeIf { besideIntent != null }
 
-        override val assistant get() = ::showAssistant.takeIf { assistantIntent != null }
+        override val assistant get() = if (assistantIntent == null) null else ({ showAssistant() })
         override val ocr get() = when {
             ocrIntent == null -> null
             scannedPdf != null -> Resources.string.editors_ocr_pdf to ::showOcr
@@ -2981,6 +3194,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 comments.filter { it.sheet >= 0 }.map { SheetView.CellComment(it.id, it.sheet, it.col, it.row) }
         }
         pdfNavDrawer?.refreshIfOpen()
+        navDrawer?.refresh()
     }
 
     // Saving from the file menu or with Ctrl+S; co-editing, the Document Server saves
@@ -2993,6 +3207,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     // What is being typed into a cell is the document's too: its cell has it before [action]. If
     // the cell refuses it (which it tells), nothing else is done
     private fun withTypedText(action: () -> Unit) {
+        navDrawer?.keepTyped()
         val isEntering = spreadsheetUi?.enterPending { entered -> if (entered) action() }
         if (isEntering != true) action()
     }
@@ -3139,7 +3354,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
     }
 
     private fun isOnDocument(x: Float, y: Float): Boolean {
-        if (sideTools?.covers(x, y) == true || pdfNavDrawer?.covers(x, y) == true) return false
+        if (sideTools?.covers(x, y) == true || pdfNavDrawer?.covers(x, y) == true || navDrawer?.covers(x, y) == true) return false
         val view = findViewById<View>(if (isSpreadsheet) R.id.sheetView else R.id.documentView) ?: return false
         val place = IntArray(2)
         view.getLocationInWindow(place)
@@ -3761,7 +3976,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dictation?.stop()
         // The app may be closed in the background: keep the edits (co-editing: the server keeps
         // them, once they are sent)
-        val typed = !isChangingConfigurations && spreadsheetUi?.enterPendingText() == true
+        val noted = navDrawer?.keepTyped() == true
+        val typed = !isChangingConfigurations && spreadsheetUi?.enterPendingText() == true || noted
         if ((modified || typed || isInkOnItsWay || pdfEdited) && !discarded && !isChangingConfigurations && coEditingUi == null) {
             // What replaces a PDF is asked first (leave): meanwhile its changes are kept beside it
             if (extension == "pdf") keepDraft() else if (!pdfEdited) save {}
@@ -4290,17 +4506,19 @@ abstract class BaseEditorActivity : AppCompatActivity() {
 
     // About the selection, or the whole document without one. A spreadsheet has no pages to read:
     // there it's about the selected cells, or a formula in the active one
-    private fun showAssistant() {
+    // [action]: what it does at once; [about]: what new slides are about, instead of the document
+    private fun showAssistant(action: AssistantAction? = null, about: String? = null) {
         val intent = assistantIntent ?: return
         lifecycleScope.launch {
-            val selection = pdfText?.selectedText()
+            val selection = if (action?.isOfWhole == true) "" else pdfText?.selectedText()
                 ?: withContext(EditorEngine.dispatcher) { document?.let { runCatching { it.copy().text }.getOrNull() } }.orEmpty()
             assistantSelection = selection
-            val text = selection.ifBlank { documentText() }.trim()
+            val topic = about?.takeIf(::isTopic)?.trim().orEmpty()
+            val text = if (about != null) (if (topic.isEmpty()) about.trim() else "") else selection.ifBlank { documentText() }.trim()
             val cells = if (!isSpreadsheet) null else withContext(EditorEngine.dispatcher) {
                 document?.let { runCatching { SheetContext.of(it.formulaContext()) }.getOrNull() }
             }
-            if (text.isEmpty() && cells == null) {
+            if (text.isEmpty() && topic.isEmpty() && (cells == null || action == AssistantAction.INSIGHTS)) {
                 // A scanned PDF: its text is read from its pages first, and the AI is asked from there
                 if (scannedPdf != null && ocrIntent != null) {
                     EditorDialog(this@BaseEditorActivity)
@@ -4320,6 +4538,8 @@ abstract class BaseEditorActivity : AppCompatActivity() {
                 .putExtra(EditorsContract.KEY_ASSISTANT_IS_SELECTION, selection.isNotBlank())
                 .putExtra(EditorsContract.KEY_ASSISTANT_CAN_INSERT, editing && !isPdfEditor)
                 .putExtra(EditorsContract.KEY_ASSISTANT_KIND, assistantKind())
+            if (action != null) asked.putExtra(EditorsContract.KEY_ASSISTANT_TASK, action.task)
+            if (topic.isNotEmpty()) asked.putExtra(EditorsContract.KEY_ASSISTANT_PROMPT, topic)
             if (cells != null) asked.putExtra(EditorsContract.KEY_ASSISTANT_CELL, cells.cell)
                 .putExtra(EditorsContract.KEY_ASSISTANT_CELLS, cells.words)
                 .putExtra(EditorsContract.KEY_ASSISTANT_HAS_FORMULA, cells.formula.isNotEmpty())
@@ -4600,6 +4820,7 @@ abstract class BaseEditorActivity : AppCompatActivity() {
         )
         private const val PEN_HINT = "pen_hint"
         private const val RULER = "ruler"
+        private const val PHONE_RIBBON = "phone_ribbon"
         // With less height the page needs it
         private const val VERTICAL_RULER_DP = 600
         const val UNSUPPORTED_FORMAT = -1

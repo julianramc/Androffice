@@ -15,12 +15,23 @@ enum class RibbonTool {
     BOLD, ITALIC, UNDERLINE, STRIKEOUT, SUBSCRIPT, SUPERSCRIPT, CLEAR, TEXT_COLOR, HIGHLIGHT,
     ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT, ALIGN_JUSTIFY, BULLETS, NUMBERS, INDENT_LESS, INDENT_MORE, LINE_SPACING, STYLE,
     FILL, BORDERS, WRAP, MERGE, NUMBER_FORMAT, DECIMALS_LESS, DECIMALS_MORE, SUM, DATA,
-    PEN, ALL
+    PEN, ALL,
+    // Only in the toolbar at the bottom (QuickTools)
+    HEADING_1, HEADING_2, NORMAL, DICTATE, ASSIST,
+    CURRENCY, PERCENT, FUNCTIONS, FREEZE_ROW,
+    NEW_SLIDE, DUPLICATE_SLIDE, SLIDE_LAYOUT, TEXT_BOX, SHAPE, NOTES, TRANSITION, SHOW
 }
 
 /**
+ * Where the ribbon is: at the [TOP], its tabs beside the document's name; in the place of the
+ * toolbar at the bottom, its tools under the tabs ([STACKED]) or beside them ([IN_LINE]); or nowhere.
+ */
+enum class RibbonPlace { NONE, TOP, STACKED, IN_LINE }
+
+/**
  * The toolbar of wide windows: tabs beside the document's name with their tools in one row under
- * them, as high as the toolbar at the bottom it takes the place of.
+ * them, as high as the toolbar at the bottom it takes the place of. On phones it opens in the place
+ * of that toolbar, and folds back into it.
  */
 object Ribbon {
 
@@ -29,6 +40,14 @@ object Ribbon {
     private const val MIN_HEIGHT_DP = 480
 
     fun fits(widthDp: Int, heightDp: Int): Boolean = widthDp >= MIN_WIDTH_DP && heightDp >= MIN_HEIGHT_DP
+
+    /** [wanted]: it was opened, where it isn't always there. */
+    fun place(widthDp: Int, heightDp: Int, wanted: Boolean): RibbonPlace = when {
+        fits(widthDp, heightDp) -> RibbonPlace.TOP
+        !wanted -> RibbonPlace.NONE
+        heightDp >= MIN_HEIGHT_DP -> RibbonPlace.STACKED
+        else -> RibbonPlace.IN_LINE
+    }
 
     fun tabs(kind: RibbonKind): List<RibbonTab> = when (kind) {
         RibbonKind.SHEET -> listOf(RibbonTab.HOME, RibbonTab.INSERT, RibbonTab.DATA, RibbonTab.LAYOUT, RibbonTab.REVIEW)
@@ -80,9 +99,22 @@ data class RibbonFormat(
     private val on: Set<RibbonTool> = emptySet()
 ) {
 
-    fun isOn(tool: RibbonTool): Boolean = tool in on || alignment != null && tool == ALIGNMENTS[alignment]
+    fun isOn(tool: RibbonTool): Boolean = tool in on || alignment != null && tool == ALIGNMENTS[alignment] ||
+        STYLES[tool]?.equals(style, ignoreCase = true) == true || NUMBERS[tool] == numberFormat
+
+    /** The style after a touch on [tool]: its own, or none again. */
+    fun styleAfter(tool: RibbonTool): String = if (isOn(tool)) NORMAL_STYLE else STYLES.getValue(tool)
+
+    /** The cells' format of numbers after a touch on [tool]: its own, or the general one again. */
+    fun numberFormatAfter(tool: RibbonTool): Int = if (isOn(tool)) GENERAL else NUMBERS.getValue(tool)
 
     companion object {
+        // As sdkjs calls them
+        private const val NORMAL_STYLE = "Normal"
+        private val STYLES = mapOf(RibbonTool.HEADING_1 to "Heading 1", RibbonTool.HEADING_2 to "Heading 2", RibbonTool.NORMAL to NORMAL_STYLE)
+        // Asc.c_oAscNumFormatType
+        private const val GENERAL = 0
+        private val NUMBERS = mapOf(RibbonTool.CURRENCY to 4, RibbonTool.PERCENT to 8)
         private val ALIGNMENTS = mapOf(
             Alignment.LEFT to RibbonTool.ALIGN_LEFT, Alignment.CENTER to RibbonTool.ALIGN_CENTER,
             Alignment.RIGHT to RibbonTool.ALIGN_RIGHT, Alignment.JUSTIFY to RibbonTool.ALIGN_JUSTIFY
@@ -102,11 +134,13 @@ data class RibbonFormat(
             )
         )
 
-        fun of(format: CellFormat) = RibbonFormat(
+        /** [frozenCol], [frozenRow]: the sheet's cells before them stay in place. */
+        fun of(format: CellFormat, frozenCol: Int = 0, frozenRow: Int = 0) = RibbonFormat(
             format.fontName, format.fontSize, format.style, format.alignment, format.color, format.fill, numberFormat = format.numFormatType,
             on = on(
                 RibbonTool.BOLD to format.bold, RibbonTool.ITALIC to format.italic, RibbonTool.UNDERLINE to format.underline,
-                RibbonTool.STRIKEOUT to format.strikeout, RibbonTool.WRAP to format.wrap, RibbonTool.MERGE to format.merged
+                RibbonTool.STRIKEOUT to format.strikeout, RibbonTool.WRAP to format.wrap, RibbonTool.MERGE to format.merged,
+                RibbonTool.FREEZE_ROW to (frozenCol == 0 && frozenRow == 1)
             )
         )
     }

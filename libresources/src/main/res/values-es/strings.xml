@@ -2151,5 +2151,47 @@
     <string name="editors_sources_cite_pages_hint">Página(s) citada(s), opcional (ej.: 42)</string>
     <string name="editors_sources_heading">Referencias</string>
     <string name="editors_sources_empty">Aún no hay fuentes. Añade la primera referencia para citarla.</string>
+    <!-- Phones: the ribbon, quick tools, navigation and the AI at one touch -->
+    <string name="editors_quick_heading">T%1$d</string>
+    <string name="editors_quick_ai">IA rápida</string>
+    <string name="editors_quick_freeze_row">Inmovilizar la fila superior</string>
+    <string name="editors_quick_duplicate_slide">Duplicar la diapositiva</string>
+    <string name="editors_ribbon_open">Todas las herramientas en pestañas</string>
+    <string name="editors_ribbon_fold">Plegar las herramientas</string>
+    <string name="editors_ai_improve">Corregir</string>
+    <string name="editors_ai_tone">Cambiar tono</string>
+    <string name="editors_ai_summarize">Resumir</string>
+    <string name="editors_ai_to_slides">Convertir en presentación</string>
+    <string name="editors_ai_formula">Crear fórmula con IA</string>
+    <string name="editors_ai_insights">Analizar con IA</string>
+    <string name="editors_ai_new_slides">Generar diapositivas con IA</string>
+    <string name="editors_ai_questions">Preguntas del público</string>
+    <string name="editors_nav_chapters">Capítulos</string>
+    <string name="editors_nav_chapters_none">Aquí salen los títulos del texto. Ponle a una línea el estilo Título 1.</string>
+    <string name="editors_nav_fold_all">Plegar todo</string>
+    <string name="editors_nav_unfold_all">Desplegar todo</string>
+    <string name="editors_nav_bookmarks_none">Aún no hay marcadores. Ponle nombre al lugar donde está el cursor.</string>
+    <string name="editors_nav_minutes">Minutos</string>
+    <string name="editors_nav_minutes_of">Tiempo de lectura: %1$d min</string>
+    <string name="editors_nav_sheets">Hojas</string>
+    <string name="editors_nav_sheet_hidden">Oculta. Toca para mostrarla</string>
+    <string name="editors_nav_sheet_hidden_only">Oculta</string>
+    <string name="editors_nav_sheet_menu">Opciones de %1$s</string>
+    <string name="editors_nav_names">Rangos</string>
+    <string name="editors_nav_names_none">Aún no hay rangos con nombre ni tablas. Selecciona celdas y ponles nombre.</string>
+    <string name="editors_nav_range">Rango seleccionado: %1$s</string>
+    <string name="editors_nav_range_none">Selecciona varias celdas para ver su resumen.</string>
+    <string name="editors_nav_numbers">Números</string>
+    <string name="editors_nav_slides_ai">Con IA</string>
+    <string name="editors_nav_slide_delete_ask">¿Eliminar la diapositiva %1$d?</string>
+    <string name="editors_nav_slide_up">Mover arriba</string>
+    <string name="editors_nav_slide_down">Mover abajo</string>
+    <string name="editors_nav_notes_hint">Lo que vas a decir en esta diapositiva</string>
+    <string name="editors_nav_notes_save">Guardar las notas</string>
+    <string name="editors_nav_notes_saved">Notas guardadas</string>
+    <string name="editors_nav_outline_hint">Un tema, un texto o un esquema:\nTítulo de una diapositiva\n- un punto\n- otro punto</string>
+    <string name="editors_nav_outline_about">Escribe un tema y la IA hace las diapositivas. Un esquema se convierte en diapositivas tal como lo escribiste, sin IA.</string>
+    <string name="editors_nav_outline_make">Crear diapositivas con este esquema</string>
+    <string name="editors_nav_outline_empty">Escribe primero un tema o un esquema.</string>
     <!-- End of side tools -->
 </resources>

@@ -295,13 +295,6 @@ internal class DocumentUi(
         }
     }
 
-    fun showNavigation() = read({ outline() }) { items ->
-        val labels = listOf(context.getString(Resources.string.editors_doc_go_to_page)) + items.map { "\u2003".repeat(it.level) + it.text }
-        panels.choose(context.getString(Resources.string.editors_doc_navigation), labels, selected = -1) { position ->
-            if (position == 0) askPage() else edit { gotoOutline(items[position - 1].index) }
-        }
-    }
-
     fun askPage() {
         val input = EditText(context).apply {
             inputType = InputType.TYPE_CLASS_NUMBER

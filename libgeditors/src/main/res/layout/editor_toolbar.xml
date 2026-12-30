@@ -25,6 +25,11 @@
         android:focusable="false"
         android:orientation="horizontal">
 
+        <!-- Phones, while editing: the ribbon in place of this bar (RibbonUi) -->
+        <ImageButton android:id="@+id/toolRibbon" style="@style/EditorToolButton"
+            android:contentDescription="@string/editors_ribbon_open" android:src="@drawable/ic_editor_up"
+            android:visibility="gone" />
+
         <HorizontalScrollView
             android:id="@+id/editorToolScroll"
             android:layout_width="0dp"

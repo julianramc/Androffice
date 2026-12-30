@@ -31,7 +31,7 @@ internal class ToolbarUi(activity: Activity, private val host: Host, private val
 
     private val toolbar = activity.findViewById<ViewGroup>(R.id.editorToolbar)
     private val scroll = activity.findViewById<HorizontalScrollView>(R.id.editorToolScroll)
-    private val text = TEXT.map { activity.findViewById<View>(it) }
+    private val text = TEXT.map { activity.findViewById<View>(it) }.toMutableList()
     // The text's tools that left for a picture's: they come back as they were
     private val left = mutableListOf<View>()
     private var shown: ToolContext? = null
@@ -62,6 +62,11 @@ internal class ToolbarUi(activity: Activity, private val host: Host, private val
             )
         )
         activity.findViewById<View>(R.id.toolAssistant).setOnClickListener { host.assistant?.invoke() }
+    }
+
+    /** More tools that leave for a picture's. */
+    fun addText(views: List<View>) {
+        text += views
     }
 
     /** The tools for [context], and its assistant; null: only the editor's own, as they were. */

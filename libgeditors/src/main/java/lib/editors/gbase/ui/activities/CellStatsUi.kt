@@ -3,14 +3,17 @@ package lib.editors.gbase.ui.activities
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +39,8 @@ internal class CellStatsUi(
     private val document: () -> EditorDocument?,
     /** Whether the sheet is edited: formulas can be added. */
     private val canEdit: () -> Boolean,
+    /** What the AI on the device finds in the cells; null without it. */
+    private val analyze: () -> (() -> Unit)?,
     private val edit: (EditorDocument.() -> EditorState) -> Unit
 ) {
 
@@ -63,6 +68,7 @@ internal class CellStatsUi(
         row.removeAllViews()
         pill.isVisible = stats != null && stats.count > 0
         if (stats == null || stats.count == 0) return
+        analyze()?.let(::addAnalysis)
         if (stats.numbers > 0) {
             add(Resources.string.editors_sum_sum, stats.sum, "SUM")
             add(Resources.string.editors_sum_average, stats.average, "AVERAGE")
@@ -72,6 +78,20 @@ internal class CellStatsUi(
             add(Resources.string.editors_sum_max, stats.max, "MAX")
             add(Resources.string.editors_sum_min, stats.min, "MIN")
         }
+    }
+
+    private fun addAnalysis(run: () -> Unit) {
+        val name = activity.getString(Resources.string.editors_ai_insights)
+        row.addView(ImageView(activity).apply {
+            setImageResource(Resources.drawable.ic_editor_assistant)
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(activity, Resources.color.editors_accent))
+            contentDescription = name
+            TooltipCompat.setTooltipText(this, name)
+            setBackgroundResource(R.drawable.editor_tool_background)
+            // After the background, which has a padding of its own
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { run() }
+        }, LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     private fun add(label: Int, value: String, function: String) {

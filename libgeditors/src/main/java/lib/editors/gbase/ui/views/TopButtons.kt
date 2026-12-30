@@ -48,7 +48,7 @@ class TopButtons @JvmOverloads constructor(context: Context, attrs: AttributeSet
         /** The button to close the document and the least room for its name. */
         const val REST_DP = 48 + 104
 
-        // The least needed first. Undoing and the menu itself stay
-        val FOLDING = listOf(R.id.toolComments, R.id.toolNavigation, R.id.toolSlideshow, R.id.toolShare)
+        // The least needed first: comments are in the navigation too, the slideshow in the toolbar. Undoing and the menu itself stay
+        val FOLDING = listOf(R.id.toolComments, R.id.toolSlideshow, R.id.toolShare, R.id.toolNavigation)
     }
 }

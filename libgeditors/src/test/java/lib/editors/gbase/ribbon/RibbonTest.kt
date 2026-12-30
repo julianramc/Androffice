@@ -20,6 +20,38 @@ class RibbonTest {
     }
 
     @Test
+    fun `on phones it is open or folded, beside its tabs where the window is low`() {
+        assertEquals(RibbonPlace.TOP, Ribbon.place(1280, 800, wanted = false))
+        assertEquals(RibbonPlace.NONE, Ribbon.place(411, 891, wanted = false))
+        assertEquals(RibbonPlace.STACKED, Ribbon.place(411, 891, wanted = true))
+        assertEquals(RibbonPlace.IN_LINE, Ribbon.place(891, 411, wanted = true))
+        assertEquals(RibbonPlace.NONE, Ribbon.place(891, 411, wanted = false))
+    }
+
+    @Test
+    fun `styles and formats of numbers go back with a second touch`() {
+        val heading = RibbonFormat(style = "Heading 1")
+        assertTrue(heading.isOn(RibbonTool.HEADING_1))
+        assertFalse(heading.isOn(RibbonTool.NORMAL))
+        assertEquals("Normal", heading.styleAfter(RibbonTool.HEADING_1))
+        assertEquals("Heading 2", heading.styleAfter(RibbonTool.HEADING_2))
+        assertEquals("Normal", heading.styleAfter(RibbonTool.NORMAL))
+        val money = RibbonFormat(numberFormat = 4)
+        assertTrue(money.isOn(RibbonTool.CURRENCY))
+        assertFalse(money.isOn(RibbonTool.PERCENT))
+        assertEquals(0, money.numberFormatAfter(RibbonTool.CURRENCY))
+        assertEquals(8, money.numberFormatAfter(RibbonTool.PERCENT))
+    }
+
+    @Test
+    fun `the first row stays in place or not`() {
+        assertTrue(RibbonFormat.of(CellFormat(), frozenCol = 0, frozenRow = 1).isOn(RibbonTool.FREEZE_ROW))
+        assertFalse(RibbonFormat.of(CellFormat(), frozenCol = 0, frozenRow = 0).isOn(RibbonTool.FREEZE_ROW))
+        // Frozen elsewhere: a touch changes it to the first row
+        assertFalse(RibbonFormat.of(CellFormat(), frozenCol = 1, frozenRow = 1).isOn(RibbonTool.FREEZE_ROW))
+    }
+
+    @Test
     fun `every editor writes and inserts, only sheets have data`() {
         for (kind in RibbonKind.entries) {
             val tabs = Ribbon.tabs(kind)
@@ -60,7 +92,7 @@ class RibbonTest {
         assertEquals(setOf(RibbonTool.BOLD, RibbonTool.SUPERSCRIPT, RibbonTool.NUMBERS, RibbonTool.ALIGN_JUSTIFY), RibbonTool.entries.filter(text::isOn).toSet())
         assertEquals("Arial", text.font)
         val cell = RibbonFormat.of(CellFormat(italic = true, wrap = true, merged = true, alignment = Alignment.RIGHT, numFormatType = 8))
-        assertEquals(setOf(RibbonTool.ITALIC, RibbonTool.WRAP, RibbonTool.MERGE, RibbonTool.ALIGN_RIGHT), RibbonTool.entries.filter(cell::isOn).toSet())
+        assertEquals(setOf(RibbonTool.ITALIC, RibbonTool.WRAP, RibbonTool.MERGE, RibbonTool.ALIGN_RIGHT, RibbonTool.PERCENT), RibbonTool.entries.filter(cell::isOn).toSet())
         assertEquals(8, cell.numberFormat)
     }
 }

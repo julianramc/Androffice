@@ -42,6 +42,7 @@ import lib.editors.gbase.keyboard.CellKey
 import lib.editors.gbase.keyboard.SheetAction
 import lib.editors.gbase.keyboard.cellKeyOf
 import lib.editors.gbase.keyboard.press
+import lib.editors.gbase.nav.sheetRows
 import lib.editors.gbase.tools.CellBar
 import lib.editors.gbase.tools.ListKeys
 import lib.editors.gbase.ui.views.CellText
@@ -716,13 +717,9 @@ internal class SpreadsheetUi(
         current.sheets.forEachIndexed { index, sheetInfo ->
             if (sheetInfo.hidden) return@forEachIndexed
             tab(sheetInfo.name, index == current.active, sheetInfo.color) {
-                if (index != sheet?.active) {
-                    val pending = takePending()
-                    leave { setActiveSheet(index, enterText = pending) }
-                }
+                goToSheet(index)
             }.setOnLongClickListener { view ->
-                if (index != sheet?.active) edit { setActiveSheet(index) }
-                sheetMenu(view, index)
+                showSheetMenu(view, index)
                 true
             }
         }
@@ -730,6 +727,18 @@ internal class SpreadsheetUi(
         tab("+", false) {
             addSheet()
         }.contentDescription = activity.getString(Resources.string.editors_cells_add_sheet)
+    }
+
+    fun goToSheet(index: Int) {
+        if (index == sheet?.active) return
+        val pending = takePending()
+        leave { setActiveSheet(index, enterText = pending) }
+    }
+
+    /** What can be done with a sheet, which is shown. */
+    fun showSheetMenu(anchor: View, index: Int) {
+        goToSheet(index)
+        sheetMenu(anchor, index)
     }
 
     fun addSheet() {
@@ -746,13 +755,12 @@ internal class SpreadsheetUi(
 
     private fun sheetMenu(anchor: View, index: Int) {
         val current = sheet ?: return
-        val visible = current.sheets.withIndex().filter { !it.value.hidden }.map { it.index }
-        val position = visible.indexOf(index)
+        val row = sheetRows(current.sheets, current.active).getOrNull(index) ?: return
         PopupMenu(activity, anchor).apply {
             menu.add(0, 0, 0, Resources.string.editors_cells_rename_sheet)
-            if (position > 0) menu.add(0, 1, 1, Resources.string.editors_cells_move_left)
-            if (position >= 0 && position < visible.size - 1) menu.add(0, 2, 2, Resources.string.editors_cells_move_right)
-            if (visible.size > 1) {
+            if (row.before != null) menu.add(0, 1, 1, Resources.string.editors_cells_move_left)
+            if (row.after != null) menu.add(0, 2, 2, Resources.string.editors_cells_move_right)
+            if (row.canLeave) {
                 menu.add(0, 3, 3, Resources.string.editors_cells_hide_sheet)
                 menu.add(0, 4, 4, Resources.string.editors_cells_delete_sheet)
             }
@@ -761,9 +769,8 @@ internal class SpreadsheetUi(
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     0 -> renameSheet(current.sheets[index].name)
-                    1 -> edit { moveSheet(visible[position - 1]) }
-                    // Before the sheet after the next one, or at the end
-                    2 -> edit { moveSheet(visible.getOrNull(position + 2) ?: current.sheets.size) }
+                    1 -> row.before?.let { edit { moveSheet(it) } }
+                    2 -> row.after?.let { edit { moveSheet(it) } }
                     3 -> edit { hideSheet() }
                     4 -> EditorDialog(activity)
                         .setMessage(activity.getString(Resources.string.editors_cells_delete_sheet_confirm, current.sheets[index].name))
